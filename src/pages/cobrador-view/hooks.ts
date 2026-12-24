@@ -1,3 +1,4 @@
+import { useEmpresaActual } from "@/stores/empresaStore";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows, rpc } from "@/lib/supabaseQuery";
@@ -64,19 +65,8 @@ export function usePagosCobrador(fechaDesde: string, fechaHasta: string, empresa
 }
 
 // ── Get empresa week start day ──────────────────────────────────
-export function useEmpresaSemana(empresaId: string) {
-  return useQuery({
-    queryKey: ["empresa-semana", empresaId],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("empresas")
-        .select("corte_dia_semana")
-        .eq("id", empresaId)
-        .single();
-      return (data?.corte_dia_semana ?? 1) as 0 | 1 | 2 | 3 | 4 | 5 | 6;
-    },
-    staleTime: 10 * 60 * 1000,
-  });
+export function useEmpresaSemana() {
+  return { data: (useEmpresaActual()?.corte_dia_semana ?? 1) as 0 | 1 | 2 | 3 | 4 | 5 | 6 };
 }
 
 function getWeekRange(weekStartsOn: 0 | 1 | 2 | 3 | 4 | 5 | 6) {

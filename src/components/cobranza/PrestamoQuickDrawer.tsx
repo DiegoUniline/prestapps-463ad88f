@@ -1,3 +1,4 @@
+import { miniatura } from "@/lib/imagen";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -71,7 +72,7 @@ export function PrestamoQuickDrawer({ open, onOpenChange, prestamoId }: Props) {
               <div className="rounded-lg border border-border/50 p-3 bg-card">
                 <div className="flex items-start gap-3">
                   {cliente.foto_cliente ? (
-                    <img src={cliente.foto_cliente} alt="" className="h-14 w-14 rounded object-cover" />
+                    <img src={miniatura(cliente.foto_cliente)} alt="" className="h-14 w-14 rounded object-cover" />
                   ) : (
                     <div className="h-14 w-14 rounded bg-secondary flex items-center justify-center">
                       <User className="h-6 w-6 text-muted-foreground" />

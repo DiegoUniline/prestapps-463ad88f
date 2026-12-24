@@ -98,6 +98,7 @@ export function DatosGeneralesTab() {
       setCurrencySymbol(form.moneda_simbolo);
       useEmpresaStore.setState({ monedaSimbolo: form.moneda_simbolo, monedaCodigo: form.moneda_codigo });
       qc.invalidateQueries({ queryKey: ["empresa-datos"] });
+      useEmpresaStore.getState().recargarEmpresas();
       qc.invalidateQueries({ queryKey: ["empresas"] });
       toast.success("Datos actualizados");
       setEditing(false);

@@ -1,3 +1,4 @@
+import { useEmpresaActual } from "@/stores/empresaStore";
 import { useMemo } from "react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -52,20 +53,15 @@ export function useAtendidos(
   const scoped = !!scope;
   const clienteIds = scope?.clienteIds ? [...scope.clienteIds].sort() : null;
   const prestamoIds = scope?.prestamoIds ? [...scope.prestamoIds].sort() : null;
+  const empresa = useEmpresaActual();
+  const corteDia = empresa?.corte_dia_semana ?? 1;
+  const color = empresa?.corte_color_cobrado ?? "#22c55e";
   const { data, isLoading } = useQuery({
-    queryKey: ["atendidos-semana", empresaId, scoped ? { clienteIds, prestamoIds } : "todos"],
+    queryKey: ["atendidos-semana", empresaId, corteDia, color, scoped ? { clienteIds, prestamoIds } : "todos"],
     placeholderData: keepPreviousData,
     queryFn: async () => {
-      if (!empresaId) return { prestamoIds: [], clienteIds: [], color: "#22c55e" };
+      if (!empresaId) return { prestamoIds: [], clienteIds: [], color };
 
-      const { data: emp } = await supabase
-        .from("empresas")
-        .select("corte_dia_semana, corte_color_cobrado")
-        .eq("id", empresaId)
-        .single();
-
-      const corteDia = emp?.corte_dia_semana ?? 1;
-      const color = emp?.corte_color_cobrado ?? "#22c55e";
       const { start, end } = getCurrentWeekRange(corteDia);
 
       if (scoped && !clienteIds?.length && !prestamoIds?.length) {

@@ -1,3 +1,4 @@
+import { miniatura } from "@/lib/imagen";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { StripeChargeButton } from "@/components/StripeChargeButton";
@@ -62,7 +63,7 @@ export function PrestamoHeader({
           className={cn("h-14 w-14 md:h-20 md:w-20 shrink-0 rounded-xl", cliente?.foto_cliente && "cursor-pointer hover:ring-2 hover:ring-primary/50 transition-all")}
           onClick={() => cliente?.foto_cliente && setFotoLightbox(true)}
         >
-          {cliente?.foto_cliente ? <AvatarImage src={cliente.foto_cliente} alt={cliente.nombre_completo} className="rounded-xl object-cover" /> : null}
+          {cliente?.foto_cliente ? <AvatarImage src={miniatura(cliente.foto_cliente)} alt={cliente.nombre_completo} className="rounded-xl object-cover" /> : null}
           <AvatarFallback className="text-xl md:text-2xl font-bold bg-primary/10 text-primary rounded-xl">
             {(cliente?.nombre_completo || "C").split(" ").map((w: string) => w[0]).slice(0, 2).join("").toUpperCase()}
           </AvatarFallback>

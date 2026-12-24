@@ -112,6 +112,7 @@ export function OnboardingChecklist() {
       ]);
       return { empresa, cajas, rutas, cobradores, clientes, prestamos };
     },
+    enabled: !dismissed,
     staleTime: 30_000,
   });
 

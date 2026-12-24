@@ -29,7 +29,7 @@ export default defineConfig(() => ({
             handler: "CacheFirst",
             options: {
               cacheName: "supabase-storage-public-cache",
-              expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 * 7 },
+              expiration: { maxEntries: 1000, maxAgeSeconds: 60 * 60 * 24 * 60 },
               cacheableResponse: { statuses: [200] },
             },
           },

@@ -128,6 +128,7 @@ Deno.serve(withCors(async (req) => {
     if (!dryRun) {
       await borrar(admin, temporales.map((a) => a.path));
       await borrar(admin, huerfanas.map((a) => a.path));
+      await borrar(admin, huerfanas.map((a) => a.path.replace(/^clientes\//, "mini/")));
     }
 
     const res = {

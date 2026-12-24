@@ -1,3 +1,5 @@
+import { miniatura } from "@/lib/imagen";
+import { useEmpresaActual } from "@/stores/empresaStore";
 import React, { useState, useMemo } from "react";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,21 +49,14 @@ function getWeekEnd(weekStart: Date): Date {
 }
 
 // Hook to fetch empresa corte config
-function useEmpresaCorteConfig(empresaId: string) {
-  return useQuery({
-    queryKey: ["empresa-corte", empresaId],
-    queryFn: async () => {
-      const { data } = await supabase.from("empresas")
-        .select("corte_dia_semana, corte_color_cobrado")
-        .eq("id", empresaId)
-        .single();
-      return {
-        corteDiaSemana: (data?.corte_dia_semana ?? 1) as number,
-        corteColor: (data?.corte_color_cobrado || "#22c55e") as string,
-      };
+function useEmpresaCorteConfig() {
+  const empresa = useEmpresaActual();
+  return {
+    data: {
+      corteDiaSemana: empresa?.corte_dia_semana ?? 1,
+      corteColor: empresa?.corte_color_cobrado || "#22c55e",
     },
-    staleTime: 10 * 60 * 1000,
-  });
+  };
 }
 
 // Hook to check which clients have been "attended" (pago or visita) in the current week
@@ -231,7 +226,7 @@ export default function CobranzaDiariaPage() {
   };
 
   // Weekly cut indicator
-  const { data: corteConfig } = useEmpresaCorteConfig(empresaId);
+  const { data: corteConfig } = useEmpresaCorteConfig();
   const corteDia = corteConfig?.corteDiaSemana ?? 1;
   const corteColor = corteConfig?.corteColor ?? "#22c55e";
   const weekStart = useMemo(() => getWeekStart(hoyNegocioDate(), corteDia), [corteDia]);
@@ -470,7 +465,7 @@ export default function CobranzaDiariaPage() {
             className={cn("h-8 w-8 shrink-0 rounded-lg", cli.clienteFoto && "cursor-pointer hover:ring-2 hover:ring-primary/50 transition-all")}
             onClick={(e) => { e.stopPropagation(); cli.clienteFoto && setLightboxPhoto({ src: cli.clienteFoto, alt: cli.clienteNombre }); }}
           >
-            {cli.clienteFoto ? <AvatarImage src={cli.clienteFoto} alt={cli.clienteNombre} className="rounded-lg object-cover" /> : null}
+            {cli.clienteFoto ? <AvatarImage src={miniatura(cli.clienteFoto)} alt={cli.clienteNombre} className="rounded-lg object-cover" /> : null}
             <AvatarFallback className="text-[11px] font-semibold bg-primary/10 text-primary rounded-lg">
               {cli.clienteNombre.split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase()}
             </AvatarFallback>
@@ -833,7 +828,7 @@ export default function CobranzaDiariaPage() {
                   className="h-9 w-9 shrink-0 rounded-lg"
                   onClick={(e) => { e.stopPropagation(); cli.clienteFoto && setLightboxPhoto({ src: cli.clienteFoto, alt: cli.clienteNombre }); }}
                 >
-                  {cli.clienteFoto ? <AvatarImage src={cli.clienteFoto} alt={cli.clienteNombre} className="rounded-lg object-cover" /> : null}
+                  {cli.clienteFoto ? <AvatarImage src={miniatura(cli.clienteFoto)} alt={cli.clienteNombre} className="rounded-lg object-cover" /> : null}
                   <AvatarFallback className="text-[10px] font-semibold bg-primary/10 text-primary rounded-lg">
                     {cli.clienteNombre.split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase()}
                   </AvatarFallback>

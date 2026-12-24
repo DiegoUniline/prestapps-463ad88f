@@ -50,7 +50,7 @@ export default function CobradorViewPage() {
   const effectiveCobradorId = role === "admin" ? null : (cobradorId || profileId || user?.id || null);
 
   // Empresa week config
-  const { data: weekStartsOn = 1 } = useEmpresaSemana(activeEmpresaId);
+  const { data: weekStartsOn = 1 } = useEmpresaSemana();
 
   // Date range state
   const today = new Date();

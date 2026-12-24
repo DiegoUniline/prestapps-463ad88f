@@ -7,6 +7,10 @@ interface Empresa {
   nombre: string;
   moneda_simbolo?: string;
   moneda_codigo?: string;
+  activa?: boolean;
+  dias_por_vencer?: number;
+  corte_dia_semana?: number;
+  corte_color_cobrado?: string;
 }
 
 interface EmpresaState {
@@ -17,12 +21,42 @@ interface EmpresaState {
   empresas: Empresa[];
   loading: boolean;
   _profileLoadedFor: string | null;
+  /** Usuario para el que ya se conoce la empresa. */
+  listaPara: string | null;
 
   setEmpresaId: (id: string) => Promise<void>;
+  recargarEmpresas: () => Promise<void>;
   initialize: () => () => void;
 }
 
 const DEFAULT_EMPRESA = "00000000-0000-0000-0000-000000000001";
+const SESION_KEY = "empresa_sesion";
+const COLUMNAS = "id, nombre, moneda_simbolo, moneda_codigo, activa, dias_por_vencer, corte_dia_semana, corte_color_cobrado";
+
+interface Sesion { userId: string; empresaId: string; empresas: Empresa[] }
+
+function leerSesion(userId: string): Sesion | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESION_KEY) || "null") as Sesion | null;
+    return s?.userId === userId && s.empresaId && Array.isArray(s.empresas) ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+function guardarSesion(s: Sesion) {
+  try { localStorage.setItem(SESION_KEY, JSON.stringify(s)); } catch { /* sin espacio */ }
+}
+
+const visibles = (lista: Empresa[], empresaId: string) => lista.filter((e) => e.activa || e.id === empresaId);
+
+function datosEmpresa(empresaId: string, empresas: Empresa[]) {
+  const e = empresas.find((x) => x.id === empresaId);
+  const monedaSimbolo = e?.moneda_simbolo || "$";
+  setCurrencySymbol(monedaSimbolo);
+  return { empresaId, empresas, empresaNombre: e?.nombre || "Empresa", monedaSimbolo, monedaCodigo: e?.moneda_codigo || "USD" };
+}
+
 export const EMPRESA_SWITCHED_EVENT = "empresa-switched";
 
 export const useEmpresaStore = create<EmpresaState>((set, get) => ({
@@ -33,6 +67,7 @@ export const useEmpresaStore = create<EmpresaState>((set, get) => ({
   empresas: [],
   loading: true,
   _profileLoadedFor: null,
+  listaPara: null,
 
   setEmpresaId: async (id: string) => {
     localStorage.setItem("empresa_id", id);
@@ -40,14 +75,8 @@ export const useEmpresaStore = create<EmpresaState>((set, get) => ({
     if (session?.user) {
       await supabase.rpc("switch_empresa", { p_empresa_id: id });
     }
-    const empresa = get().empresas.find((e) => e.id === id);
-    const simbolo = empresa?.moneda_simbolo || "$";
-    setCurrencySymbol(simbolo);
-    set({
-      empresaId: id,
-      empresaNombre: empresa?.nombre || "Empresa",
-      monedaSimbolo: simbolo,
-    });
+    set(datosEmpresa(id, get().empresas));
+    if (session?.user) guardarSesion({ userId: session.user.id, empresaId: id, empresas: get().empresas });
     // Limpia la caché de React Query del tenant anterior (ver useEmpresaSwitchReset).
     // setTimeout: deja que React re-renderice con el nuevo empresaId antes de limpiar.
     if (typeof window !== "undefined") {
@@ -55,38 +84,43 @@ export const useEmpresaStore = create<EmpresaState>((set, get) => ({
     }
   },
 
+  recargarEmpresas: async () => {
+    const { data } = await supabase.from("empresas").select(COLUMNAS).order("nombre");
+    if (!data) return;
+    const empresaId = get().empresaId;
+    const empresas = visibles(data as Empresa[], empresaId);
+    set(datosEmpresa(empresaId, empresas));
+    const userId = get().listaPara;
+    if (userId) guardarSesion({ userId, empresaId, empresas });
+  },
+
   initialize: () => {
     // RLS: la lista de empresas solo es visible con sesión iniciada.
     const loadProfile = async (userId: string) => {
       if (get()._profileLoadedFor === userId) return;
-      set({ _profileLoadedFor: userId, loading: true });
+      set({ _profileLoadedFor: userId });
+      // Arranque inmediato con lo último conocido de este mismo usuario; se confirma en segundo plano.
+      const previa = leerSesion(userId);
+      if (previa) set({ ...datosEmpresa(previa.empresaId, previa.empresas), listaPara: userId, loading: false });
       try {
-        const [{ data: profile }, { data }] = await Promise.all([
+        const [{ data: profile, error }, { data }] = await Promise.all([
           supabase.from("profiles").select("empresa_id").eq("id", userId).single(),
-          supabase
-            .from("empresas")
-            .select("id, nombre, moneda_simbolo, moneda_codigo")
-            .eq("activa", true)
-            .order("nombre"),
+          supabase.from("empresas").select(COLUMNAS).order("nombre"),
         ]);
         if (get()._profileLoadedFor !== userId) return;
-        const empresas: Empresa[] = data || [];
+        if (error || !data) {
+          set({ _profileLoadedFor: null });
+          return;
+        }
         const empresaId = profile?.empresa_id || get().empresaId;
-        const empresa = empresas.find((e) => e.id === empresaId);
-        const simbolo = empresa?.moneda_simbolo || "$";
-        setCurrencySymbol(simbolo);
-        if (profile?.empresa_id) localStorage.setItem("empresa_id", profile.empresa_id);
-        set({
-          empresas,
-          empresaId,
-          empresaNombre: empresa?.nombre || "Empresa",
-          monedaSimbolo: simbolo,
-          monedaCodigo: empresa?.moneda_codigo || "USD",
-        });
+        const empresas = visibles(data as Empresa[], empresaId);
+        localStorage.setItem("empresa_id", empresaId);
+        set(datosEmpresa(empresaId, empresas));
+        guardarSesion({ userId, empresaId, empresas });
       } catch {
         if (get()._profileLoadedFor === userId) set({ _profileLoadedFor: null });
       } finally {
-        set({ loading: false });
+        set({ listaPara: userId, loading: false });
       }
     };
 
@@ -94,7 +128,7 @@ export const useEmpresaStore = create<EmpresaState>((set, get) => ({
       if (session?.user) {
         setTimeout(() => loadProfile(session.user.id), 0);
       } else {
-        set({ _profileLoadedFor: null, empresas: [], loading: false });
+        set({ _profileLoadedFor: null, listaPara: null, empresas: [], loading: false });
       }
     });
 
@@ -106,3 +140,8 @@ export const useEmpresaStore = create<EmpresaState>((set, get) => ({
     return () => subscription.unsubscribe();
   },
 }));
+
+/** Configuración de la empresa activa (ya cargada al iniciar; no consulta). */
+export function useEmpresaActual(): Empresa | undefined {
+  return useEmpresaStore((s) => s.empresas.find((e) => e.id === s.empresaId));
+}

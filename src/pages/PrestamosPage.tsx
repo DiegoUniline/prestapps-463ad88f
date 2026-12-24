@@ -1,3 +1,5 @@
+import { miniatura } from "@/lib/imagen";
+import { useEmpresaActual } from "@/stores/empresaStore";
 import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { usePersistedString, usePersistedSet, usePersistedDate } from "@/hooks/usePersistedFilters";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -81,7 +83,7 @@ const ALL_COLUMNS: ColumnDef[] = [
         <div className="relative shrink-0">
           <div className="w-7 h-7 rounded-full overflow-hidden bg-muted flex items-center justify-center">
             {p.clienteFoto ? (
-              <img src={p.clienteFoto} alt={p.cliente} className="w-full h-full object-cover" />
+              <img src={miniatura(p.clienteFoto)} alt={p.cliente} loading="lazy" decoding="async" className="w-full h-full object-cover" />
             ) : (
               <span className="text-[10px] font-semibold text-muted-foreground">
                 {p.cliente?.charAt(0)?.toUpperCase()}
@@ -445,21 +447,7 @@ export default function PrestamosPage() {
   const { prestamoIds: atendidoIds, color: atendidoColor } = useAtendidos(empresaId);
   const { data: rutasRaw = [] } = useRutasOptions(empresaId);
 
-  // Fetch dias_por_vencer from empresa
-  const { data: empresaData } = useQuery({
-    queryKey: ["empresa-dias-vencer", empresaId],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("empresas")
-        .select("dias_por_vencer")
-        .eq("id", empresaId)
-        .single();
-      return data as { dias_por_vencer: number } | null;
-    },
-    enabled: !!empresaId,
-    staleTime: 1000 * 60 * 10,
-  });
-  const diasPorVencer = empresaData?.dias_por_vencer ?? 7;
+  const diasPorVencer = useEmpresaActual()?.dias_por_vencer ?? 7;
 
   const cajasOpts = cajasRaw.map((c) => c.nombre);
   const rutasOpts = rutasRaw.map((r) => r.nombre);
@@ -811,7 +799,7 @@ export default function PrestamosPage() {
                 <div className="flex items-center gap-2 min-w-0">
                   <div className="relative">
                     <Avatar className="h-7 w-7 shrink-0">
-                      {p.clienteFoto ? <AvatarImage src={p.clienteFoto} alt={p.cliente} /> : null}
+                      {p.clienteFoto ? <AvatarImage src={miniatura(p.clienteFoto)} alt={p.cliente} /> : null}
                       <AvatarFallback className="text-[10px] font-semibold bg-primary/10 text-primary">
                         {p.cliente.split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase()}
                       </AvatarFallback>

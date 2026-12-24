@@ -122,6 +122,15 @@ interface PermissionRow {
   allowed: boolean;
 }
 
+function permisosGuardados(empresaId: string): PermissionRow[] | undefined {
+  try {
+    const v = JSON.parse(localStorage.getItem(`permisos_${empresaId}`) || "null");
+    return Array.isArray(v) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Read-only hook for permission checks (no mutation overhead) */
 export function usePermisosRead() {
   const { empresaId } = useEmpresa();
@@ -135,8 +144,13 @@ export function usePermisosRead() {
         .select("*")
         .eq("empresa_id", empresaId);
       if (error) throw error;
-      return (data || []) as unknown as PermissionRow[];
+      const filas = (data || []) as unknown as PermissionRow[];
+      try { localStorage.setItem(`permisos_${empresaId}`, JSON.stringify(filas)); } catch { /* sin espacio */ }
+      return filas;
     },
+    // Abre con los últimos permisos conocidos y los refresca en segundo plano (el control real es RLS).
+    initialData: () => permisosGuardados(empresaId),
+    initialDataUpdatedAt: 0,
     enabled: !!empresaId,
     staleTime: 1000 * 60 * 10,
   });

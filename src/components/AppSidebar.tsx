@@ -133,36 +133,6 @@ export function AppSidebar() {
   const location = useLocation();
   const { role, loading } = useCurrentUserRole();
   const { isAllowed, isLoading: permLoading } = usePermisosRead();
-  const { empresaId } = useEmpresa();
-  const queryClient = useQueryClient();
-
-  // Prefetch main views on mount — keys MUST match actual hook keys
-  useEffect(() => {
-    if (!empresaId) return;
-    // Solo admins ven Cajas/Rutas en sidebar. La lista de préstamos NO se precarga:
-    // es la consulta más pesada y solo debe correr al abrir /prestamos.
-    if (role !== "admin") return;
-    queryClient.prefetchQuery({
-      queryKey: ["cajas-options", empresaId],
-      queryFn: async () => {
-        const { data } = await supabase
-          .from("cajas")
-          .select("id, nombre, saldo_actual")
-          .eq("empresa_id", empresaId)
-          .order("nombre");
-        return data || [];
-      },
-      staleTime: 1000 * 60 * 5,
-    });
-    queryClient.prefetchQuery({
-      queryKey: ["rutas-options", empresaId],
-      queryFn: async () => {
-        const { data } = await supabase.from("rutas").select("id, nombre").eq("empresa_id", empresaId).order("nombre");
-        return data || [];
-      },
-      staleTime: 1000 * 60 * 5,
-    });
-  }, [queryClient, empresaId, role]);
 
   const fullPath = location.pathname + location.search;
 

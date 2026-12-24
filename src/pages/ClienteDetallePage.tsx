@@ -201,11 +201,14 @@ export default function ClienteDetallePage() {
     if (file.size > 15 * 1024 * 1024) { toast.error("La imagen no debe superar 15MB"); return; }
     setUploadingFoto(true);
     try {
-      const foto = await comprimirImagen(file);
-      const ext = foto.type === "image/jpeg" ? "jpg" : file.name.split(".").pop() || "jpg";
-      const fileName = `clientes/${crypto.randomUUID()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from("empresa-assets").upload(fileName, foto, { upsert: true, contentType: foto.type || file.type });
+      const [foto, mini] = [await comprimirImagen(file), await comprimirImagen(file, 128)];
+      const nombre = `${crypto.randomUUID()}.webp`;
+      const fileName = `clientes/${nombre}`;
+      const opciones = { upsert: true, contentType: "image/webp", cacheControl: "31536000" };
+      const { error: upErr } = await supabase.storage.from("empresa-assets").upload(fileName, foto, opciones);
       if (upErr) throw upErr;
+      const { error: miniErr } = await supabase.storage.from("empresa-assets").upload(`mini/${nombre}`, mini, opciones);
+      if (miniErr) throw miniErr;
       const { data: urlData } = supabase.storage.from("empresa-assets").getPublicUrl(fileName);
       updateField("foto_cliente", urlData.publicUrl);
       toast.success("Foto subida correctamente");
