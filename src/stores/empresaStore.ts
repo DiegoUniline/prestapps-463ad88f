@@ -56,92 +56,51 @@ export const useEmpresaStore = create<EmpresaState>((set, get) => ({
   },
 
   initialize: () => {
-    let empresasLoaded = false;
-    let profileLoaded = false;
-
-    const maybeFinishLoading = () => {
-      if (empresasLoaded && profileLoaded) {
+    // RLS: la lista de empresas solo es visible con sesión iniciada.
+    const loadProfile = async (userId: string) => {
+      if (get()._profileLoadedFor === userId) return;
+      set({ _profileLoadedFor: userId, loading: true });
+      try {
+        const [{ data: profile }, { data }] = await Promise.all([
+          supabase.from("profiles").select("empresa_id").eq("id", userId).single(),
+          supabase
+            .from("empresas")
+            .select("id, nombre, moneda_simbolo, moneda_codigo")
+            .eq("activa", true)
+            .order("nombre"),
+        ]);
+        if (get()._profileLoadedFor !== userId) return;
+        const empresas: Empresa[] = data || [];
+        const empresaId = profile?.empresa_id || get().empresaId;
+        const empresa = empresas.find((e) => e.id === empresaId);
+        const simbolo = empresa?.moneda_simbolo || "$";
+        setCurrencySymbol(simbolo);
+        if (profile?.empresa_id) localStorage.setItem("empresa_id", profile.empresa_id);
+        set({
+          empresas,
+          empresaId,
+          empresaNombre: empresa?.nombre || "Empresa",
+          monedaSimbolo: simbolo,
+          monedaCodigo: empresa?.moneda_codigo || "USD",
+        });
+      } catch {
+        if (get()._profileLoadedFor === userId) set({ _profileLoadedFor: null });
+      } finally {
         set({ loading: false });
       }
-    };
-
-    const applyCurrency = (empresaId: string, empresas: Empresa[]) => {
-      const empresa = empresas.find((e) => e.id === empresaId);
-      const simbolo = empresa?.moneda_simbolo || "$";
-      setCurrencySymbol(simbolo);
-      set({ monedaSimbolo: simbolo });
-    };
-
-    const loadProfile = (userId: string) => {
-      if (get()._profileLoadedFor === userId) {
-        profileLoaded = true;
-        maybeFinishLoading();
-        return;
-      }
-      set({ _profileLoadedFor: userId });
-      supabase
-        .from("profiles")
-        .select("empresa_id")
-        .eq("id", userId)
-        .single()
-        .then(({ data: profile }) => {
-          if (profile?.empresa_id) {
-            const empresas = get().empresas;
-            const empresa = empresas.find((e) => e.id === profile.empresa_id);
-            const simbolo = empresa?.moneda_simbolo || "$";
-            setCurrencySymbol(simbolo);
-            set({
-              empresaId: profile.empresa_id,
-              empresaNombre: empresa?.nombre || "Empresa",
-              monedaSimbolo: simbolo,
-            });
-            localStorage.setItem("empresa_id", profile.empresa_id);
-          }
-          profileLoaded = true;
-          maybeFinishLoading();
-        });
     };
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user) {
         setTimeout(() => loadProfile(session.user.id), 0);
       } else {
-        set({ _profileLoadedFor: null });
-        profileLoaded = true;
-        maybeFinishLoading();
+        set({ _profileLoadedFor: null, empresas: [], loading: false });
       }
     });
 
-    // Load empresas list including currency
-    supabase
-      .from("empresas")
-      .select("id, nombre, moneda_simbolo, moneda_codigo")
-      .eq("activa", true)
-      .order("nombre")
-      .then(({ data }) => {
-        const empresas: Empresa[] = data || [];
-        const currentId = get().empresaId;
-        const empresa = empresas.find((e) => e.id === currentId);
-        const simbolo = empresa?.moneda_simbolo || "$";
-        setCurrencySymbol(simbolo);
-        set({
-          empresas,
-          empresaNombre: empresa?.nombre || "Empresa",
-          monedaSimbolo: simbolo,
-          monedaCodigo: empresa?.moneda_codigo || "USD",
-        });
-        empresasLoaded = true;
-        maybeFinishLoading();
-      });
-
-    // Load from profile on init
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) {
-        loadProfile(session.user.id);
-      } else {
-        profileLoaded = true;
-        maybeFinishLoading();
-      }
+      if (session?.user) loadProfile(session.user.id);
+      else set({ loading: false });
     });
 
     return () => subscription.unsubscribe();
