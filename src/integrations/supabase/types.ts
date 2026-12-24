@@ -20,6 +20,7 @@ export type Database = {
           capital: number | null
           capital_interes: number | null
           capital_pagado: number | null
+          descuento_interes: number
           descuento_mora: number | null
           dias_atraso: number | null
           empresa: string | null
@@ -33,6 +34,7 @@ export type Database = {
           mora: number | null
           mora_pagada: number | null
           num_cuota: number
+          pagada_inicial: boolean
           prestamo_id: string
           saldo_capital: number | null
           saldo_interes: number | null
@@ -45,6 +47,7 @@ export type Database = {
           capital?: number | null
           capital_interes?: number | null
           capital_pagado?: number | null
+          descuento_interes?: number
           descuento_mora?: number | null
           dias_atraso?: number | null
           empresa?: string | null
@@ -58,6 +61,7 @@ export type Database = {
           mora?: number | null
           mora_pagada?: number | null
           num_cuota: number
+          pagada_inicial: boolean
           prestamo_id: string
           saldo_capital?: number | null
           saldo_interes?: number | null
@@ -70,6 +74,7 @@ export type Database = {
           capital?: number | null
           capital_interes?: number | null
           capital_pagado?: number | null
+          descuento_interes?: number
           descuento_mora?: number | null
           dias_atraso?: number | null
           empresa?: string | null
@@ -83,6 +88,7 @@ export type Database = {
           mora?: number | null
           mora_pagada?: number | null
           num_cuota?: number
+          pagada_inicial?: boolean
           prestamo_id?: string
           saldo_capital?: number | null
           saldo_interes?: number | null
@@ -955,13 +961,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "cortes_cobrador_id_fkey"
-            columns: ["cobrador_id"]
-            isOneToOne: false
-            referencedRelation: "cobradores"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "cortes_empresa_id_fkey"
             columns: ["empresa_id"]
             isOneToOne: false
@@ -1455,11 +1454,13 @@ export type Database = {
           corte_id: string | null
           created_at: string | null
           cuota_id: string | null
+          descuentos: Json | null
           empresa_id: string | null
           fecha_pago: string | null
           gps_lat: number | null
           gps_lng: number | null
           id: string
+          liquidacion: boolean
           metodo_pago: string | null
           monto_recibido: number
           motivo_anulacion: string | null
@@ -1479,11 +1480,13 @@ export type Database = {
           corte_id?: string | null
           created_at?: string | null
           cuota_id?: string | null
+          descuentos?: Json | null
           empresa_id?: string | null
           fecha_pago?: string | null
           gps_lat?: number | null
           gps_lng?: number | null
           id?: string
+          liquidacion?: boolean
           metodo_pago?: string | null
           monto_recibido: number
           motivo_anulacion?: string | null
@@ -1503,11 +1506,13 @@ export type Database = {
           corte_id?: string | null
           created_at?: string | null
           cuota_id?: string | null
+          descuentos?: Json | null
           empresa_id?: string | null
           fecha_pago?: string | null
           gps_lat?: number | null
           gps_lng?: number | null
           id?: string
+          liquidacion?: boolean
           metodo_pago?: string | null
           monto_recibido?: number
           motivo_anulacion?: string | null
