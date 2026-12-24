@@ -3,6 +3,7 @@ import type { ContextoPrecarga } from "@/lib/precargar";
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { rpc } from "@/lib/supabaseQuery";
 import { useQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { toast } from "sonner";
@@ -52,11 +53,9 @@ interface Ruta { id: string; nombre: string; }
 const usuariosOpts = (empresaId: string) => queryOptions({
   queryKey: ["usuarios", empresaId],
   queryFn: async () => {
-    const { data, error } = await supabase.functions.invoke("manage-users", {
-      body: { action: "list", empresa_id: empresaId },
-    });
+    const { data, error } = await rpc<UserProfile[]>("usuarios_listado", { p_empresa_id: empresaId });
     if (error) throw error;
-    return (data || []) as UserProfile[];
+    return data ?? [];
   },
 });
 
