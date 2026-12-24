@@ -28,9 +28,9 @@ import {
   TrendingUp,
   Users,
   WalletCards,
-  WifiOff,
   Zap,
   type LucideIcon,
+  Smartphone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import "./landing.css";
@@ -107,7 +107,7 @@ const tours: Tour[] = [
     label: "Cobranza",
     eyebrow: "Hoy",
     title: "Cada cobrador sabe a quién visitar y cuánto recuperar.",
-    description: "Rutas claras, cuotas vencidas, promesas y pagos registrados desde el celular, incluso sin internet.",
+    description: "Rutas claras, cuotas vencidas, promesas y pagos registrados desde el celular.",
     metric: "$42,850",
     metricLabel: "Meta de cobranza",
     secondary: "78%",
@@ -182,9 +182,9 @@ const modules: Array<{
     ),
   },
   {
-    icon: WifiOff,
-    title: "Funciona sin señal",
-    description: "La operación continúa y se sincroniza al recuperar internet.",
+    icon: Smartphone,
+    title: "Se instala en el celular",
+    description: "Agrégala a la pantalla de inicio, sin pasar por la tienda de apps.",
     size: "normal",
     visual: (
       <div className="landing-sync" aria-hidden="true">
@@ -241,7 +241,7 @@ const plans = [
     price: "$2,300",
     description: "Para una operación pequeña que quiere dejar la libreta.",
     users: "Hasta 3 usuarios",
-    features: ["Gestión de préstamos", "Cobranza diaria", "Dashboard y KPIs", "Tickets y contratos", "Modo offline"],
+    features: ["Gestión de préstamos", "Cobranza diaria", "Dashboard y KPIs", "Tickets y contratos", "App instalable"],
     highlight: false,
   },
   {
@@ -383,7 +383,7 @@ export default function LandingPage() {
           <div className="landing-marquee" aria-label="Principales capacidades">
             <div className="landing-marquee-track">
               {[...Array(2)].flatMap((_, duplicate) => [
-                "Rentabilidad real", "Cobranza en campo", "Control de cajas", "Alertas de riesgo", "WhatsApp automático", "GPS y auditoría", "Modo offline",
+                "Rentabilidad real", "Cobranza en campo", "Control de cajas", "Alertas de riesgo", "WhatsApp automático", "GPS y auditoría", "App instalable",
               ].map((item) => <span key={`${duplicate}-${item}`}><i /> {item}</span>))}
             </div>
           </div>

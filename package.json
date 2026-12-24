@@ -44,7 +44,6 @@
     "date-fns": "^3.6.0",
     "decimal.js": "^10.6.0",
     "html-to-image": "^1.11.13",
-    "idb-keyval": "^6.2.2",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.7",
     "leaflet": "1.9.4",

@@ -1,6 +1,5 @@
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import logoIcon from "@/assets/logo-icon.png";
-import { SyncStatusBadge } from "@/components/SyncStatusPanel";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -51,7 +50,6 @@ export function TopBar() {
             </Select>
           </div>
         )}
-        <SyncStatusBadge />
         <NotificationBell />
         <Button variant="ghost" size="icon" className="hidden h-8 w-8 md:inline-flex" onClick={toggleTheme}>
           {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
