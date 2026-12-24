@@ -8,7 +8,7 @@
 # El usuario debe ser superusuario (crea roles, SET ROLE anon/authenticated/service_role).
 #
 # Pasos: mock del esquema de prod (00_mock_schema.sql) → helpers (01_test_helpers.sql) →
-# migraciones 20261012*/20261013*/20261026* en orden, DOS veces (idempotencia) → datos fijos
+# migraciones de MIGR_PATTERNS en orden, DOS veces (idempotencia) → datos fijos
 # (05_fixtures.sql) → cada [1-9][0-9]_*.sql (BEGIN … ROLLBACK). Las aserciones imprimen
 # líneas "ok - …" / "not ok - …"; cualquier "not ok" o error de psql hace salir con 1.
 set -uo pipefail
