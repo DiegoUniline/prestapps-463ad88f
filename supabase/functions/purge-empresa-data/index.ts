@@ -119,14 +119,8 @@ Deno.serve(withCors(async (req) => {
     // 14. Reset caja saldos
     await adminClient.from("cajas").update({ saldo_actual: 0 }).eq("empresa_id", empresaId);
 
-    // 15. Reset folios
-    await adminClient.from("folios").update({ ultimo_folio: 0 }).eq("empresa_id", empresaId);
-
     // 16. Reset efectivo_en_mano on ALL profiles of this empresa
     await adminClient.from("profiles").update({ efectivo_en_mano: 0 }).eq("empresa_id", empresaId);
-
-    // 17. Reset cobradores efectivo_en_mano
-    await adminClient.from("cobradores").update({ efectivo_en_mano: 0 }).eq("empresa_id", empresaId);
 
     // 16. Catálogos (only if user chose to delete them too)
     if (!keepCatalogs) {

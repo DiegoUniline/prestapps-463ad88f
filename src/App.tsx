@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect } from "react";
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
-import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import AppErrorBoundary from "@/components/AppErrorBoundary";
 import { reportError } from "@/lib/errorReporter";
@@ -147,7 +146,6 @@ const App = () => (
         <StoreInitializer />
         <UpdateBanner />
         <OfflineBanner />
-        <Toaster />
         <Sonner />
         <BrowserRouter>
           <Routes>

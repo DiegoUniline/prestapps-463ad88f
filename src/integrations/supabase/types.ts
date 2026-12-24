@@ -865,50 +865,6 @@ export type Database = {
           },
         ]
       }
-      cobradores: {
-        Row: {
-          activo: boolean
-          created_at: string | null
-          efectivo_en_mano: number
-          empresa_id: string | null
-          id: string
-          nombre: string
-          porcentaje_comision: number
-          telefono: string | null
-          user_id: string | null
-        }
-        Insert: {
-          activo?: boolean
-          created_at?: string | null
-          efectivo_en_mano?: number
-          empresa_id?: string | null
-          id?: string
-          nombre: string
-          porcentaje_comision?: number
-          telefono?: string | null
-          user_id?: string | null
-        }
-        Update: {
-          activo?: boolean
-          created_at?: string | null
-          efectivo_en_mano?: number
-          empresa_id?: string | null
-          id?: string
-          nombre?: string
-          porcentaje_comision?: number
-          telefono?: string | null
-          user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "cobradores_empresa_id_fkey"
-            columns: ["empresa_id"]
-            isOneToOne: false
-            referencedRelation: "empresas"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       cortes: {
         Row: {
           caja_id: string
@@ -1229,38 +1185,6 @@ export type Database = {
             columns: ["suscripcion_id"]
             isOneToOne: false
             referencedRelation: "suscripciones"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      folios: {
-        Row: {
-          empresa_id: string
-          id: string
-          prefijo: string
-          tipo: string
-          ultimo_folio: number
-        }
-        Insert: {
-          empresa_id?: string
-          id?: string
-          prefijo?: string
-          tipo: string
-          ultimo_folio?: number
-        }
-        Update: {
-          empresa_id?: string
-          id?: string
-          prefijo?: string
-          tipo?: string
-          ultimo_folio?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "folios_empresa_id_fkey"
-            columns: ["empresa_id"]
-            isOneToOne: false
-            referencedRelation: "empresas"
             referencedColumns: ["id"]
           },
         ]
@@ -2901,7 +2825,6 @@ export type Database = {
         Args: { p_datos: Json; p_prestamo_id: string }
         Returns: Json
       }
-      estados_cuenta_clientes: { Args: never; Returns: Json }
       estados_cuenta_listado: {
         Args: { p_limit?: number; p_offset?: number; p_search?: string }
         Returns: Json
@@ -2917,7 +2840,6 @@ export type Database = {
         }
         Returns: Json
       }
-      gestiones_resumen: { Args: { p_prestamo_ids: string[] }; Returns: Json }
       get_cobrador_by_user: {
         Args: { p_user_id: string }
         Returns: {
@@ -2998,11 +2920,6 @@ export type Database = {
         Args: { p_search?: string; p_tipo?: string }
         Returns: Json
       }
-      next_folio: {
-        Args: { p_empresa_id: string; p_tipo: string }
-        Returns: string
-      }
-      notif_cleanup: { Args: never; Returns: undefined }
       notif_emit_admins: {
         Args: {
           p_empresa_id: string

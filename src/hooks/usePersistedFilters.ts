@@ -69,10 +69,3 @@ export function usePersistedDate(page: string, name: string) {
 
   return [val, setVal] as const;
 }
-
-/* ── Clear all filters for a page ───────────────────────────────── */
-export function clearPersistedFilters(uid: string | undefined, page: string, names: string[]) {
-  names.forEach((n) => {
-    try { localStorage.removeItem(getKey(uid, page, n)); } catch {}
-  });
-}

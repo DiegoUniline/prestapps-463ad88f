@@ -892,7 +892,7 @@ END $function$;
 
 CREATE FUNCTION public.get_cobrador_by_user(p_user_id uuid)
 RETURNS TABLE (id uuid) LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $function$
-  SELECT c.id FROM public.cobradores c WHERE c.user_id = p_user_id
+  SELECT p.id FROM public.profiles p WHERE p.id = p_user_id LIMIT 1
 $function$;
 
 CREATE FUNCTION public.buro_mover_creditos(p_empresa_id uuid, p_cantidad integer, p_tipo text, p_consulta_id uuid DEFAULT NULL,

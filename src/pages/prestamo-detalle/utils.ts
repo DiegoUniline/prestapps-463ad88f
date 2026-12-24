@@ -1,4 +1,3 @@
-import { HandCoins, AlertTriangle, CalendarCheck, Activity, CreditCard, FileText } from "lucide-react";
 import type { usePrestamoDetalle, useAmortizacion, usePagos, usePromesas } from "@/hooks/usePrestamoDetalle";
 import type { generarReciboPagos } from "@/lib/pdfDocuments";
 
@@ -24,14 +23,6 @@ export const activityColors: Record<string, string> = {
   promesa: "bg-[hsl(38,92%,50%)]",
   promesa_incumplida: "bg-[hsl(0,72%,51%)]",
   estado: "bg-[hsl(220,9%,70%)]",
-};
-
-export const activityIcon: Record<string, typeof CreditCard> = {
-  registro: FileText,
-  pago: HandCoins,
-  promesa: CalendarCheck,
-  promesa_incumplida: AlertTriangle,
-  estado: Activity,
 };
 
 // ── Default & optional columns ────────────────────────────────────

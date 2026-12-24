@@ -22,8 +22,8 @@ SELECT tests.throws(pg_temp.rp(tests.id('pre_a'), tests.id('emp_a'), tests.id('c
                     '42501', 'No autorizado: usuario', 'registrar_pago: registrado_por de otro usuario');
 SELECT tests.lives(pg_temp.rp(tests.id('pre_a'), tests.id('emp_a'), tests.id('caja_a1'), tests.id('cob_a'), tests.id('admin_a')),
                    'registrar_pago: llamada válida de la propia empresa');
-SELECT tests.lives(pg_temp.rp(tests.id('pre_a'), tests.id('emp_a'), tests.id('caja_a1'), tests.id('cobx_a'), NULL),
-                   'registrar_pago: cobrador de la tabla cobradores y registrado_por nulo');
+SELECT tests.lives(pg_temp.rp(tests.id('pre_a'), tests.id('emp_a'), tests.id('caja_a1'), tests.id('sup_a'), NULL),
+                   'registrar_pago: registrado_por nulo');
 
 SELECT tests.as_service();
 SELECT tests.lives(pg_temp.rp(tests.id('pre_b'), tests.id('emp_b'), tests.id('caja_b1'), tests.id('cob_b'), NULL),
@@ -44,8 +44,6 @@ SELECT tests.throws(format('SELECT public.rebuild_amortizacion(%L)', tests.id('p
 SELECT tests.throws(format('SELECT public.recalcular_mora(%L)', tests.id('pre_b')), '42501', NULL, 'recalcular_mora: préstamo de otra empresa');
 SELECT tests.throws(format('SELECT public.recalcular_mora_empresa(%L)', tests.id('emp_b')), '42501', NULL, 'recalcular_mora_empresa: otra empresa');
 SELECT tests.lives(format('SELECT public.recalcular_mora_empresa(%L)', tests.id('emp_a')), 'recalcular_mora_empresa: empresa propia');
-SELECT tests.throws(format($$SELECT public.next_folio(%L, 'recibo')$$, tests.id('emp_b')), '42501', NULL, 'next_folio: otra empresa');
-SELECT tests.eq(public.next_folio(tests.id('emp_a'), 'recibo'), 'REC-0001', 'next_folio: empresa propia');
 SELECT tests.throws(format($$SELECT public.notif_emit_admins(%L, 't', 'x', 'y', NULL)$$, tests.id('emp_b')), '42501', NULL,
                     'notif_emit_admins: otra empresa');
 SELECT tests.throws(format('SELECT public.actualizar_estados_prestamos(%L)', tests.id('emp_b')), '42501', NULL,

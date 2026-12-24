@@ -105,7 +105,7 @@ export function PurgeDataSection() {
                   <li>Todos los préstamos y amortizaciones</li>
                   <li>Todos los pagos y movimientos de caja</li>
                   <li>Promesas, solicitudes, gestiones CRM</li>
-                  <li>Rutas, cortes, folios (se reinician)</li>
+                  <li>Rutas y cortes</li>
                   <li>Efectivo en mano de cobradores (se reinicia a $0)</li>
                   <li>Logs de WhatsApp y Stripe</li>
                 </ul>

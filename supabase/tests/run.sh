@@ -72,6 +72,10 @@ for pasada in 1 2; do
   done
 done
 
+# Elimina tablas que las migraciones anteriores todavía mencionan: va al final, también dos veces.
+echo "== Limpieza"
+for _ in 1 2; do load "$MIGR_DIR/20261224200000_limpieza.sql"; done
+
 echo "== Datos fijos"
 load "$DIR/05_fixtures.sql"
 

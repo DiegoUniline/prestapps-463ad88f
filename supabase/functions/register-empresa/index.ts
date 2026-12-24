@@ -303,13 +303,6 @@ serve(withCors(async (req) => {
     if (cajaError) logStep("Warning: could not create default caja", { error: cajaError.message });
     else logStep("Default caja created");
 
-    // 7. Create default folio sequences
-    await supabase.from("folios").insert([
-      { empresa_id: empresaId, tipo: "prestamo", prefijo: "PRE", ultimo_folio: 0 },
-      { empresa_id: empresaId, tipo: "cliente", prefijo: "CLI", ultimo_folio: 0 },
-    ]);
-    logStep("Default folios created");
-
     const fecha = new Date().toLocaleString("es-MX", { timeZone: "America/Mexico_City" });
     const alertaAdmin = await sendWaRetry(supabase, [ADMIN_PHONE], `🆕 *Nueva empresa registrada en PrestApp*\n\n🏢 Empresa: ${nombre_empresa}\n👤 Responsable: ${nombre_completo}\n📧 Correo: ${email}\n📱 Teléfono: +${lada_pais} ${telDigits} (verificado ✅)\n🎁 Plan: Prueba ${TRIAL_DAYS} días (vence ${trialEnd.toISOString().split("T")[0]})\n🆔 ID: ${empresaId}\n🕒 Fecha: ${fecha}`);
     if (!alertaAdmin) logStep("WARNING: alerta de alta no llegó al administrador", { empresaId });

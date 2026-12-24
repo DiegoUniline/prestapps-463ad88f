@@ -28,7 +28,7 @@ SELECT tests.eq((SELECT sum(saldo_capital + saldo_interes) FROM public.amortizac
 
 -- Reasignar cobrador: solo admin.
 SELECT tests.as_user(tests.id('sup_a'));
-SELECT tests.lives(format($$SELECT public.editar_pago(%L, 100, 'Transferencia', %L, %L)$$, tests.id('pago_a4'), tests.id('caja_a2'), tests.id('cobx_a')),
+SELECT tests.lives(format($$SELECT public.editar_pago(%L, 100, 'Transferencia', %L, %L)$$, tests.id('pago_a4'), tests.id('caja_a2'), tests.id('sup_a')),
                    'supervisor edita método');
 SELECT tests.as_postgres();
 SELECT tests.eq((SELECT cobrador_id::text || ':' || metodo_pago FROM public.pagos WHERE id = tests.id('pago_a4')),
@@ -36,13 +36,13 @@ SELECT tests.eq((SELECT cobrador_id::text || ':' || metodo_pago FROM public.pago
 SELECT tests.eq((SELECT sum(saldo_capital + saldo_interes) FROM public.amortizacion WHERE prestamo_id = tests.id('pre_a')), 600::numeric,
                 'sin cambio de monto los saldos no se mueven');
 SELECT tests.as_user(tests.id('admin_a'));
-SELECT tests.lives(format($$SELECT public.editar_pago(%L, 100, NULL, %L, %L)$$, tests.id('pago_a4'), tests.id('caja_a2'), tests.id('cobx_a')),
+SELECT tests.lives(format($$SELECT public.editar_pago(%L, 100, NULL, %L, %L)$$, tests.id('pago_a4'), tests.id('caja_a2'), tests.id('sup_a')),
                    'admin reasigna el cobrador');
 SELECT tests.as_postgres();
 SELECT tests.eq((SELECT cobrador_id::text || ':' || metodo_pago FROM public.pagos WHERE id = tests.id('pago_a4')),
-                tests.id('cobx_a') || ':Transferencia', 'cobrador reasignado, método conservado si viene vacío');
+                tests.id('sup_a') || ':Transferencia', 'cobrador reasignado, método conservado si viene vacío');
 SELECT tests.eq((SELECT efectivo_en_mano FROM public.profiles WHERE id = tests.id('cob_a')) || ':' ||
-                (SELECT efectivo_en_mano FROM public.cobradores WHERE id = tests.id('cobx_a')),
+                (SELECT efectivo_en_mano FROM public.profiles WHERE id = tests.id('sup_a')),
                 '450.00:100.00', 'efectivo_en_mano movido del cobrador anterior al nuevo');
 ROLLBACK;
 

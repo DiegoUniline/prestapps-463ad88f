@@ -173,32 +173,3 @@ export function QuickCreateDialog({ entityType, open, onOpenChange, onCreated }:
     </Dialog>
   );
 }
-
-interface CreateButtonProps {
-  entityType: EntityType;
-  onCreated: (id: string, label: string) => void;
-}
-
-export function QuickCreateButton({ entityType, onCreated }: CreateButtonProps) {
-  const [open, setOpen] = useState(false);
-  const config = ENTITY_CONFIG[entityType];
-
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="mt-1 text-xs text-primary hover:text-primary/80 font-medium flex items-center gap-1 transition-colors"
-      >
-        <Plus className="h-3 w-3" />
-        Crear {config.title.replace("Nuev", "nuev")}
-      </button>
-      <QuickCreateDialog
-        entityType={entityType}
-        open={open}
-        onOpenChange={setOpen}
-        onCreated={onCreated}
-      />
-    </>
-  );
-}

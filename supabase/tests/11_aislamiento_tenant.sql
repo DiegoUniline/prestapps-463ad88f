@@ -116,14 +116,11 @@ SELECT tests.eq((SELECT count(*) FROM public.prestamos_resumen(NULL)), 1::bigint
                 'prestamos_resumen(NULL) solo devuelve los de la propia empresa');
 SELECT tests.eq((SELECT count(*) FROM public.caja_saldos(ARRAY[tests.id('caja_b1'), tests.id('caja_a1')])), 1::bigint,
                 'caja_saldos ignora cajas de otra empresa');
-SELECT tests.eq(public.gestiones_resumen(ARRAY[tests.id('pre_b')]), '{}'::jsonb, 'gestiones_resumen ignora préstamos de otra empresa');
 SELECT tests.ok(NOT (public.clientes_ultima_visita() ? tests.id('cli_b')::text) AND (public.clientes_ultima_visita() ? tests.id('cli_a')::text),
                 'clientes_ultima_visita solo con clientes propios');
 SELECT tests.eq((SELECT array_agg(ruta_id) FROM public.prestamos_por_ruta()), ARRAY[tests.id('ruta_a')],
                 'prestamos_por_ruta solo rutas propias');
 SELECT tests.eq(public.cobros_equipo_total(tests.id('sup_a')), 550::numeric, 'cobros_equipo_total del supervisor A (sin anulados)');
-SELECT tests.eq((SELECT count(*) FROM jsonb_array_elements(public.estados_cuenta_clientes())), 1::bigint,
-                'estados_cuenta_clientes solo clientes propios');
 SELECT tests.eq((public.rentabilidad_resumen() -> 'totales' ->> 'totalCapital')::numeric, 1000::numeric,
                 'rentabilidad_resumen solo préstamos propios');
 SELECT tests.eq((SELECT count(*) FROM public.productividad_mora('2026-10-12')), 1::bigint, 'productividad_mora solo asesores propios');

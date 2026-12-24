@@ -20,11 +20,9 @@ WITH f(firma) AS (VALUES
   ('public.prestamos_resumen(uuid[], date)'),
   ('public.caja_saldos(uuid[])'),
   ('public.cobros_equipo_total(uuid, timestamptz, timestamptz)'),
-  ('public.estados_cuenta_clientes()'),
   ('public.rentabilidad_resumen()'),
   ('public.productividad_mora(date)'),
   ('public.clientes_ultima_visita()'),
-  ('public.gestiones_resumen(uuid[])'),
   ('public.prestamos_por_ruta()'),
   ('public.pagos_listado(jsonb, integer, integer)'),
   ('public.admin_client_errors(integer, integer, timestamptz)'),
@@ -113,7 +111,7 @@ SELECT tests.eq(
 FROM pg_proc
 WHERE pronamespace = 'public'::regnamespace
   AND proname IN ('registrar_pago', 'revertir_pago', 'rebuild_amortizacion', 'recalcular_mora',
-                  'recalcular_mora_empresa', 'next_folio', 'notif_emit_admins', 'switch_empresa',
+                  'recalcular_mora_empresa', 'notif_emit_admins', 'switch_empresa',
                   'actualizar_estados_prestamos')
 ORDER BY proname;
 

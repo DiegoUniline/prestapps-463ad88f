@@ -21,7 +21,7 @@ FROM unnest(ARRAY[
   'caja_a1', 'caja_a2', 'caja_b1', 'ruta_a', 'ruta_b', 'cli_a', 'cli_b',
   'pre_a', 'pre_b', 'cuota_a1', 'cuota_a2', 'cuota_a3', 'cuota_a4', 'cuota_b1', 'cuota_b2',
   'corte_a', 'pago_a1', 'pago_a2', 'pago_a3', 'pago_a4', 'pago_b1',
-  'cobx_a', 'sol_a', 'sol_b'
+  'sol_a', 'sol_b'
 ]) AS n;
 
 INSERT INTO public.empresas (id, nombre, telefono, direccion)
@@ -54,8 +54,6 @@ VALUES (tests.id('admin_a'), 'admin'),
        (tests.id('admin_b'), 'admin'),
        (tests.id('cob_b'), 'cobrador');
 
-INSERT INTO public.cobradores (id, empresa_id, nombre, porcentaje_comision, efectivo_en_mano)
-VALUES (tests.id('cobx_a'), tests.id('emp_a'), 'Cobrador externo A', 0, 0);
 
 INSERT INTO public.cajas (id, empresa_id, nombre, saldo_actual)
 VALUES (tests.id('caja_a1'), tests.id('emp_a'), 'Caja A1', 0),

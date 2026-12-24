@@ -64,13 +64,6 @@ export function fmtDateTime(date: string | Date | null | undefined): string {
   return fmtDate(date, "dd/MM/yyyy HH:mm");
 }
 
-/**
- * Format a number with comma thousands separator.
- */
-export function fmtNumber(n: number | null | undefined): string {
-  return (n || 0).toLocaleString("en-US");
-}
-
 /** Mensaje de un error desconocido (Error, PostgrestError, objeto con `message`). */
 export function errorMessage(err: unknown): string | undefined {
   return err && typeof err === "object" && "message" in err && typeof err.message === "string" ? err.message : undefined;
