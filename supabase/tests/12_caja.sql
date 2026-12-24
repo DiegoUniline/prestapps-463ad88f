@@ -3,7 +3,7 @@
 BEGIN;
 SELECT tests.as_user(tests.id('admin_a'));
 
--- caja_saldos: pagos no anulados − desembolsos + movimientos manuales, SIN entradas de liquidación.
+-- caja_saldos = suma de movimientos (pagos y desembolsos incluidos), SIN entradas de liquidación.
 SELECT tests.eq((SELECT saldo FROM public.caja_saldos(ARRAY[tests.id('caja_a1')])), 9400::numeric,
                 'caja_saldos(caja_a1) = 450 pagos − 1000 desembolso + 9950 manuales (excluye "Liquidación ruta")');
 SELECT tests.eq((SELECT saldo FROM public.caja_saldos(ARRAY[tests.id('caja_a2')])), 600::numeric, 'caja_saldos(caja_a2) = 600');
@@ -18,13 +18,7 @@ SELECT tests.eq((SELECT saldo FROM public.caja_saldos(ARRAY[tests.id('caja_a2')]
                 'caja_saldos excluye entradas "Corte cobrador%" y "Liquidacion ruta%" pero no salidas');
 
 SELECT tests.as_postgres();
-UPDATE public.prestamos SET estado = 'Cancelado' WHERE id = tests.id('pre_a');
-SELECT tests.as_user(tests.id('admin_a'));
-SELECT tests.eq((SELECT saldo FROM public.caja_saldos(ARRAY[tests.id('caja_a1')])), 10400::numeric,
-                'caja_saldos no descuenta desembolsos de préstamos cancelados');
-SELECT tests.as_postgres();
-UPDATE public.prestamos SET estado = 'Activo' WHERE id = tests.id('pre_a');
-DELETE FROM public.movimientos_caja WHERE caja_id = tests.id('caja_a2') AND concepto <> 'Depósito inicial';
+DELETE FROM public.movimientos_caja WHERE caja_id = tests.id('caja_a2') AND concepto NOT IN ('Depósito inicial', 'Pago recibido');
 SELECT tests.as_user(tests.id('admin_a'));
 
 -- transferir_caja
@@ -38,14 +32,14 @@ SELECT tests.throws(format('SELECT public.transferir_caja(%L, %L, 5)', tests.id(
                     NULL, '%distintas%', 'transferir_caja: misma caja rechazada');
 SELECT tests.throws(format('SELECT public.transferir_caja(%L, %L, 5)', tests.id('caja_a1'), gen_random_uuid()),
                     '42501', NULL, 'transferir_caja: destino inexistente rechazado');
-SELECT tests.eq((SELECT count(*) FROM public.movimientos_caja WHERE caja_id IN (tests.id('caja_a1'), tests.id('caja_a2'))), 5::bigint,
+SELECT tests.eq((SELECT count(*) FROM public.movimientos_caja WHERE caja_id IN (tests.id('caja_a1'), tests.id('caja_a2'))), 8::bigint,
                 'transferencias fallidas no dejaron movimientos (atomicidad)');
 
 SELECT tests.lives(format($$SELECT public.transferir_caja(%L, %L, 400.004, 'Prueba')$$, tests.id('caja_a1'), tests.id('caja_a2')),
                    'transferir_caja: transferencia válida');
 SELECT tests.eq((SELECT saldo FROM public.caja_saldos(ARRAY[tests.id('caja_a1')])), 9000::numeric, 'origen −400 (monto redondeado a 2 decimales)');
 SELECT tests.eq((SELECT saldo FROM public.caja_saldos(ARRAY[tests.id('caja_a2')])), 1000::numeric, 'destino +400');
-SELECT tests.eq((SELECT saldo_actual FROM public.cajas WHERE id = tests.id('caja_a1')), 8700::numeric,
+SELECT tests.eq((SELECT saldo_actual FROM public.cajas WHERE id = tests.id('caja_a1')), 9000::numeric,
                 'cajas.saldo_actual (trigger) refleja la salida');
 SELECT tests.eq((SELECT array_agg(tipo::text || ':' || monto::text || ':' || concepto ORDER BY tipo)
                    FROM public.movimientos_caja WHERE concepto = 'Prueba'),

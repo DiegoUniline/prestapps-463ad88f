@@ -11,7 +11,7 @@ import { usePaginacion, PAGE_SIZE } from "@/hooks/usePaginacion";
 import { PaginacionControles } from "@/components/PaginacionControles";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
-import { calcNextDate, validarCuotaRedondeada, type Frecuencia } from "@/lib/financial";
+import { calcNextDate, calcularAmortizacion, calcularInteresTotal, validarCuotaRedondeada, type Frecuencia } from "@/lib/financial";
 import { rpcCrearPrestamo } from "@/lib/rpcIntegridad";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,7 +37,7 @@ function calculosSolicitud(sol: Solicitud) {
   const monto = Number(sol.monto_solicitado);
   const tasa = Number(sol.tasa_interes || 0);
   const cuotas = Number(sol.num_cuotas);
-  const interesTotal = monto * tasa / 100;
+  const interesTotal = calcularInteresTotal(monto, cuotas, tasa, sol.modalidad);
   const montoTotalPagar = monto + interesTotal;
   const cuotaCalculada = montoTotalPagar / cuotas;
   const cuotaFinal = sol.modalidad === "fijo" && validarCuotaRedondeada(monto, cuotas, tasa, Math.ceil(cuotaCalculada)) !== null
@@ -137,16 +137,8 @@ export default function SolicitudesPage() {
           pushRow(i, capital, interes);
         }
       } else {
-        const tasaPeriodo = tasa / 100 / cuotas;
-        const capitalPorCuota = r2(monto / cuotas);
-        let saldo = monto;
-        for (let i = 0; i < cuotas; i++) {
-          const isLast = i === cuotas - 1;
-          const interes = r2(saldo * tasaPeriodo);
-          const capital = isLast ? r2(saldo) : Math.min(capitalPorCuota, r2(saldo));
-          saldo = Math.max(0, r2(saldo - capital));
-          pushRow(i, capital, interes);
-        }
+        calcularAmortizacion(monto, cuotas, tasa, "insolutos", format(baseDate, "yyyy-MM-dd"), sol.frecuencia as Frecuencia)
+          .forEach((r, i) => pushRow(i, r.capital, r.interes));
       }
 
       // Register cash outflow (salida) ONLY if NOT carga inicial

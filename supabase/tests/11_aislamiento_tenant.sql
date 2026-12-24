@@ -103,7 +103,7 @@ SELECT tests.throws(format($$SELECT public.editar_prestamo(%L, %L::jsonb)$$, tes
 
 -- Nada de lo anterior dejó rastro en la empresa B.
 SELECT tests.as_postgres();
-SELECT tests.eq((SELECT count(*) FROM public.movimientos_caja WHERE caja_id = tests.id('caja_b1')), 2::bigint,
+SELECT tests.eq((SELECT count(*) FROM public.movimientos_caja WHERE caja_id = tests.id('caja_b1')), 3::bigint,
                 'caja de B sin movimientos nuevos');
 SELECT tests.eq((SELECT count(*) FROM public.pagos WHERE empresa_id = tests.id('emp_b')), 1::bigint, 'B sin pagos nuevos');
 SELECT tests.eq((SELECT estado::text FROM public.prestamos WHERE id = tests.id('pre_b')), 'Activo', 'préstamo de B intacto');

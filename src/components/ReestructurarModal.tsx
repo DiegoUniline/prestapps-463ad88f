@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
+import { calcularAmortizacion, calcularInteresTotal, type Frecuencia } from "@/lib/financial";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { rpcReestructurarPrestamo } from "@/lib/rpcIntegridad";
@@ -13,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Loader2, RefreshCw } from "lucide-react";
-import { addDays, addWeeks, addMonths } from "date-fns";
+import { addDays, addWeeks, addMonths, format } from "date-fns";
 
 interface ReestructurarModalProps {
   open: boolean;
@@ -66,33 +67,19 @@ export function ReestructurarModal({
   const cuotasNum = parseInt(numCuotas) || 1;
   const tasaNum = parseFloat(tasaInteres) || 0;
 
-  const cuotaEstimada = useMemo(() => {
-    if (modalidad === "fijo") {
-      const totalPagar = montoBase * (1 + tasaNum / 100);
-      return totalPagar / cuotasNum;
-    } else {
-      // Saldos insolutos - approximate
-      if (tasaNum === 0) return montoBase / cuotasNum;
-      const r = tasaNum / 100;
-      return (montoBase * r * Math.pow(1 + r, cuotasNum)) / (Math.pow(1 + r, cuotasNum) - 1);
-    }
-  }, [montoBase, cuotasNum, tasaNum, modalidad]);
+  const montoRedondeado = Math.round(montoBase * 100) / 100;
+  const totalPagar = Math.round((montoRedondeado + calcularInteresTotal(montoRedondeado, cuotasNum, tasaNum, modalidad)) * 100) / 100;
+  const cuotaEstimada = Math.round((totalPagar / cuotasNum) * 100) / 100;
 
   const handleReestructurar = async () => {
     setSaving(true);
     try {
       // 1) Datos del nuevo préstamo
       const fechaPrimerPago = calcNextDate(new Date(), frecuencia, 1);
-      let montoTotalPagar = montoBase;
-      if (modalidad === "fijo") {
-        montoTotalPagar = montoBase * (1 + tasaNum / 100);
-      } else {
-        montoTotalPagar = cuotaEstimada * cuotasNum;
-      }
-
+      const primerPago = format(fechaPrimerPago, "yyyy-MM-dd");
       const nuevoPrestamo = {
-        monto_solicitado: montoBase,
-        monto_total_pagar: montoTotalPagar,
+        monto_solicitado: montoRedondeado,
+        monto_total_pagar: totalPagar,
         num_cuotas: cuotasNum,
         frecuencia,
         modalidad,
@@ -103,39 +90,25 @@ export function ReestructurarModal({
         caja_id: prestamo.caja_id,
         ruta_id: prestamo.ruta_id,
         cobrador_id: prestamo.cobrador_id,
-        fecha_primer_pago: fechaPrimerPago.toISOString().slice(0, 10),
+        fecha_primer_pago: primerPago,
         estado: "Activo",
         notas: `Reestructurado del préstamo PRE-${prestamoId.slice(0, 8)} — base: ${base === "capital" ? "solo capital" : "saldo total"}`,
       };
 
       // 2) Amortización del nuevo préstamo
-      const cuotaRows = [];
-      for (let i = 1; i <= cuotasNum; i++) {
-        const fechaVenc = calcNextDate(fechaPrimerPago, frecuencia, i - 1);
-        let capital: number, interes: number;
-
-        if (modalidad === "fijo") {
-          capital = montoBase / cuotasNum;
-          interes = (montoBase * tasaNum / 100) / cuotasNum;
-        } else {
-          const saldoAnterior = montoBase - (montoBase / cuotasNum) * (i - 1);
-          interes = saldoAnterior * (tasaNum / 100);
-          capital = cuotaEstimada - interes;
-        }
-
-        const capitalInteres = capital + interes;
-        cuotaRows.push({
-          num_cuota: i,
-          capital,
-          interes,
-          capital_interes: capitalInteres,
-          fecha_vencimiento: fechaVenc.toISOString().slice(0, 10),
-          saldo_capital: capital,
-          saldo_interes: interes,
-          saldo_total: capitalInteres,
-          status: "Pendiente",
-        });
-      }
+      const cuotaRows = calcularAmortizacion(
+        montoRedondeado, cuotasNum, tasaNum, modalidad === "insolutos" ? "insolutos" : "fijo", primerPago, frecuencia as Frecuencia,
+      ).map((r) => ({
+        num_cuota: r.numCuota,
+        capital: r.capital,
+        interes: r.interes,
+        capital_interes: r.capitalInteres,
+        fecha_vencimiento: r.fechaVencimiento,
+        saldo_capital: r.capital,
+        saldo_interes: r.interes,
+        saldo_total: r.capitalInteres,
+        status: "Pendiente",
+      }));
 
       // 3) Nuevo préstamo + cuotas + cierre del original en una sola transacción
       //    (el original solo se marca "Reestructurado" si el nuevo se creó)

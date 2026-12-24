@@ -31,7 +31,7 @@ SELECT tests.throws(format($$SELECT public.crear_prestamo(%L::jsonb, %L::jsonb)$
 SELECT tests.as_postgres();
 SELECT tests.eq((SELECT count(*) FROM public.prestamos WHERE notas = 'atomico'), 0::bigint, 'ningún préstamo parcial quedó guardado');
 SELECT tests.eq((SELECT count(*) FROM public.amortizacion), 6::bigint, 'ninguna cuota huérfana');
-SELECT tests.eq((SELECT count(*) FROM public.movimientos_caja), 7::bigint, 'ningún desembolso huérfano');
+SELECT tests.eq((SELECT count(*) FROM public.movimientos_caja), 11::bigint, 'ningún desembolso huérfano');
 
 -- Alta correcta (empresa_id / id / generado_por del cliente se ignoran).
 SELECT tests.as_user(tests.id('admin_a'));
@@ -75,7 +75,7 @@ SELECT tests.eq((SELECT estado::text || ':' || cancelado_por::text || ':' || mot
                 'Cancelado:' || tests.id('admin_a') || ':Error de captura', 'préstamo cancelado con auditoría');
 SELECT tests.eq((SELECT count(*) FROM public.amortizacion WHERE prestamo_id = tests.id('pre_a') AND (status <> 'Pagada' OR saldo_total <> 0)),
                 0::bigint, 'cuotas del préstamo cancelado en 0');
-SELECT tests.eq((SELECT sum(monto) FROM public.movimientos_caja WHERE prestamo_id = tests.id('pre_a') AND tipo = 'entrada'), 1000::numeric,
+SELECT tests.eq((SELECT sum(monto) FROM public.movimientos_caja WHERE prestamo_id = tests.id('pre_a') AND tipo = 'entrada' AND concepto <> 'Pago recibido'), 1000::numeric,
                 'reintegro del desembolso a la caja');
 SELECT tests.throws(format($$SELECT public.cancelar_prestamo(%L, 'otra vez')$$, tests.id('pre_a')), NULL, '%ya está cancelado%',
                     'no se cancela dos veces');
@@ -116,7 +116,7 @@ SELECT tests.lives(format($$SELECT public.editar_prestamo(%L, '{"tasa_interes": 
 SELECT tests.as_postgres();
 SELECT tests.eq((SELECT tasa_interes::text || ':' || notas || ':' || tipo_mora::text || ':' || caja_id::text FROM public.prestamos WHERE id = tests.id('pre_a')),
                 '25:nota:fijo:' || tests.id('caja_a1'), 'solo cambian las claves enviadas');
-SELECT tests.eq((SELECT count(*) FROM public._mock_rebuild_log WHERE prestamo_id = tests.id('pre_a')), 1::bigint, 'reconstruye la amortización');
+SELECT tests.eq((SELECT sum(saldo_capital + saldo_interes) FROM public.amortizacion WHERE prestamo_id = tests.id('pre_a')), 650::numeric, 'reconstruye la amortización: 1200 − 550 pagados');
 
 -- Cambio de caja: caja_a2 tiene 600 < 1000 → saldo insuficiente, sin cambios.
 SELECT tests.as_user(tests.id('admin_a'));

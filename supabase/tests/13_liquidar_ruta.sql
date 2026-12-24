@@ -38,8 +38,8 @@ SELECT tests.eq((SELECT tipo::text || ':' || monto FROM public.movimientos_caja 
                 'salida:40.00', 'salida por comisión');
 
 SELECT tests.as_user(tests.id('sup_a'));
-SELECT tests.eq((SELECT saldo FROM public.caja_saldos(ARRAY[tests.id('caja_a1')])), 9360::numeric,
-                'caja_saldos no duplica la entrada de liquidación (9400 − 40 de comisión)');
+SELECT tests.eq((SELECT saldo FROM public.caja_saldos(ARRAY[tests.id('caja_a1')])), 9460::numeric,
+                'caja_saldos no duplica la liquidación (9400 − 40 de comisión + 100 cobrados en la otra caja)');
 
 -- Doble liquidación
 SELECT tests.throws(format('SELECT public.liquidar_ruta(%L, ARRAY[%L, %L]::uuid[], %L)', tests.id('cob_a'), tests.id('pago_a1'), tests.id('pago_a4'), tests.id('caja_a1')),
@@ -132,7 +132,8 @@ DO $$
 BEGIN
   IF to_regprocedure('tests.dblink_connect(text, text)') IS NULL THEN RETURN; END IF;
   UPDATE public.pagos SET corte_id = NULL WHERE corte_id = (SELECT corte FROM conc);
-  DELETE FROM public.movimientos_caja WHERE concepto LIKE 'Liquidación ruta Cobrador A — 2 pagos%';
+  DELETE FROM public.movimientos_caja WHERE concepto LIKE 'Liquidación ruta Cobrador A — 2 pagos%'
+                                         OR concepto LIKE 'Transferencia por corte de ruta%';
   DELETE FROM public.cortes WHERE id = (SELECT corte FROM conc);
   UPDATE public.profiles SET efectivo_en_mano = 500 WHERE id = tests.id('cob_a');
   UPDATE public.cajas SET saldo_actual = (SELECT saldo_caja FROM conc) WHERE id = tests.id('caja_a1');

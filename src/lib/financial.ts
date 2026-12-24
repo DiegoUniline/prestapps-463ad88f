@@ -139,9 +139,9 @@ export function calcularAmortizacion(
       });
     });
   } else {
-    // Saldos insolutos
+    // Saldos insolutos: la tasa es del préstamo completo y se reparte entre las cuotas
     const m = new Decimal(monto);
-    const tasaDecimal = new Decimal(tasa).div(100);
+    const tasaDecimal = new Decimal(tasa).div(100).div(cuotas);
     const capitalPorCuota = m.div(cuotas).toDecimalPlaces(2);
     let saldo = m;
 
@@ -162,6 +162,13 @@ export function calcularAmortizacion(
   }
 
   return rows;
+}
+
+/** Interés total del préstamo: fijo = tasa sobre el monto; insolutos = suma de lo que genera el saldo en cada cuota. */
+export function calcularInteresTotal(monto: number, cuotas: number, tasa: number, modalidad: string): number {
+  if (modalidad === "fijo" || validarParametros(monto, cuotas, tasa)) return monto * tasa / 100;
+  return calcularAmortizacion(monto, cuotas, tasa, "insolutos", "2025-01-01", "semanal")
+    .reduce((s, r) => s.plus(r.interes), new Decimal(0)).toNumber();
 }
 
 /**

@@ -4,8 +4,10 @@ SELECT tests.as_user(tests.id('admin_a'));
 
 CREATE FUNCTION pg_temp.rp(p_prestamo uuid, p_empresa uuid, p_caja uuid, p_cobrador uuid, p_registrado uuid) RETURNS text
 LANGUAGE sql AS $$
-  SELECT format($q$SELECT public.registrar_pago(%L, %L, %L, %L, NULL, %L, 10, 'Efectivo', '2026-10-12')$q$,
-                p_prestamo, p_empresa, p_caja, p_cobrador, p_registrado)
+  SELECT format($q$SELECT public.registrar_pago(%L, %L, %L, %L, NULL, %L, 10, 'Efectivo', '2026-10-12', NULL, NULL,
+    jsonb_build_array(jsonb_build_object('cuotaId', %L::uuid, 'capital', 10, 'interes', 0, 'mora', 0)))$q$,
+                p_prestamo, p_empresa, p_caja, p_cobrador, p_registrado,
+                CASE WHEN p_prestamo = tests.id('pre_a') THEN tests.id('cuota_a2') ELSE tests.id('cuota_b2') END)
 $$;
 
 SELECT tests.throws(pg_temp.rp(tests.id('pre_a'), tests.id('emp_b'), tests.id('caja_a1'), tests.id('cob_a'), tests.id('admin_a')),
@@ -35,7 +37,8 @@ SELECT tests.throws(format($$SELECT public.revertir_pago(%L, 'x')$$, tests.id('p
                     'revertir_pago: pago de otra empresa');
 SELECT tests.throws(format($$SELECT public.revertir_pago(%L, 'x', %L)$$, tests.id('pago_a1'), tests.id('sup_a')), '42501', 'No autorizado: usuario',
                     'revertir_pago: p_user_id de otro usuario');
-SELECT tests.lives(format($$SELECT public.revertir_pago(%L, 'x', %L)$$, tests.id('pago_a1'), tests.id('admin_a')), 'revertir_pago: pago propio');
+SELECT tests.lives(format($$SELECT public.revertir_pago(%L, 'x', %L)$$, (SELECT id FROM public.pagos WHERE prestamo_id = tests.id('pre_a') AND NOT anulado ORDER BY fecha_pago DESC, created_at DESC, id DESC LIMIT 1),
+                          tests.id('admin_a')), 'revertir_pago: pago propio');
 SELECT tests.throws(format('SELECT public.rebuild_amortizacion(%L)', tests.id('pre_b')), '42501', 'No autorizado: préstamo',
                     'rebuild_amortizacion: préstamo de otra empresa');
 SELECT tests.throws(format('SELECT public.recalcular_mora(%L)', tests.id('pre_b')), '42501', NULL, 'recalcular_mora: préstamo de otra empresa');

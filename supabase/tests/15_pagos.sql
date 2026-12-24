@@ -23,8 +23,8 @@ SELECT tests.eq((SELECT array_agg(caja_id::text || ':' || tipo || ':' || monto O
                 ARRAY[tests.id('caja_a2') || ':entrada:350.00', tests.id('caja_a1') || ':salida:300'],
                 'salida de la caja anterior (monto viejo) y entrada en la nueva (monto nuevo)');
 SELECT tests.eq((SELECT efectivo_en_mano FROM public.profiles WHERE id = tests.id('cob_a')), 550::numeric, 'efectivo_en_mano +50');
-SELECT tests.eq((SELECT count(*) FROM public._mock_rebuild_log WHERE prestamo_id = tests.id('pre_a')), 1::bigint,
-                'cambio de monto reconstruye la amortización');
+SELECT tests.eq((SELECT sum(saldo_capital + saldo_interes) FROM public.amortizacion WHERE prestamo_id = tests.id('pre_a')), 600::numeric,
+                'cambio de monto reconstruye la amortización: 1200 − 600 pagados');
 
 -- Reasignar cobrador: solo admin.
 SELECT tests.as_user(tests.id('sup_a'));
@@ -33,8 +33,8 @@ SELECT tests.lives(format($$SELECT public.editar_pago(%L, 100, 'Transferencia', 
 SELECT tests.as_postgres();
 SELECT tests.eq((SELECT cobrador_id::text || ':' || metodo_pago FROM public.pagos WHERE id = tests.id('pago_a4')),
                 tests.id('cob_a') || ':Transferencia', 'supervisor no puede reasignar el cobrador (se ignora)');
-SELECT tests.eq((SELECT count(*) FROM public._mock_rebuild_log WHERE prestamo_id = tests.id('pre_a')), 1::bigint,
-                'sin cambio de monto no se reconstruye');
+SELECT tests.eq((SELECT sum(saldo_capital + saldo_interes) FROM public.amortizacion WHERE prestamo_id = tests.id('pre_a')), 600::numeric,
+                'sin cambio de monto los saldos no se mueven');
 SELECT tests.as_user(tests.id('admin_a'));
 SELECT tests.lives(format($$SELECT public.editar_pago(%L, 100, NULL, %L, %L)$$, tests.id('pago_a4'), tests.id('caja_a2'), tests.id('cobx_a')),
                    'admin reasigna el cobrador');
@@ -93,8 +93,8 @@ SELECT tests.eq((SELECT empresa_id::text || ':' || registrado_por::text || ':' |
 SELECT tests.eq((SELECT descuento_mora FROM public.amortizacion WHERE id = tests.id('cuota_a1')), 15::numeric, 'descuento_mora fijado en la cuota');
 SELECT tests.eq((SELECT status FROM public.amortizacion WHERE id = tests.id('cuota_a1')), 'Pagada', 'cuota pagada con el descuento');
 SELECT tests.as_user(tests.id('cob_a'));
-SELECT tests.lives(format($$SELECT public.registrar_pago_completo(%L, NULL, %L, %L, NULL, NULL, 50, 'Efectivo', '2026-10-12', NULL, NULL, NULL, '[{"cuota_id": "%s", "monto": 0}]'::jsonb)$$,
-                          tests.id('pre_a'), tests.id('caja_a1'), tests.id('cob_a'), tests.id('cuota_a2')),
+SELECT tests.lives(format($$SELECT public.registrar_pago_completo(%L, NULL, %L, %L, NULL, NULL, 50, 'Efectivo', '2026-10-12', NULL, NULL, '[{"cuotaId": "%s", "capital": 0, "interes": 50, "mora": 0}]'::jsonb, '[{"cuota_id": "%s", "monto": 0}]'::jsonb)$$,
+                          tests.id('pre_a'), tests.id('caja_a1'), tests.id('cob_a'), tests.id('cuota_a2'), tests.id('cuota_a2')),
                    'descuento 0 se ignora');
 ROLLBACK;
 
@@ -126,7 +126,7 @@ SELECT tests.eq((SELECT monto_recibido::text || ':' || metodo_pago || ':' || reg
                 '1220.00:Efectivo:' || tests.id('admin_a'), 'pago de liquidación registrado por el usuario');
 SELECT tests.eq((SELECT notas || ':' || estado::text FROM public.prestamos WHERE id = tests.id('pre_a')), 'Liquidación total:Liquidado',
                 'préstamo anotado y liquidado');
-SELECT tests.eq((SELECT count(*) FROM public._mock_rebuild_log WHERE prestamo_id = tests.id('pre_a')), 1::bigint, 'reconstruye la amortización');
+SELECT tests.eq((SELECT sum(saldo_total) FROM public.amortizacion WHERE prestamo_id = tests.id('pre_a')), 0::numeric, 'liquidado sin saldo');
 SELECT tests.as_user(tests.id('admin_a'));
 SELECT tests.throws(format($$SELECT public.liquidar_prestamo(%L, %L, 'completo')$$, tests.id('pre_a'), tests.id('caja_a1')),
                     NULL, '%ya está liquidado%', 'no se liquida dos veces');

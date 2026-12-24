@@ -8,7 +8,7 @@ import { useCreateSolicitud } from "@/hooks/useSolicitudes";
 import type { Enums } from "@/integrations/supabase/types";
 import { useFrecuenciasPagoActivas } from "@/hooks/useCatalogos";
 import { useCajasOptions, useRutasOptions } from "@/hooks/usePrestamos";
-import { calcNextDate, calcularAmortizacion, type Frecuencia } from "@/lib/financial";
+import { calcNextDate, calcularAmortizacion, calcularInteresTotal, type Frecuencia } from "@/lib/financial";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -85,7 +85,7 @@ export default function SolicitudPrestamoPage() {
   const monto = parseFloat(montoSolicitado) || 0;
   const tasa = parseFloat(tasaInteres) || 0;
   const cuotas = parseInt(numCuotas) || 0;
-  const interesTotal = monto * tasa / 100;
+  const interesTotal = calcularInteresTotal(monto, cuotas, tasa, modalidad);
   const montoTotalPagar = monto + interesTotal;
   const cuotaCalculada = cuotas > 0 ? montoTotalPagar / cuotas : 0;
 

@@ -718,7 +718,7 @@ CREATE TRIGGER prestamos_folio BEFORE INSERT ON public.prestamos
   FOR EACH ROW EXECUTE FUNCTION public.trg_prestamos_folio();
 
 -- cajas.saldo_actual lo mantiene la BD desde movimientos_caja (el cliente nunca lo escribe).
-CREATE FUNCTION public.trg_movimientos_caja_saldo() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION public.sync_caja_saldo() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP IN ('UPDATE', 'DELETE') THEN
     UPDATE public.cajas
@@ -733,7 +733,7 @@ BEGIN
   RETURN NULL;
 END $$;
 CREATE TRIGGER movimientos_caja_saldo AFTER INSERT OR UPDATE OR DELETE ON public.movimientos_caja
-  FOR EACH ROW EXECUTE FUNCTION public.trg_movimientos_caja_saldo();
+  FOR EACH ROW EXECUTE FUNCTION public.sync_caja_saldo();
 
 -- ── Helpers de prod usados por RLS ───────────────────────────────
 CREATE FUNCTION public.get_user_empresa_id() RETURNS uuid

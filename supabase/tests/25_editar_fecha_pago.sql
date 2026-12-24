@@ -9,7 +9,7 @@ SELECT tests.eq((SELECT string_agg(fecha_vencimiento::text, ',' ORDER BY num_cuo
                 '2026-11-02,2026-11-09,2026-12-14,2026-12-21', 'todas las cuotas se recorren los mismos días (+55)');
 SELECT tests.eq((SELECT fecha_primer_pago FROM public.prestamos WHERE id = tests.id('pre_a')), '2026-11-02'::date,
                 'si la primera pendiente es la cuota 1, cambia fecha_primer_pago');
-SELECT tests.eq((SELECT count(*) FROM public._mock_rebuild_log WHERE prestamo_id = tests.id('pre_a')), 1::bigint, 'reconstruye la amortización');
+SELECT tests.eq((SELECT sum(saldo_total) FROM public.amortizacion WHERE prestamo_id = tests.id('pre_a')), 650::numeric, 'reconstruye la amortización: 1200 − 550 pagados');
 ROLLBACK;
 
 -- Con la cuota 1 pagada solo se recorren de la 2 en adelante.

@@ -19,7 +19,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ArrowLeft, CalendarIcon, Save, AlertTriangle, CalendarOff } from "lucide-react";
-import { calcularAmortizacion, generarFechasVencimiento, validarCuotaRedondeada, type Frecuencia } from "@/lib/financial";
+import { calcularAmortizacion, calcularInteresTotal, validarCuotaRedondeada, type Frecuencia } from "@/lib/financial";
 import { format, addDays, addWeeks, addMonths, parse, isValid } from "date-fns";
 import { cn, $$ } from "@/lib/utils";
 import { toast } from "sonner";
@@ -104,7 +104,7 @@ export default function NuevoPrestamoPage() {
   const tasa = parseFloat(tasaInteres) || 0;
   const cuotas = parseInt(numCuotas) || 0;
 
-  const interesTotal = monto * tasa / 100;
+  const interesTotal = calcularInteresTotal(monto, cuotas, tasa, modalidad);
   const montoTotalPagar = monto + interesTotal;
   const cuotaCalculada = cuotas > 0 ? montoTotalPagar / cuotas : 0;
   // Redondeo por defecto al peso; si deja la última cuota inválida (préstamos pequeños) se usa la cuota exacta.
@@ -143,46 +143,22 @@ export default function NuevoPrestamoPage() {
     const freq = frecuencia as Frecuencia;
 
     try {
-      if (modalidad === "fijo") {
-        const error = validarCuotaRedondeada(monto, cuotas, tasa, cuotaFinal);
-        if (error) return { amortizacion: [], errorAmortizacion: error };
-        const rows = calcularAmortizacion(
-          monto, cuotas, tasa, "fijo", format(baseDate, "yyyy-MM-dd"), freq, cuotaFinal, diasIgnorados
-        );
-        return {
-          amortizacion: rows.map((r) => ({
-            num: r.numCuota,
-            fechaVencimiento: format(parse(r.fechaVencimiento, "yyyy-MM-dd", new Date()), "dd/MM/yyyy"),
-            fechaISO: r.fechaVencimiento,
-            capital: r.capital,
-            interes: r.interes,
-            cuota: r.capitalInteres,
-            saldo: r.saldoCapital,
-          })),
-          errorAmortizacion: null,
-        };
-      }
-
-      // Saldos insolutos
-      const fechas = generarFechasVencimiento(baseDate, freq, cuotas, diasIgnorados);
-      const tasaPeriodo = tasa / 100 / cuotas;
-      const capitalPorCuota = monto / cuotas;
-      let saldo = monto;
+      const error = modalidad === "fijo" ? validarCuotaRedondeada(monto, cuotas, tasa, cuotaFinal) : null;
+      if (error) return { amortizacion: [], errorAmortizacion: error };
+      const rows = calcularAmortizacion(
+        monto, cuotas, tasa, modalidad === "fijo" ? "fijo" : "insolutos", format(baseDate, "yyyy-MM-dd"), freq,
+        modalidad === "fijo" ? cuotaFinal : undefined, diasIgnorados
+      );
       return {
-        amortizacion: Array.from({ length: cuotas }, (_, i) => {
-          const inter = saldo * tasaPeriodo;
-          const cuotaVal = capitalPorCuota + inter;
-          saldo -= capitalPorCuota;
-          return {
-            num: i + 1,
-            fechaVencimiento: format(fechas[i], "dd/MM/yyyy"),
-            fechaISO: format(fechas[i], "yyyy-MM-dd"),
-            capital: Math.round(capitalPorCuota * 100) / 100,
-            interes: Math.round(inter * 100) / 100,
-            cuota: Math.round(cuotaVal * 100) / 100,
-            saldo: Math.max(0, Math.round(saldo * 100) / 100),
-          };
-        }),
+        amortizacion: rows.map((r) => ({
+          num: r.numCuota,
+          fechaVencimiento: format(parse(r.fechaVencimiento, "yyyy-MM-dd", new Date()), "dd/MM/yyyy"),
+          fechaISO: r.fechaVencimiento,
+          capital: r.capital,
+          interes: r.interes,
+          cuota: r.capitalInteres,
+          saldo: r.saldoCapital,
+        })),
         errorAmortizacion: null,
       };
     } catch (err) {

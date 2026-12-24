@@ -170,7 +170,7 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
   const moraMaxDescuento = cuotaDescuento ? cuotaDescuento.saldo_mora : 0;
   const descuentoExcedido = descuentoNum > 0 && descuentoNum - moraMaxDescuento > 0.005;
 
-  const canSubmit = montoNum > 0 && cajaId && distribution.length > 0 && !descuentoExcedido && !saving;
+  const canSubmit = montoNum > 0 && cajaId && distribution.length > 0 && !descuentoExcedido && sobrante <= 0.01 && !saving;
 
   const sendWhatsAppReceipt = async (dist: PaymentDistribution[], monto: number, metodoPago: string, descuentoMonto: number) => {
     try {
@@ -556,7 +556,7 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
               {sobrante > 0.01 && (
                 <div className="bg-badge-juridico/30 border border-warning/30 rounded-lg px-4 py-2 text-[12px] text-warning-foreground flex items-center gap-2">
                   <Info className="h-3.5 w-3.5" />
-                  Sobrante de <strong>{$$(sobrante)}</strong> — se aplicará como abono al saldo.
+                  Sobrante de <strong>{$$(sobrante)}</strong> — el préstamo debe menos que eso. Corrige el monto.
                 </div>
               )}
             </>

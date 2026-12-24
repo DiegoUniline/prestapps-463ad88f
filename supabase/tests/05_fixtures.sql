@@ -115,6 +115,10 @@ VALUES (tests.id('pago_a1'), tests.id('pre_a'), tests.id('emp_a'), tests.id('caj
        (tests.id('pago_b1'), tests.id('pre_b'), tests.id('emp_b'), tests.id('caja_b1'), tests.id('cob_b'), tests.id('ruta_b'),
         tests.id('cuota_b1'), 600, 'Efectivo', '2026-09-15', '2026-09-15 12:00-06', false, NULL, 500, 100, 0);
 
+-- Cada pago vigente tiene su entrada de caja, como lo deja registrar_pago.
+INSERT INTO public.movimientos_caja (caja_id, empresa_id, tipo, monto, concepto, prestamo_id, created_at)
+SELECT caja_id, empresa_id, 'entrada', monto_recibido, 'Pago recibido', prestamo_id, created_at FROM public.pagos WHERE NOT anulado;
+
 INSERT INTO public.promesas_pago (prestamo_id, cuota_id, empresa_id, monto_prometido, fecha_prometida, status)
 VALUES (tests.id('pre_a'), tests.id('cuota_a2'), tests.id('emp_a'), 300, '2026-10-01', 'Pendiente'),
        (tests.id('pre_b'), tests.id('cuota_b1'), tests.id('emp_b'), 600, '2026-10-01', 'Pendiente');

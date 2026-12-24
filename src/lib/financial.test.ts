@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import Decimal from "decimal.js";
 import {
   calcularCuotaFija,
+  calcularInteresTotal,
   calcularAmortizacion,
   calcularMora,
   aplicarWaterfall,
@@ -179,7 +180,7 @@ describe("calcularAmortizacion — fijo", () => {
 
 describe("calcularAmortizacion — insolutos", () => {
   it("charges interest on the outstanding balance", () => {
-    const rows = calcularAmortizacion(1000, 4, 10, "insolutos", "2025-01-06", "semanal");
+    const rows = calcularAmortizacion(1000, 4, 40, "insolutos", "2025-01-06", "semanal");
     expect(rows.map((r) => r.capital)).toEqual([250, 250, 250, 250]);
     expect(rows.map((r) => r.interes)).toEqual([100, 75, 50, 25]);
     expect(rows.map((r) => r.capitalInteres)).toEqual([350, 325, 300, 275]);
@@ -200,7 +201,7 @@ describe("calcularAmortizacion — insolutos", () => {
   });
 
   it("adjusts the last installment so capital sums to monto", () => {
-    const rows = calcularAmortizacion(1000, 3, 5, "insolutos", "2025-01-06", "semanal");
+    const rows = calcularAmortizacion(1000, 3, 15, "insolutos", "2025-01-06", "semanal");
     expect(rows.map((r) => r.capital)).toEqual([333.33, 333.33, 333.34]);
     expect(rows.map((r) => r.interes)).toEqual([50, 33.33, 16.67]);
     expect(sum(rows, "capital")).toBe(1000);
@@ -444,5 +445,14 @@ describe("calcNextDate / adjustForSkipDays", () => {
     expect(generarFechasVencimiento(parseLocalDate("2025-01-31"), "mensual", 4).map(fmt)).toEqual([
       "2025-01-31", "2025-02-28", "2025-03-31", "2025-04-30",
     ]);
+  });
+});
+
+describe("calcularInteresTotal", () => {
+  it("fijo usa la tasa sobre el monto; insolutos suma lo que generan las cuotas", () => {
+    expect(calcularInteresTotal(1000, 4, 20, "fijo")).toBe(200);
+    expect(calcularInteresTotal(1000, 4, 40, "insolutos")).toBe(250);
+    const filas = calcularAmortizacion(1234.56, 7, 35, "insolutos", "2025-01-06", "semanal");
+    expect(calcularInteresTotal(1234.56, 7, 35, "insolutos")).toBeCloseTo(filas.reduce((a, r) => a + r.interes, 0), 6);
   });
 });
