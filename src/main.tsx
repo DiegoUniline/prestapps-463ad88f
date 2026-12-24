@@ -14,9 +14,6 @@ if (import.meta.env.PROD) {
     onNeedRefresh() {
       window.dispatchEvent(new Event("app:sw-update-available"));
     },
-    onOfflineReady() {
-      console.log("PrestApp lista para uso offline");
-    },
   });
 }
 
