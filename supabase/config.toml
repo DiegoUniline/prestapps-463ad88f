@@ -1,4 +1,4 @@
-project_id = "oewuzgugsjqtznmgnfhp"
+project_id = "daxhtnqvvyfbsvyktdnk"
 
 [functions.stripe-connect-onboard]
 verify_jwt = false

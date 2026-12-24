@@ -556,8 +556,8 @@ serve(withCors(async (req) => {
             const sessionParams: Stripe.Checkout.SessionCreateParams = {
               line_items: lineItems,
               mode: "subscription",
-              success_url: `https://prestapps.lovable.app/mi-suscripcion?checkout=success`,
-              cancel_url: `https://prestapps.lovable.app/mi-suscripcion?checkout=cancel`,
+              success_url: `${Deno.env.get("APP_URL")}/mi-suscripcion?checkout=success`,
+              cancel_url: `${Deno.env.get("APP_URL")}/mi-suscripcion?checkout=cancel`,
               metadata: { empresa_id: sub.empresa_id, plan_id: sub.plan_id, num_usuarios: String(sub.num_usuarios), renewal: "true" },
               subscription_data: {
                 billing_cycle_anchor: anchorTs,

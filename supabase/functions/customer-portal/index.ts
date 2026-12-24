@@ -61,7 +61,7 @@ serve(withCors(async (req) => {
     const customerId = customers.data[0].id;
     logStep("Found customer", { customerId });
 
-    const origin = req.headers.get("origin") || "https://prestapps.lovable.app";
+    const origin = req.headers.get("origin") || Deno.env.get("APP_URL") || "";
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: customerId,
       return_url: `${origin}/mi-suscripcion`,

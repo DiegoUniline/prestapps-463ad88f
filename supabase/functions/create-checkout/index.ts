@@ -130,7 +130,7 @@ serve(withCors(async (req) => {
       });
     }
 
-    const origin = req.headers.get("origin") || "https://prestapps.lovable.app";
+    const origin = req.headers.get("origin") || Deno.env.get("APP_URL") || "";
 
     // Calculate billing_cycle_anchor: 1st of next month at 00:00 UTC
     const now = new Date();

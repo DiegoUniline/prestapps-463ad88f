@@ -1,11 +1,10 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
-import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
 
 // https://vitejs.dev/config/
-export default defineConfig(({ mode }) => ({
+export default defineConfig(() => ({
   server: {
     host: "::",
     port: 8080,
@@ -15,7 +14,6 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
-    mode === "development" && componentTagger(),
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["favicon.ico", "logo-icon.png"],
@@ -27,7 +25,7 @@ export default defineConfig(({ mode }) => ({
         // Only public storage objects (logos, static assets) are cached.
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/oewuzgugsjqtznmgnfhp\.supabase\.co\/storage\/v1\/object\/public\/.*/i,
+            urlPattern: /^https:\/\/daxhtnqvvyfbsvyktdnk\.supabase\.co\/storage\/v1\/object\/public\/.*/i,
             handler: "CacheFirst",
             options: {
               cacheName: "supabase-storage-public-cache",
@@ -37,7 +35,7 @@ export default defineConfig(({ mode }) => ({
           },
         ],
         cleanupOutdatedCaches: true,
-        navigateFallbackDenylist: [/^\/~oauth/],
+        
       },
       manifest: {
         name: "PrestApp — Sistema de Préstamos",
