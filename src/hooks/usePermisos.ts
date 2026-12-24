@@ -2,6 +2,8 @@ import { useCallback, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEmpresa } from "@/contexts/EmpresaContext";
+import { tomarPermisos } from "@/lib/arranque";
+import { useAuthStore } from "@/stores/authStore";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 
 export type PermisoModule =
@@ -135,16 +137,19 @@ function permisosGuardados(empresaId: string): PermissionRow[] | undefined {
 export function usePermisosRead() {
   const { empresaId } = useEmpresa();
 
-  const { data: rows = [], isLoading } = useQuery({
+  const { data: rows = [], isLoading, isFetching } = useQuery({
     queryKey: ["role_permissions", empresaId],
     queryFn: async () => {
       if (!empresaId) return [];
-      const { data, error } = await supabase
-        .from("role_permissions")
-        .select("*")
-        .eq("empresa_id", empresaId);
-      if (error) throw error;
-      const filas = (data || []) as unknown as PermissionRow[];
+      let filas = (await tomarPermisos(useAuthStore.getState().user?.id, empresaId)) as PermissionRow[] | null;
+      if (!filas) {
+        const { data, error } = await supabase
+          .from("role_permissions")
+          .select("*")
+          .eq("empresa_id", empresaId);
+        if (error) throw error;
+        filas = (data || []) as unknown as PermissionRow[];
+      }
       try { localStorage.setItem(`permisos_${empresaId}`, JSON.stringify(filas)); } catch { /* sin espacio */ }
       return filas;
     },
@@ -170,7 +175,7 @@ export function usePermisosRead() {
     return DEFAULTS[key] ?? false;
   }, [permMap]);
 
-  return { isAllowed, isLoading, rows, permMap };
+  return { isAllowed, isLoading, isFetching, rows, permMap };
 }
 
 /** Full hook with mutation support — use only in PermisosPage */

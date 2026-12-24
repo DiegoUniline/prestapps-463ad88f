@@ -79,8 +79,15 @@ export default function WhatsAppConfigPage() {
     activo: false,
   });
 
+  // Solo se guarda lo que cambia el usuario: abrir la pantalla no escribe nada.
+  const editado = useRef(false);
+  const cambiar = (cambios: Partial<typeof form>) => {
+    editado.current = true;
+    setForm((f) => ({ ...f, ...cambios }));
+  };
+
   useEffect(() => {
-    if (config) {
+    if (config && !editado.current) {
       setForm({
         api_token: config.api_token || "",
         enviar_recibo_pago: config.enviar_recibo_pago ?? true,
@@ -93,10 +100,10 @@ export default function WhatsAppConfigPage() {
 
   // Auto-save with debounce
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isInitialLoad = useRef(true);
 
   const doSave = useCallback(async (formData: typeof form) => {
     const payload = { ...formData };
+    editado.current = false;
     try {
       if (config?.id) {
         const { error } = await supabase.from("whatsapp_config")
@@ -116,10 +123,7 @@ export default function WhatsAppConfigPage() {
   }, [config, empresaId, queryClient]);
 
   useEffect(() => {
-    if (isInitialLoad.current) {
-      isInitialLoad.current = false;
-      return;
-    }
+    if (!editado.current) return;
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     saveTimeoutRef.current = setTimeout(() => doSave(form), 800);
     return () => { if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current); };
@@ -128,7 +132,7 @@ export default function WhatsAppConfigPage() {
   // Auto-activate when token is pasted
   const handleTokenChange = (val: string) => {
     const shouldActivate = val.trim().length > 0;
-    setForm((f) => ({ ...f, api_token: val, activo: shouldActivate ? true : f.activo }));
+    cambiar({ api_token: val, ...(shouldActivate ? { activo: true } : {}) });
   };
 
   const savingConfig = { isPending: false };
@@ -386,21 +390,21 @@ export default function WhatsAppConfigPage() {
                       <p className="font-medium text-sm">Enviar recibo al registrar pago</p>
                       <p className="text-xs text-muted-foreground">Envía imagen del recibo tipo ticket automáticamente</p>
                     </div>
-                    <Switch checked={form.enviar_recibo_pago} onCheckedChange={(v) => setForm({ ...form, enviar_recibo_pago: v })} />
+                    <Switch checked={form.enviar_recibo_pago} onCheckedChange={(v) => cambiar({ enviar_recibo_pago: v })} />
                   </div>
                   <div className="flex items-center justify-between rounded-lg border p-3">
                     <div>
                       <p className="font-medium text-sm">Aviso 1 día antes del vencimiento</p>
                       <p className="text-xs text-muted-foreground">Envía recordatorio un día antes de que venza la cuota</p>
                     </div>
-                    <Switch checked={form.aviso_dia_antes} onCheckedChange={(v) => setForm({ ...form, aviso_dia_antes: v })} />
+                    <Switch checked={form.aviso_dia_antes} onCheckedChange={(v) => cambiar({ aviso_dia_antes: v })} />
                   </div>
                   <div className="flex items-center justify-between rounded-lg border p-3">
                     <div>
                       <p className="font-medium text-sm">Aviso de cuota vencida</p>
                       <p className="text-xs text-muted-foreground">Notifica cuando una cuota no ha sido pagada en la fecha</p>
                     </div>
-                    <Switch checked={form.aviso_vencido} onCheckedChange={(v) => setForm({ ...form, aviso_vencido: v })} />
+                    <Switch checked={form.aviso_vencido} onCheckedChange={(v) => cambiar({ aviso_vencido: v })} />
                   </div>
                 </div>
               </div>
@@ -410,7 +414,7 @@ export default function WhatsAppConfigPage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <Label className="font-semibold">WhatsApp Activo</Label>
-                  <Switch checked={form.activo} onCheckedChange={(v) => setForm({ ...form, activo: v })} />
+                  <Switch checked={form.activo} onCheckedChange={(v) => cambiar({ activo: v })} />
                   <Badge variant={form.activo ? "default" : "secondary"}>{form.activo ? "Activo" : "Inactivo"}</Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">Los cambios se guardan automáticamente</p>

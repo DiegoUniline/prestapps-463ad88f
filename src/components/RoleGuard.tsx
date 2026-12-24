@@ -13,17 +13,21 @@ interface RoleGuardProps {
 export default function RoleGuard({ children, allowed = [], module, action = "ver" }: RoleGuardProps) {
   const role = useAuthStore((s) => s.role);
   const loading = useAuthStore((s) => s.loading || s.roleLoading);
-  const { isAllowed, isLoading: permisosLoading } = usePermisosRead();
+  const rolConfirmado = useAuthStore((s) => s.rolConfirmado);
+  const { isAllowed, isLoading: permisosLoading, isFetching: permisosPorConfirmar } = usePermisosRead();
 
-  if (loading || (module && permisosLoading)) {
+  const cargando = loading || (module && permisosLoading);
+  const hasAccess = !cargando && (module ? isAllowed(role, module, action) : allowed.includes(role));
+  // Con rol o permisos guardados se puede entrar de inmediato, pero no negar el acceso: eso espera al servidor.
+  const porConfirmar = !hasAccess && (!rolConfirmado || (module && permisosPorConfirmar));
+
+  if (cargando || porConfirmar) {
     return (
       <div className="flex items-center justify-center p-12">
         <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
       </div>
     );
   }
-
-  const hasAccess = module ? isAllowed(role, module, action) : allowed.includes(role);
 
   if (!hasAccess) {
     // Redirige a "/" (HomeRouter) que elige el primer módulo permitido

@@ -1,3 +1,5 @@
+import type { QueryClient } from "@tanstack/react-query";
+import type { ContextoPrecarga } from "@/lib/precargar";
 import { lazy, Suspense, useState, useMemo, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,7 +24,7 @@ import { resendReceiptForPrestamo } from "@/lib/resendReceipt";
 import { Search, CheckCircle2, Clock, AlertTriangle, TrendingUp, X, Receipt, History, Navigation } from "lucide-react";
 import type { CuotaCobrador, RangePreset, PendienteGrupo } from "@/pages/cobrador-view/types";
 import {
-  useCobranzaRango, usePagosCobrador, useEmpresaSemana, useResumenSemanal, useCajasAll,
+  cobranzaRangoOpts, pagosCobradorOpts, useCobranzaRango, usePagosCobrador, useEmpresaSemana, useResumenSemanal, useCajasAll,
   usePerfilCobrador, useProfileEmpresa,
 } from "@/pages/cobrador-view/hooks";
 import { KPICard, CuotaCard, PagoCard, EmptyCard, LoadingCards, ResumenSemanalCard } from "@/pages/cobrador-view/cards";
@@ -554,3 +556,12 @@ export default function CobradorViewPage() {
     </div>
   );
 }
+
+/** Consultas que se adelantan al apuntar el menú (ver lib/precargar). */
+CobradorViewPage.precargar = (qc: QueryClient, { empresaId, userId, role, cobradorId }: ContextoPrecarga) => {
+  const desde = format(startOfWeek(new Date(), { weekStartsOn: 1 }), "yyyy-MM-dd");
+  const hasta = format(endOfWeek(new Date(), { weekStartsOn: 1 }), "yyyy-MM-dd");
+  const cobrador = role === "admin" ? null : cobradorId || userId;
+  void qc.prefetchQuery(cobranzaRangoOpts(desde, hasta, empresaId, cobrador));
+  void qc.prefetchQuery(pagosCobradorOpts(desde, hasta, empresaId, cobrador));
+};

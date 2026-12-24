@@ -124,6 +124,7 @@ export function MobileMenuSheet({ role }: { role: string }) {
                   {section.items.map((item) => (
                     <button
                       key={item.url}
+                      data-ruta={item.url}
                       onClick={() => {
                         navigate(item.url);
                         setOpen(false);

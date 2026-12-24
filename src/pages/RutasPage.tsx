@@ -1,7 +1,9 @@
+import type { QueryClient } from "@tanstack/react-query";
+import type { ContextoPrecarga } from "@/lib/precargar";
 import { useState } from "react";
 import { $$, errorMessage } from "@/lib/utils";
 import { useNavigate, useParams } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { rpc } from "@/lib/supabaseQuery";
 import { useEmpresa } from "@/contexts/EmpresaContext";
@@ -25,38 +27,40 @@ interface Ruta {
   prestamosCount: number;
 }
 
+const rutasOpts = (empresaId: string) => queryOptions({
+  queryKey: ["rutas-page", empresaId],
+  queryFn: async () => {
+    const { data: rutas, error } = await supabase
+      .from("rutas")
+      .select("id, nombre, descripcion, cobrador_id, created_at")
+      .eq("empresa_id", empresaId)
+      .order("nombre");
+    if (error) throw error;
+
+    // Get cobrador names from profiles
+    const cobIds = [...new Set((rutas || []).map(r => r.cobrador_id).filter((id): id is string => !!id))];
+    const cobMap: Record<string, string> = {};
+    if (cobIds.length) {
+      const { data: profiles } = await supabase.from("profiles").select("id, nombre_completo").in("id", cobIds);
+      for (const c of profiles || []) cobMap[c.id] = c.nombre_completo;
+    }
+
+    // Count prestamos per ruta (COUNT en SQL, sin tope de 1000 filas)
+    const { data: conteos, error: cErr } = await rpc<{ ruta_id: string; total: number }[]>("prestamos_por_ruta");
+    if (cErr) throw cErr;
+    const countMap: Record<string, number> = {};
+    for (const c of conteos || []) countMap[c.ruta_id] = Number(c.total || 0);
+
+    return (rutas || []).map((r): Ruta => ({
+      ...r,
+      cobradorNombre: r.cobrador_id ? cobMap[r.cobrador_id] || "—" : "Sin asignar",
+      prestamosCount: countMap[r.id] || 0,
+    }));
+  },
+});
+
 function useRutas(empresaId: string) {
-  return useQuery({
-    queryKey: ["rutas-page", empresaId],
-    queryFn: async () => {
-      const { data: rutas, error } = await supabase
-        .from("rutas")
-        .select("id, nombre, descripcion, cobrador_id, created_at")
-        .eq("empresa_id", empresaId)
-        .order("nombre");
-      if (error) throw error;
-
-      // Get cobrador names from profiles
-      const cobIds = [...new Set((rutas || []).map(r => r.cobrador_id).filter((id): id is string => !!id))];
-      const cobMap: Record<string, string> = {};
-      if (cobIds.length) {
-        const { data: profiles } = await supabase.from("profiles").select("id, nombre_completo").in("id", cobIds);
-        for (const c of profiles || []) cobMap[c.id] = c.nombre_completo;
-      }
-
-      // Count prestamos per ruta (COUNT en SQL, sin tope de 1000 filas)
-      const { data: conteos, error: cErr } = await rpc<{ ruta_id: string; total: number }[]>("prestamos_por_ruta");
-      if (cErr) throw cErr;
-      const countMap: Record<string, number> = {};
-      for (const c of conteos || []) countMap[c.ruta_id] = Number(c.total || 0);
-
-      return (rutas || []).map((r): Ruta => ({
-        ...r,
-        cobradorNombre: r.cobrador_id ? cobMap[r.cobrador_id] || "—" : "Sin asignar",
-        prestamosCount: countMap[r.id] || 0,
-      }));
-    },
-  });
+  return useQuery(rutasOpts(empresaId));
 }
 
 function useCobradores(empresaId: string) {
@@ -325,3 +329,8 @@ export default function RutasPage() {
   const { id } = useParams();
   return id ? <RutaDetallePage /> : <RutasListPage />;
 }
+
+/** Consultas que se adelantan al apuntar el menú (ver lib/precargar). */
+RutasPage.precargar = (qc: QueryClient, { empresaId }: ContextoPrecarga) => {
+  void qc.prefetchQuery(rutasOpts(empresaId));
+};

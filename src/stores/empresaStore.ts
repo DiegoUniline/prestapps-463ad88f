@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { supabase } from "@/integrations/supabase/client";
+import { cargarArranque } from "@/lib/arranque";
 import { setCurrencySymbol } from "@/lib/utils";
 
 interface Empresa {
@@ -103,17 +104,12 @@ export const useEmpresaStore = create<EmpresaState>((set, get) => ({
       const previa = leerSesion(userId);
       if (previa) set({ ...datosEmpresa(previa.empresaId, previa.empresas), listaPara: userId, loading: false });
       try {
-        const [{ data: profile, error }, { data }] = await Promise.all([
-          supabase.from("profiles").select("empresa_id").eq("id", userId).single(),
-          supabase.from("empresas").select(COLUMNAS).order("nombre"),
-        ]);
-        if (get()._profileLoadedFor !== userId) return;
-        if (error || !data) {
-          set({ _profileLoadedFor: null });
-          return;
-        }
-        const empresaId = profile?.empresa_id || get().empresaId;
-        const empresas = visibles(data as Empresa[], empresaId);
+        const cambio = get().empresaId;
+        const a = await cargarArranque(userId);
+        // Cambió de usuario o de empresa mientras cargaba: esta respuesta ya no aplica.
+        if (get()._profileLoadedFor !== userId || get().empresaId !== cambio) return;
+        const empresaId = a.empresa_id || get().empresaId;
+        const empresas = visibles(a.empresas as unknown as Empresa[], empresaId);
         localStorage.setItem("empresa_id", empresaId);
         set(datosEmpresa(empresaId, empresas));
         guardarSesion({ userId, empresaId, empresas });

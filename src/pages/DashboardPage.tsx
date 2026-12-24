@@ -1,6 +1,8 @@
+import type { QueryClient } from "@tanstack/react-query";
+import type { ContextoPrecarga } from "@/lib/precargar";
 import { useState, useMemo } from "react";
 import { OnboardingChecklist } from "@/components/OnboardingChecklist";
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { rpc } from "@/lib/supabaseQuery";
 import { format } from "date-fns";
@@ -106,18 +108,20 @@ function lastSixMonths() {
 
 // ── Data fetching ─────────────────────────────────────────────────
 // Todo el agregado (KPIs, series, top deudores) se calcula en SQL: rpc dashboard_kpis.
+const dashboardOpts = (empresaId: string, filters: DashboardFilters) => queryOptions({
+  queryKey: ["dashboard", empresaId, filters],
+  queryFn: async () => {
+    const { data, error } = await rpc<DashboardRpc>("dashboard_kpis", { p_filters: filters });
+    if (error) throw error;
+    return data as DashboardRpc;
+  },
+  enabled: !!empresaId,
+  staleTime: 1000 * 60,
+  placeholderData: keepPreviousData,
+});
+
 function useDashboardData(empresaId: string, filters: DashboardFilters) {
-  return useQuery({
-    queryKey: ["dashboard", empresaId, filters],
-    queryFn: async () => {
-      const { data, error } = await rpc<DashboardRpc>("dashboard_kpis", { p_filters: filters });
-      if (error) throw error;
-      return data as DashboardRpc;
-    },
-    enabled: !!empresaId,
-    staleTime: 1000 * 60 * 3, // 3 min cache
-    placeholderData: keepPreviousData,
-  });
+  return useQuery(dashboardOpts(empresaId, filters));
 }
 
 function buildDashboardStats(d: DashboardRpc, meses: { ym: string; label: string }[]) {
@@ -952,3 +956,9 @@ export default function DashboardPage() {
         </div>
   );
 }
+
+/** Consultas que se adelantan al apuntar el menú (ver lib/precargar). */
+DashboardPage.precargar = (qc: QueryClient, { empresaId }: ContextoPrecarga) => {
+  const meses = lastSixMonths().map((m) => m.ym);
+  void qc.prefetchQuery(dashboardOpts(empresaId, { desde: null, hasta: null, ruta_id: null, cobrador_id: null, caja_id: null, meses }));
+};

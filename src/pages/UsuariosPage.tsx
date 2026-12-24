@@ -1,7 +1,9 @@
+import type { QueryClient } from "@tanstack/react-query";
+import type { ContextoPrecarga } from "@/lib/precargar";
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { toast } from "sonner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -47,17 +49,19 @@ interface UserProfile {
 
 interface Ruta { id: string; nombre: string; }
 
+const usuariosOpts = (empresaId: string) => queryOptions({
+  queryKey: ["usuarios", empresaId],
+  queryFn: async () => {
+    const { data, error } = await supabase.functions.invoke("manage-users", {
+      body: { action: "list", empresa_id: empresaId },
+    });
+    if (error) throw error;
+    return (data || []) as UserProfile[];
+  },
+});
+
 function useUsuarios(empresaId: string) {
-  return useQuery({
-    queryKey: ["usuarios", empresaId],
-    queryFn: async () => {
-      const { data, error } = await supabase.functions.invoke("manage-users", {
-        body: { action: "list", empresa_id: empresaId },
-      });
-      if (error) throw error;
-      return (data || []) as UserProfile[];
-    },
-  });
+  return useQuery(usuariosOpts(empresaId));
 }
 
 function useRutas(empresaId: string) {
@@ -495,3 +499,8 @@ export default function UsuariosPage() {
   const { id } = useParams();
   return id ? <UsuarioDetallePage /> : <UsuariosListPage />;
 }
+
+/** Consultas que se adelantan al apuntar el menú (ver lib/precargar). */
+UsuariosPage.precargar = (qc: QueryClient, { empresaId }: ContextoPrecarga) => {
+  void qc.prefetchQuery(usuariosOpts(empresaId));
+};

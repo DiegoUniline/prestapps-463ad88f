@@ -58,6 +58,7 @@ export function MobileBottomNav() {
           return (
             <button
               key={`${label}-${path}`}
+              data-ruta={path}
               onClick={() => navigate(path)}
               className={cn("relative flex min-h-[62px] flex-col items-center justify-center gap-0.5 py-2 transition-colors", active ? "text-primary" : "text-muted-foreground")}
             >

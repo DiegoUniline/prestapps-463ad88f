@@ -1,4 +1,6 @@
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
+import type { ContextoPrecarga } from "@/lib/precargar";
+import { useQuery, keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { rpc } from "@/lib/supabaseQuery";
 import { usePaginacion, pageRange, PAGE_SIZE } from "@/hooks/usePaginacion";
@@ -9,36 +11,40 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CalendarCheck, Hash, DollarSign, AlertTriangle } from "lucide-react";
 import { cn, $$ } from "@/lib/utils";
+const paginaOpts = (empresaId: string, page: number) => queryOptions({
+  queryKey: ["promesas-all", empresaId, page],
+  enabled: !!empresaId,
+  placeholderData: keepPreviousData,
+  queryFn: async () => {
+    const [from, to] = pageRange(page);
+    const { data, error, count } = await supabase
+      .from("promesas_pago")
+      .select(`id, fecha_prometida, monto_prometido, notas, status, prestamos!promesas_pago_prestamo_id_fkey ( clientes ( nombre_completo ) )`, { count: "exact" })
+      .eq("empresa_id", empresaId)
+      .order("fecha_prometida", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to);
+    if (error) throw error;
+    return { rows: data || [], total: count ?? 0 };
+  },
+});
+
 function usePromesasPagina(empresaId: string, page: number) {
-  return useQuery({
-    queryKey: ["promesas-all", empresaId, page],
-    enabled: !!empresaId,
-    placeholderData: keepPreviousData,
-    queryFn: async () => {
-      const [from, to] = pageRange(page);
-      const { data, error, count } = await supabase
-        .from("promesas_pago")
-        .select(`id, fecha_prometida, monto_prometido, notas, status, prestamos!promesas_pago_prestamo_id_fkey ( clientes ( nombre_completo ) )`, { count: "exact" })
-        .eq("empresa_id", empresaId)
-        .order("fecha_prometida", { ascending: true })
-        .order("id", { ascending: true })
-        .range(from, to);
-      if (error) throw error;
-      return { rows: data || [], total: count ?? 0 };
-    },
-  });
+  return useQuery(paginaOpts(empresaId, page));
 }
 
+const resumenOpts = (empresaId: string) => queryOptions({
+  queryKey: ["promesas-all", empresaId, "resumen"],
+  enabled: !!empresaId,
+  queryFn: async () => {
+    const { data, error } = await rpc<{ total: number; pendientes: number; vencidas: number; monto: number }>("promesas_resumen");
+    if (error) throw error;
+    return data;
+  },
+});
+
 function usePromesasResumen(empresaId: string) {
-  return useQuery({
-    queryKey: ["promesas-all", empresaId, "resumen"],
-    enabled: !!empresaId,
-    queryFn: async () => {
-      const { data, error } = await rpc<{ total: number; pendientes: number; vencidas: number; monto: number }>("promesas_resumen");
-      if (error) throw error;
-      return data;
-    },
-  });
+  return useQuery(resumenOpts(empresaId));
 }
 
 const statusBadge: Record<string, string> = {
@@ -146,3 +152,9 @@ export default function PromesasPage() {
       </div>
   );
 }
+
+/** Consultas que se adelantan al apuntar el menú (ver lib/precargar). */
+PromesasPage.precargar = (qc: QueryClient, { empresaId }: ContextoPrecarga) => {
+  void qc.prefetchQuery(paginaOpts(empresaId, 0));
+  void qc.prefetchQuery(resumenOpts(empresaId));
+};

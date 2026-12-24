@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PAGE_SIZE, pageRange } from "@/hooks/usePaginacion";
 import type { Cliente, ClienteInsert } from "@/types/cliente";
@@ -36,11 +36,13 @@ export type ClienteListado = Pick<
   "id" | "id_cliente" | "nombre_completo" | "telefono" | "dni" | "situacion_laboral" | "estado" | "activo" | "created_at"
 >;
 
+interface ClientesFiltros { estado?: string; search?: string; empresaId?: string; page?: number; pageSize?: number }
+
 /** Listado paginado en servidor: filtros, búsqueda y orden en PostgREST; solo la página visible. */
-export function useClientes(filters: { estado?: string; search?: string; empresaId?: string; page?: number; pageSize?: number }) {
+export function clientesOpts(filters: ClientesFiltros) {
   const page = filters.page ?? 0;
   const pageSize = filters.pageSize ?? PAGE_SIZE;
-  return useQuery({
+  return queryOptions({
     queryKey: ["clientes", filters.empresaId, filters.estado, filters.search, page, pageSize],
     enabled: !!filters.empresaId,
     placeholderData: keepPreviousData,
@@ -67,8 +69,11 @@ export function useClientes(filters: { estado?: string; search?: string; empresa
       if (error) throw error;
       return { rows: (data || []) as ClienteListado[], total: count ?? 0 };
     },
-    staleTime: 5 * 60 * 1000,
   });
+}
+
+export function useClientes(filters: ClientesFiltros) {
+  return useQuery(clientesOpts(filters));
 }
 
 export function useCliente(id: string | undefined) {

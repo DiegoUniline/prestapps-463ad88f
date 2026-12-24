@@ -1,3 +1,5 @@
+import type { QueryClient } from "@tanstack/react-query";
+import type { ContextoPrecarga } from "@/lib/precargar";
 import { useMemo, useState } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -10,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Plus, Search, Filter, Loader2, Users, FileText } from "lucide-react";
 import ClientesBulkImportExport from "@/components/ClientesBulkImportExport";
 import { useNavigate } from "react-router-dom";
-import { useClientes, useUpdateCliente } from "@/hooks/useClientes";
+import { useClientes, useUpdateCliente, clientesOpts } from "@/hooks/useClientes";
 import { useAtendidos } from "@/hooks/useAtendidos";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
@@ -348,3 +350,8 @@ export default function ClientesPage() {
     </div>
   );
 }
+
+/** Consultas que se adelantan al apuntar el menú (ver lib/precargar). */
+ClientesPage.precargar = (qc: QueryClient, { empresaId }: ContextoPrecarga) => {
+  void qc.prefetchQuery(clientesOpts({ search: "", estado: "todos", empresaId, page: 0 }));
+};

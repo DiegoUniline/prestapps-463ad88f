@@ -1,3 +1,5 @@
+import type { QueryClient } from "@tanstack/react-query";
+import type { ContextoPrecarga } from "@/lib/precargar";
 import { miniatura } from "@/lib/imagen";
 import { useEmpresaActual } from "@/stores/empresaStore";
 import React, { useState, useMemo, useCallback, useEffect } from "react";
@@ -23,7 +25,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { PhotoLightbox } from "@/components/shared/PhotoLightbox";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { cn, $$, fmtDate, parseLocalDate } from "@/lib/utils";
-import { usePrestamos, useCajasOptions, useRutasOptions, type PrestamoListItem } from "@/hooks/usePrestamos";
+import { usePrestamos, useCajasOptions, useRutasOptions, filtrosPorRol, prestamosOpts, cajasOpts, rutasOpts, type PrestamoListItem } from "@/hooks/usePrestamos";
 import { useAtendidos } from "@/hooks/useAtendidos";
 
 // ── Estado badge styles ───────────────────────────────────────────
@@ -441,7 +443,7 @@ export default function PrestamosPage() {
   const { user } = useAuth();
   const { role, rutaIds, cobradorId } = useCurrentUserRole();
   const { empresaId } = useEmpresa();
-  const roleFilters = role === "admin" ? { empresaId } : { rutaIds: rutaIds.length > 0 ? rutaIds : undefined, cobradorId, empresaId };
+  const roleFilters = filtrosPorRol(role, empresaId, rutaIds, cobradorId);
   const { data: prestamos = [], isLoading, isError } = usePrestamos(roleFilters);
   const { data: cajasRaw = [] } = useCajasOptions(empresaId);
   const { prestamoIds: atendidoIds, color: atendidoColor } = useAtendidos(empresaId);
@@ -1093,3 +1095,10 @@ export default function PrestamosPage() {
       </div>
   );
 }
+
+/** Consultas que se adelantan al apuntar el menú (ver lib/precargar). */
+PrestamosPage.precargar = (qc: QueryClient, { empresaId, role, rutaIds, cobradorId }: ContextoPrecarga) => {
+  void qc.prefetchQuery(prestamosOpts(filtrosPorRol(role, empresaId, rutaIds, cobradorId)));
+  void qc.prefetchQuery(cajasOpts(empresaId));
+  void qc.prefetchQuery(rutasOpts(empresaId));
+};

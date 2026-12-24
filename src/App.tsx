@@ -14,6 +14,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import RoleGuard from "@/components/RoleGuard";
 import SuperAdminGuard from "@/components/SuperAdminGuard";
 import AppLayout from "@/components/AppLayout";
+import { iniciarPrecarga } from "@/lib/precargar";
 import { useEmpresaSwitchReset } from "@/hooks/useEmpresaSwitchReset";
 
 /** lazy() that reloads once if a chunk from a previous deploy is gone (stale tab after an update) */
@@ -109,7 +110,8 @@ const queryClient = new QueryClient({
   }),
   defaultOptions: {
     queries: {
-      staleTime: 1000 * 60 * 5,
+      // Lo ya visto se muestra al instante; pasado un minuto se confirma con el servidor al volver a entrar.
+      staleTime: 1000 * 60,
       gcTime: 1000 * 60 * 30,
       refetchOnWindowFocus: false,
       refetchOnReconnect: false,
@@ -135,6 +137,13 @@ function StoreInitializer() {
       cleanupEmpresa();
     };
   }, [initAuth, initUI, initEmpresa]);
+
+  useEffect(() => iniciarPrecarga(queryClient), []);
+
+  // Otro usuario en el mismo equipo no debe ver lo que quedó en memoria del anterior.
+  useEffect(() => useAuthStore.subscribe((s, prev) => {
+    if (prev.user && s.user?.id !== prev.user.id) queryClient.clear();
+  }), []);
 
   return null;
 }

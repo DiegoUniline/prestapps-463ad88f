@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { supabase } from "@/integrations/supabase/client";
+import { tomarAvisos } from "@/lib/arranque";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
@@ -49,7 +50,8 @@ export function NotificationBell() {
 
   useEffect(() => {
     if (!user) return;
-    load();
+    // Los primeros avisos llegan con el arranque de la app; después se consultan aparte.
+    void tomarAvisos(user.id).then((a) => (a ? setItems(a as Notif[]) : load()));
     const channel = supabase
       .channel(`notif:${user.id}`)
       .on(

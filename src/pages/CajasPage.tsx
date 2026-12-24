@@ -1,8 +1,10 @@
+import type { QueryClient } from "@tanstack/react-query";
+import type { ContextoPrecarga } from "@/lib/precargar";
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCajaSaldoReal } from "@/hooks/useCajaSaldoReal";
 import { invalidateFinanceQueries } from "@/lib/invalidateFinance";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { rpc } from "@/lib/supabaseQuery";
@@ -22,43 +24,45 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { cn, $$, errorMessage, parseLocalDate } from "@/lib/utils";
 // ── Data hooks ────────────────────────────────────────────────────
+const cajasOpts = (empresaId: string) => queryOptions({
+  queryKey: ["cajas-page", empresaId],
+  queryFn: async () => {
+    const baseColumns = "id, nombre, descripcion, saldo_actual, empresa_id, created_at, activo";
+    const { data, error } = await supabase
+      .from("cajas")
+      .select(baseColumns)
+      .eq("empresa_id", empresaId)
+      .order("nombre");
+    if (error) throw error;
+
+    if (data && data.length > 0) {
+      return data.map((c) => ({ ...c, activo: c.activo !== false })) as Array<{ id: string; nombre: string; descripcion: string | null; saldo_actual: number; empresa_id: string; created_at: string; activo: boolean }>;
+    }
+
+    const { data: prestamos, error: prestamosError } = await supabase
+      .from("prestamos")
+      .select("caja_id")
+      .eq("empresa_id", empresaId)
+      .not("caja_id", "is", null)
+      .not("estado", "in", '("Cancelado")');
+    if (prestamosError) throw prestamosError;
+
+    const fallbackIds = Array.from(new Set((prestamos || []).map((p) => p.caja_id).filter(Boolean)));
+    return fallbackIds.map((id, index) => ({
+      id: id as string,
+      nombre: `Caja ${index + 1}`,
+      descripcion: "Caja vinculada a préstamos",
+      saldo_actual: 0,
+      empresa_id: empresaId,
+      created_at: new Date().toISOString(),
+      activo: true,
+    })) as Array<{ id: string; nombre: string; descripcion: string | null; saldo_actual: number; empresa_id: string; created_at: string; activo: boolean }>;
+  },
+  enabled: !!empresaId,
+});
+
 function useCajas(empresaId: string) {
-  return useQuery({
-    queryKey: ["cajas-page", empresaId],
-    queryFn: async () => {
-      const baseColumns = "id, nombre, descripcion, saldo_actual, empresa_id, created_at, activo";
-      const { data, error } = await supabase
-        .from("cajas")
-        .select(baseColumns)
-        .eq("empresa_id", empresaId)
-        .order("nombre");
-      if (error) throw error;
-
-      if (data && data.length > 0) {
-        return data.map((c) => ({ ...c, activo: c.activo !== false })) as Array<{ id: string; nombre: string; descripcion: string | null; saldo_actual: number; empresa_id: string; created_at: string; activo: boolean }>;
-      }
-
-      const { data: prestamos, error: prestamosError } = await supabase
-        .from("prestamos")
-        .select("caja_id")
-        .eq("empresa_id", empresaId)
-        .not("caja_id", "is", null)
-        .not("estado", "in", '("Cancelado")');
-      if (prestamosError) throw prestamosError;
-
-      const fallbackIds = Array.from(new Set((prestamos || []).map((p) => p.caja_id).filter(Boolean)));
-      return fallbackIds.map((id, index) => ({
-        id: id as string,
-        nombre: `Caja ${index + 1}`,
-        descripcion: "Caja vinculada a préstamos",
-        saldo_actual: 0,
-        empresa_id: empresaId,
-        created_at: new Date().toISOString(),
-        activo: true,
-      })) as Array<{ id: string; nombre: string; descripcion: string | null; saldo_actual: number; empresa_id: string; created_at: string; activo: boolean }>;
-    },
-    enabled: !!empresaId,
-  });
+  return useQuery(cajasOpts(empresaId));
 }
 
 
@@ -66,15 +70,17 @@ type CarteraStats = { activos: number; colocado: number; totalPagar: number; por
 const CARTERA_VACIA: CarteraStats = { activos: 0, colocado: 0, totalPagar: 0, porCobrar: 0, gananciaProyectada: 0, enMora: 0, moraTotal: 0 };
 
 // Cartera por caja: el servidor suma préstamos + cuotas (RPC cajas_cartera_stats)
+const carteraOpts = (empresaId?: string) => queryOptions({
+  queryKey: ["prestamos-by-caja", empresaId],
+  queryFn: async () => {
+    const { data, error } = await rpc<{ global: CarteraStats; byCaja: Record<string, CarteraStats> }>("cajas_cartera_stats");
+    if (error) throw error;
+    return data ?? { global: CARTERA_VACIA, byCaja: {} as Record<string, CarteraStats> };
+  },
+});
+
 function usePrestamosByCaja(empresaId?: string) {
-  return useQuery({
-    queryKey: ["prestamos-by-caja", empresaId],
-    queryFn: async () => {
-      const { data, error } = await rpc<{ global: CarteraStats; byCaja: Record<string, CarteraStats> }>("cajas_cartera_stats");
-      if (error) throw error;
-      return data ?? { global: CARTERA_VACIA, byCaja: {} as Record<string, CarteraStats> };
-    },
-  });
+  return useQuery(carteraOpts(empresaId));
 }
 
 // ── Modal types ───────────────────────────────────────────────────
@@ -622,3 +628,9 @@ export default function CajasPage() {
       </div>
   );
 }
+
+/** Consultas que se adelantan al apuntar el menú (ver lib/precargar). */
+CajasPage.precargar = (qc: QueryClient, { empresaId }: ContextoPrecarga) => {
+  void qc.prefetchQuery(cajasOpts(empresaId));
+  void qc.prefetchQuery(carteraOpts(empresaId));
+};

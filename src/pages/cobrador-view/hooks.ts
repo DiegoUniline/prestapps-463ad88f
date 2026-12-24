@@ -1,67 +1,71 @@
 import { useEmpresaActual } from "@/stores/empresaStore";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows, rpc } from "@/lib/supabaseQuery";
 import { format, startOfWeek, endOfWeek } from "date-fns";
 import type { CuotaCobrador, PagoHistorial } from "./types";
 
 // ── Hooks ───────────────────────────────────────────────────────
+export const cobranzaRangoOpts = (fechaDesde: string, fechaHasta: string, empresaId: string, cobradorId: string | null, enabled = true) => queryOptions({
+  queryKey: ["cobrador-cobranza", fechaDesde, fechaHasta, empresaId, cobradorId],
+  enabled: enabled && !!empresaId,
+  queryFn: async () => {
+    // Cuotas del rango, vencidas sin pagar y pagadas en el rango, con cliente/ruta y el monto
+    // cobrado por cuota (incluye el reparto de pagos del rango): todo en el servidor.
+    const { data, error } = await rpc<CuotaCobrador[]>("cobrador_cobranza", {
+      p_desde: fechaDesde, p_hasta: fechaHasta, p_cobrador: cobradorId,
+    });
+    if (error) throw error;
+    return data ?? [];
+  },
+});
+
 export function useCobranzaRango(fechaDesde: string, fechaHasta: string, empresaId: string, cobradorId: string | null, enabled = true) {
-  return useQuery({
-    queryKey: ["cobrador-cobranza", fechaDesde, fechaHasta, empresaId, cobradorId],
-    enabled: enabled && !!empresaId,
-    queryFn: async () => {
-      // Cuotas del rango, vencidas sin pagar y pagadas en el rango, con cliente/ruta y el monto
-      // cobrado por cuota (incluye el reparto de pagos del rango): todo en el servidor.
-      const { data, error } = await rpc<CuotaCobrador[]>("cobrador_cobranza", {
-        p_desde: fechaDesde, p_hasta: fechaHasta, p_cobrador: cobradorId,
-      });
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
+  return useQuery(cobranzaRangoOpts(fechaDesde, fechaHasta, empresaId, cobradorId, enabled));
 }
 
+export const pagosCobradorOpts = (fechaDesde: string, fechaHasta: string, empresaId: string, cobradorId: string | null, enabled = true) => queryOptions({
+  queryKey: ["cobrador-pagos", fechaDesde, fechaHasta, empresaId, cobradorId],
+  enabled: enabled && !!empresaId,
+  queryFn: async () => {
+    let pagosQuery = supabase
+      .from("pagos")
+      .select(`
+        id, prestamo_id, monto_recibido, aplicado_capital, aplicado_interes,
+        aplicado_mora, metodo_pago, created_at, fecha_pago, anulado, cuota_id,
+        prestamos!inner ( cliente_id, clientes ( nombre_completo ) ),
+        amortizacion:cuota_id ( num_cuota )
+      `)
+      .eq("empresa_id", empresaId)
+      .gte("fecha_pago", fechaDesde)
+      .lte("fecha_pago", fechaHasta)
+      .order("fecha_pago", { ascending: false })
+      .order("created_at", { ascending: false });
+
+    if (cobradorId) {
+      pagosQuery = pagosQuery.eq("cobrador_id", cobradorId);
+    }
+
+    const data = await fetchAllRows(pagosQuery);
+
+    return data.map((p): PagoHistorial => ({
+      id: p.id,
+      prestamoId: p.prestamo_id,
+      clienteNombre: p.prestamos?.clientes?.nombre_completo || "—",
+      montoRecibido: Number(p.monto_recibido || 0),
+      aplicadoCapital: Number(p.aplicado_capital || 0),
+      aplicadoInteres: Number(p.aplicado_interes || 0),
+      aplicadoMora: Number(p.aplicado_mora || 0),
+      metodoPago: p.metodo_pago || "Efectivo",
+      fechaPago: p.fecha_pago || p.created_at || "",
+      anulado: p.anulado || false,
+      numCuota: p.amortizacion?.num_cuota || null,
+    }));
+  },
+});
+
 export function usePagosCobrador(fechaDesde: string, fechaHasta: string, empresaId: string, cobradorId: string | null, enabled = true) {
-  return useQuery({
-    queryKey: ["cobrador-pagos", fechaDesde, fechaHasta, empresaId, cobradorId],
-    enabled: enabled && !!empresaId,
-    queryFn: async () => {
-      let pagosQuery = supabase
-        .from("pagos")
-        .select(`
-          id, prestamo_id, monto_recibido, aplicado_capital, aplicado_interes,
-          aplicado_mora, metodo_pago, created_at, fecha_pago, anulado, cuota_id,
-          prestamos!inner ( cliente_id, clientes ( nombre_completo ) ),
-          amortizacion:cuota_id ( num_cuota )
-        `)
-        .eq("empresa_id", empresaId)
-        .gte("fecha_pago", fechaDesde)
-        .lte("fecha_pago", fechaHasta)
-        .order("fecha_pago", { ascending: false })
-        .order("created_at", { ascending: false });
-
-      if (cobradorId) {
-        pagosQuery = pagosQuery.eq("cobrador_id", cobradorId);
-      }
-
-      const data = await fetchAllRows(pagosQuery);
-
-      return data.map((p): PagoHistorial => ({
-        id: p.id,
-        prestamoId: p.prestamo_id,
-        clienteNombre: p.prestamos?.clientes?.nombre_completo || "—",
-        montoRecibido: Number(p.monto_recibido || 0),
-        aplicadoCapital: Number(p.aplicado_capital || 0),
-        aplicadoInteres: Number(p.aplicado_interes || 0),
-        aplicadoMora: Number(p.aplicado_mora || 0),
-        metodoPago: p.metodo_pago || "Efectivo",
-        fechaPago: p.fecha_pago || p.created_at || "",
-        anulado: p.anulado || false,
-        numCuota: p.amortizacion?.num_cuota || null,
-      }));
-    },
-  });
+  return useQuery(pagosCobradorOpts(fechaDesde, fechaHasta, empresaId, cobradorId, enabled));
 }
 
 // ── Get empresa week start day ──────────────────────────────────

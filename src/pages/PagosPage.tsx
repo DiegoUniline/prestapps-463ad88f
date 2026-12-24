@@ -1,6 +1,8 @@
+import type { QueryClient } from "@tanstack/react-query";
+import type { ContextoPrecarga } from "@/lib/precargar";
 import React, { useState, useMemo, useEffect, type ComponentProps } from "react";
 import { usePersistedString, usePersistedSet, usePersistedDate } from "@/hooks/usePersistedFilters";
-import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, useQueryClient, keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { rpc } from "@/lib/supabaseQuery";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -90,57 +92,59 @@ interface PagosListadoRpc {
   }[];
 }
 
+const pagosOpts = (empresaId: string, filtros: PagosFiltros, page: number, todos: boolean) => queryOptions({
+  queryKey: ["pagos-all", empresaId, filtros, todos ? "todos" : page],
+  enabled: !!empresaId,
+  placeholderData: keepPreviousData,
+  queryFn: async () => {
+    const { data, error } = await rpc<PagosListadoRpc>("pagos_listado", {
+      p_filtros: filtros,
+      p_limit: todos ? null : PAGE_SIZE,
+      p_offset: todos ? 0 : page * PAGE_SIZE,
+    });
+    if (error) throw error;
+    const empresa = data?.empresa;
+    const rows: PagoListItem[] = (data?.rows || []).map((p) => ({
+      id: p.id,
+      cliente: p.cliente,
+      clientePhone: p.cliente_telefono || null,
+      prestamoId: p.prestamo_id,
+      shortId: p.short_id,
+      fecha: p.created_at || "",
+      montoRecibido: Number(p.monto_recibido || 0),
+      aplicadoMora: Number(p.aplicado_mora || 0),
+      aplicadoInteres: Number(p.aplicado_interes || 0),
+      aplicadoCapital: Number(p.aplicado_capital || 0),
+      metodo: p.metodo,
+      caja: p.caja,
+      cajaId: p.caja_id || null,
+      ruta: p.ruta,
+      anulado: p.anulado || false,
+      cuotaId: p.cuota_id || null,
+      cobradorId: p.cobrador_id || null,
+      fechaPago: p.fecha_pago || null,
+      numCuotas: Number(p.num_cuotas || 0),
+      empresaNombre: empresa?.nombre || "Empresa",
+      empresaTelefono: empresa?.telefono || null,
+      empresaDireccion: empresa?.direccion || null,
+      empresaLogoUrl: empresa?.logo_url || null,
+    }));
+    return {
+      rows,
+      total: Number(data?.total || 0),
+      totalValidos: Number(data?.total_validos ?? data?.total ?? 0),
+      totales: {
+        monto: Number(data?.sum_monto || 0),
+        mora: Number(data?.sum_mora || 0),
+        interes: Number(data?.sum_interes || 0),
+        capital: Number(data?.sum_capital || 0),
+      },
+    };
+  },
+});
+
 function usePagosListado(empresaId: string, filtros: PagosFiltros, page: number, todos: boolean) {
-  return useQuery({
-    queryKey: ["pagos-all", empresaId, filtros, todos ? "todos" : page],
-    enabled: !!empresaId,
-    placeholderData: keepPreviousData,
-    queryFn: async () => {
-      const { data, error } = await rpc<PagosListadoRpc>("pagos_listado", {
-        p_filtros: filtros,
-        p_limit: todos ? null : PAGE_SIZE,
-        p_offset: todos ? 0 : page * PAGE_SIZE,
-      });
-      if (error) throw error;
-      const empresa = data?.empresa;
-      const rows: PagoListItem[] = (data?.rows || []).map((p) => ({
-        id: p.id,
-        cliente: p.cliente,
-        clientePhone: p.cliente_telefono || null,
-        prestamoId: p.prestamo_id,
-        shortId: p.short_id,
-        fecha: p.created_at || "",
-        montoRecibido: Number(p.monto_recibido || 0),
-        aplicadoMora: Number(p.aplicado_mora || 0),
-        aplicadoInteres: Number(p.aplicado_interes || 0),
-        aplicadoCapital: Number(p.aplicado_capital || 0),
-        metodo: p.metodo,
-        caja: p.caja,
-        cajaId: p.caja_id || null,
-        ruta: p.ruta,
-        anulado: p.anulado || false,
-        cuotaId: p.cuota_id || null,
-        cobradorId: p.cobrador_id || null,
-        fechaPago: p.fecha_pago || null,
-        numCuotas: Number(p.num_cuotas || 0),
-        empresaNombre: empresa?.nombre || "Empresa",
-        empresaTelefono: empresa?.telefono || null,
-        empresaDireccion: empresa?.direccion || null,
-        empresaLogoUrl: empresa?.logo_url || null,
-      }));
-      return {
-        rows,
-        total: Number(data?.total || 0),
-        totalValidos: Number(data?.total_validos ?? data?.total ?? 0),
-        totales: {
-          monto: Number(data?.sum_monto || 0),
-          mora: Number(data?.sum_mora || 0),
-          interes: Number(data?.sum_interes || 0),
-          capital: Number(data?.sum_capital || 0),
-        },
-      };
-    },
-  });
+  return useQuery(pagosOpts(empresaId, filtros, page, todos));
 }
 
 // ── Multi-filter dropdown ─────────────────────────────────────────
@@ -951,3 +955,13 @@ export default function PagosPage() {
       </div>
   );
 }
+
+/** Consultas que se adelantan al apuntar el menú (ver lib/precargar). */
+PagosPage.precargar = (qc: QueryClient, { empresaId, userId }: ContextoPrecarga) => {
+  // Con filtros o agrupación guardados la pantalla abre con otra consulta: no se adelanta esta.
+  const guardados = [`filters:${userId}:pagos:`, `groupBy:${userId}:pagos`];
+  if (Object.keys(localStorage).some((k) => guardados.some((g) => k.startsWith(g)))) return;
+  void qc.prefetchQuery(pagosOpts(empresaId, {
+    search: null, metodos: [], cajas: [], rutas: [], desde: null, hasta: null, sort_key: null, sort_dir: null,
+  }, 0, false));
+};

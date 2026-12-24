@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { cargarArranque, olvidarArranque } from "@/lib/arranque";
 
 type AppRole = "admin" | "supervisor" | "cobrador";
 
@@ -10,6 +11,8 @@ interface AuthState {
   loading: boolean;
   role: AppRole;
   roleLoading: boolean;
+  /** El servidor ya confirmó el rol (o no respondió); antes puede ser el último conocido. */
+  rolConfirmado: boolean;
   profileId: string | null;
   cobradorId: string | null;
   rutaIds: string[];
@@ -22,6 +25,23 @@ interface AuthState {
   resetInactivityTimer: () => void;
 }
 
+interface RolSesion { role: AppRole; cobradorId: string | null; rutaIds: string[] }
+const ROL_KEY = "rol_sesion";
+
+function leerRol(userId: string): RolSesion | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(ROL_KEY) || "null") as (RolSesion & { userId: string }) | null;
+    if (s?.userId !== userId || !["admin", "supervisor", "cobrador"].includes(s.role) || !Array.isArray(s.rutaIds)) return null;
+    return { role: s.role, cobradorId: s.cobradorId ?? null, rutaIds: s.rutaIds };
+  } catch {
+    return null;
+  }
+}
+
+function guardarRol(userId: string, rol: RolSesion) {
+  try { localStorage.setItem(ROL_KEY, JSON.stringify({ userId, ...rol })); } catch { /* sin espacio */ }
+}
+
 const INACTIVITY_TIMEOUT = 30 * 60 * 1000; // 30 minutes
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -30,6 +50,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   loading: true,
   role: "admin",
   roleLoading: true,
+  rolConfirmado: false,
   profileId: null,
   cobradorId: null,
   rutaIds: [],
@@ -47,6 +68,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           }
           get().resetInactivityTimer();
         } else {
+          olvidarArranque();
           set({ role: "admin", roleLoading: false, cobradorId: null, rutaIds: [], _roleFetchedFor: null });
         }
       }
@@ -91,50 +113,30 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   fetchRole: async (userId: string) => {
     // Deduplicate: skip if already fetched/fetching for this user
     if (get()._roleFetchedFor === userId) return;
-    set({ roleLoading: true, _roleFetchedFor: userId });
+    // Abre con el último rol conocido de este mismo usuario y lo confirma en segundo plano (el control real es RLS).
+    const previo = leerRol(userId);
+    set({ ...(previo ? { ...previo, profileId: userId } : {}), roleLoading: !previo, rolConfirmado: false, _roleFetchedFor: userId });
     try {
-      const { data: roleRows } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", userId);
-
-      const roles = (roleRows || []).map((r) => r.role as AppRole);
-      const role: AppRole = roles.includes("admin")
+      const a = await cargarArranque(userId);
+      if (get()._roleFetchedFor !== userId) return;
+      const role: AppRole = a.roles.includes("admin")
         ? "admin"
-        : roles.includes("supervisor")
+        : a.roles.includes("supervisor")
         ? "supervisor"
-        : roles.includes("cobrador")
+        : a.roles.includes("cobrador")
         ? "cobrador"
         : "admin";
-
-      let cobradorId: string | null = null;
-      let rutaIds: string[] = [];
-
-      if (role === "cobrador") {
-        const { data } = await supabase.rpc("get_cobrador_by_user", { p_user_id: userId });
-        if (data && Array.isArray(data) && data.length > 0) {
-          cobradorId = (data[0] as { id: string }).id;
-        }
-        if (cobradorId) {
-          const { data: rutaData } = await supabase
-            .from("rutas")
-            .select("id")
-            .eq("cobrador_id", cobradorId);
-          rutaIds = (rutaData || []).map((r) => r.id);
-        }
-      }
-
-      if (role === "supervisor") {
-        const { data: supData } = await supabase
-          .from("supervisor_rutas")
-          .select("ruta_id")
-          .eq("supervisor_id", userId);
-        rutaIds = (supData || []).map((r) => r.ruta_id);
-      }
-
-      set({ role, profileId: userId, cobradorId, rutaIds, roleLoading: false });
+      const rol: RolSesion = {
+        role,
+        cobradorId: role === "cobrador" ? a.cobrador_id : null,
+        rutaIds: role === "cobrador" ? a.rutas_cobrador : role === "supervisor" ? a.rutas_supervisor : [],
+      };
+      guardarRol(userId, rol);
+      // Sin cambios no se toca el estado: evita repintar y volver a consultar.
+      if (previo && JSON.stringify(previo) === JSON.stringify(rol)) return set({ rolConfirmado: true });
+      set({ ...rol, profileId: userId, roleLoading: false, rolConfirmado: true });
     } catch {
-      set({ role: "admin", roleLoading: false });
+      if (get()._roleFetchedFor === userId) set({ ...(previo ? {} : { role: "admin" as const }), roleLoading: false, rolConfirmado: true });
     }
   },
 

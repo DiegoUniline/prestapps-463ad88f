@@ -1,8 +1,10 @@
+import type { QueryClient } from "@tanstack/react-query";
+import type { ContextoPrecarga } from "@/lib/precargar";
 import { miniatura } from "@/lib/imagen";
 import { useEmpresaActual } from "@/stores/empresaStore";
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef, useCallback } from "react";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows, rpc } from "@/lib/supabaseQuery";
 import { useEmpresa } from "@/contexts/EmpresaContext";
@@ -20,6 +22,7 @@ import { cn, $$ } from "@/lib/utils";
 import { GroupByDropdown } from "@/components/shared/GroupByDropdown";
 import { usePersistedGroupBy } from "@/hooks/usePersistedGroupBy";
 import { format, parseISO, startOfDay, addDays } from "date-fns";
+import { usePaginacion } from "@/hooks/usePaginacion";
 import { hoyNegocio, hoyNegocioDate, rangoNegocio } from "@/lib/fechaNegocio";
 import { es } from "date-fns/locale";
 import {
@@ -60,42 +63,44 @@ function useEmpresaCorteConfig() {
 }
 
 // Hook to check which clients have been "attended" (pago or visita) in the current week
+const atendidosOpts = (empresaId: string, weekStartStr: string, weekEndStr: string) => queryOptions({
+  queryKey: ["clientes-atendidos-semana", empresaId, weekStartStr, weekEndStr],
+  queryFn: async () => {
+    // Semana en días de negocio (México), incluyendo el último día completo
+    const rango = rangoNegocio(weekStartStr, weekEndStr);
+    // Pagos de la semana con su cliente vía embed (sin .in() de prestamo_ids)
+    const [pagos, gestiones] = await Promise.all([
+      fetchAllRows<{ prestamos: { cliente_id: string } | null }>(supabase
+        .from("pagos")
+        .select("id, prestamos!pagos_prestamo_id_fkey ( cliente_id )")
+        .eq("empresa_id", empresaId)
+        .eq("anulado", false)
+        .gte("created_at", rango.desde)
+        .lt("created_at", rango.hastaExcl)),
+      // Get visits (gestiones) in this week
+      fetchAllRows<{ cliente_id: string }>(supabase
+        .from("crm_gestiones")
+        .select("id, cliente_id")
+        .eq("empresa_id", empresaId)
+        .gte("created_at", rango.desde)
+        .lt("created_at", rango.hastaExcl)),
+    ]);
+
+    const clienteIdsFromGestiones = new Set(gestiones.map((g) => g.cliente_id));
+    const clienteIdsFromPagos = new Set<string>();
+    for (const p of pagos) {
+      if (p.prestamos?.cliente_id) clienteIdsFromPagos.add(p.prestamos.cliente_id);
+    }
+
+    // Merge both sets
+    const atendidos = new Set([...clienteIdsFromPagos, ...clienteIdsFromGestiones]);
+    return atendidos;
+  },
+  staleTime: 1000 * 60 * 2,
+});
+
 function useClientesAtendidosSemana(empresaId: string, weekStartStr: string, weekEndStr: string) {
-  return useQuery({
-    queryKey: ["clientes-atendidos-semana", empresaId, weekStartStr, weekEndStr],
-    queryFn: async () => {
-      // Semana en días de negocio (México), incluyendo el último día completo
-      const rango = rangoNegocio(weekStartStr, weekEndStr);
-      // Pagos de la semana con su cliente vía embed (sin .in() de prestamo_ids)
-      const [pagos, gestiones] = await Promise.all([
-        fetchAllRows<{ prestamos: { cliente_id: string } | null }>(supabase
-          .from("pagos")
-          .select("id, prestamos!pagos_prestamo_id_fkey ( cliente_id )")
-          .eq("empresa_id", empresaId)
-          .eq("anulado", false)
-          .gte("created_at", rango.desde)
-          .lt("created_at", rango.hastaExcl)),
-        // Get visits (gestiones) in this week
-        fetchAllRows<{ cliente_id: string }>(supabase
-          .from("crm_gestiones")
-          .select("id, cliente_id")
-          .eq("empresa_id", empresaId)
-          .gte("created_at", rango.desde)
-          .lt("created_at", rango.hastaExcl)),
-      ]);
-
-      const clienteIdsFromGestiones = new Set(gestiones.map((g) => g.cliente_id));
-      const clienteIdsFromPagos = new Set<string>();
-      for (const p of pagos) {
-        if (p.prestamos?.cliente_id) clienteIdsFromPagos.add(p.prestamos.cliente_id);
-      }
-
-      // Merge both sets
-      const atendidos = new Set([...clienteIdsFromPagos, ...clienteIdsFromGestiones]);
-      return atendidos;
-    },
-    staleTime: 1000 * 60 * 2,
-  });
+  return useQuery(atendidosOpts(empresaId, weekStartStr, weekEndStr));
 }
 
 // ── Data Hook ────────────────────────────────────────────────────
@@ -133,17 +138,19 @@ interface CuotaDiaria {
   tipoCuenta: string;
 }
 
+const cobranzaOpts = (fecha: string, empresaId: string) => queryOptions({
+  queryKey: ["cobranza-diaria", fecha, empresaId],
+  queryFn: async () => {
+    // Cuotas del día, vencidas sin pagar, pagadas ese día y con promesa para ese día,
+    // con cliente/ruta/caja/cobrador, pagos y gestiones: todo armado en el servidor.
+    const { data, error } = await rpc<CuotaDiaria[]>("cobranza_diaria", { p_fecha: fecha });
+    if (error) throw error;
+    return data ?? [];
+  },
+});
+
 function useCobranzaDiaria(fecha: string, empresaId: string) {
-  return useQuery({
-    queryKey: ["cobranza-diaria", fecha, empresaId],
-    queryFn: async () => {
-      // Cuotas del día, vencidas sin pagar, pagadas ese día y con promesa para ese día,
-      // con cliente/ruta/caja/cobrador, pagos y gestiones: todo armado en el servidor.
-      const { data, error } = await rpc<CuotaDiaria[]>("cobranza_diaria", { p_fecha: fecha });
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
+  return useQuery(cobranzaOpts(fecha, empresaId));
 }
 
 function useCajasAll(empresaId: string) {
@@ -172,6 +179,9 @@ function getStatusBadge(item: CuotaDiaria) {
   if (item.diasAtraso > 0) return { label: `Vencida (${item.diasAtraso}d)`, className: "bg-badge-vencido text-badge-vencido-foreground" };
   return { label: "Pendiente", className: "bg-badge-liquidado text-badge-liquidado-foreground" };
 }
+
+// Clientes que se pintan por tramo; los siguientes aparecen al bajar.
+const TRAMO = 50;
 
 // ── Page Component ────────────────────────────────────────────────
 export default function CobranzaDiariaPage() {
@@ -403,6 +413,22 @@ export default function CobranzaDiariaPage() {
       return b.totalSaldo - a.totalSaldo;
     });
   }, [filtered, clientesAtendidos]);
+
+  // Los totales usan la lista completa; solo se pinta el tramo visible.
+  const [tramo, setTramo] = usePaginacion([fechaStr, empresaId, search, filtroRuta, filtroCobrador, filtroEstado, showVencidas].join("|"));
+  const clientesVisibles = useMemo(() => clientesAgrupados.slice(0, (tramo + 1) * TRAMO), [clientesAgrupados, tramo]);
+  const restantes = clientesAgrupados.length - clientesVisibles.length;
+  const observador = useRef<IntersectionObserver | null>(null);
+  const alLlegarAlFinal = useCallback((el: HTMLButtonElement | null) => {
+    observador.current?.disconnect();
+    observador.current = null;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    observador.current = new IntersectionObserver(
+      ([e]) => { if (e.isIntersecting) setTramo((t) => t + 1); },
+      { rootMargin: "800px 0px" },
+    );
+    observador.current.observe(el);
+  }, [setTramo]);
 
   // Grouped clientesAgrupados by selected key
   const groupedClientes = useMemo(() => {
@@ -797,7 +823,7 @@ export default function CobranzaDiariaPage() {
                   })}
                 </>
               ) : (
-                clientesAgrupados.map((cli) => renderClientRow(cli))
+                clientesVisibles.map((cli) => renderClientRow(cli))
               )}
             </TableBody>
           </Table>
@@ -805,7 +831,7 @@ export default function CobranzaDiariaPage() {
 
         {/* Mobile Card View — grouped by client */}
         <div className="md:hidden space-y-2">
-          {clientesAgrupados.map((cli) => (
+          {clientesVisibles.map((cli) => (
             <div
               key={cli.clienteId}
               className={cn(
@@ -881,6 +907,18 @@ export default function CobranzaDiariaPage() {
             </div>
           ))}
         </div>
+        {restantes > 0 && (
+          <Button
+            key={tramo}
+            ref={alLlegarAlFinal}
+            variant="outline"
+            size="sm"
+            className={cn("w-full h-9 text-[13px]", groupedClientes && "md:hidden")}
+            onClick={() => setTramo((t) => t + 1)}
+          >
+            Mostrar más ({restantes} restantes)
+          </Button>
+        )}
         </>
       )}
 
@@ -936,3 +974,8 @@ export default function CobranzaDiariaPage() {
       </div>
   );
 }
+
+/** Consultas que se adelantan al apuntar el menú (ver lib/precargar). */
+CobranzaDiariaPage.precargar = (qc: QueryClient, { empresaId }: ContextoPrecarga) => {
+  void qc.prefetchQuery(cobranzaOpts(hoyNegocio(), empresaId));
+};

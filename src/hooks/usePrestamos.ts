@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { rpc } from "@/lib/supabaseQuery";
 import { hoyNegocio } from "@/lib/fechaNegocio";
@@ -53,35 +53,44 @@ export async function fetchPrestamos(filters?: FetchFilters): Promise<PrestamoLi
   return data ?? [];
 }
 
-export function usePrestamos(filters?: FetchFilters) {
-  const result = useQuery({
-    queryKey: ["prestamos-list-v2", filters?.rutaIds, filters?.cobradorId, filters?.empresaId],
-    queryFn: () => fetchPrestamos(filters),
-    staleTime: 1000 * 60 * 5,
-  });
-  return result;
+export const prestamosOpts = (filters?: FetchFilters) => queryOptions({
+  queryKey: ["prestamos-list-v2", filters?.rutaIds, filters?.cobradorId, filters?.empresaId],
+  queryFn: () => fetchPrestamos(filters),
+});
+
+/** Filtros del listado según el rol del usuario. */
+export function filtrosPorRol(role: string, empresaId: string, rutaIds: string[], cobradorId: string | null): FetchFilters {
+  return role === "admin" ? { empresaId } : { rutaIds: rutaIds.length > 0 ? rutaIds : undefined, cobradorId, empresaId };
 }
+
+export function usePrestamos(filters?: FetchFilters) {
+  return useQuery(prestamosOpts(filters));
+}
+
+export const cajasOpts = (empresaId?: string) => queryOptions({
+  queryKey: ["cajas-options", empresaId],
+  queryFn: async () => {
+    let query = supabase.from("cajas").select("id, nombre, saldo_actual").order("nombre");
+    if (empresaId) query = query.eq("empresa_id", empresaId);
+    const { data } = await query;
+    return data || [];
+  },
+});
 
 export function useCajasOptions(empresaId?: string) {
-  return useQuery({
-    queryKey: ["cajas-options", empresaId],
-    queryFn: async () => {
-      let query = supabase.from("cajas").select("id, nombre, saldo_actual").order("nombre");
-      if (empresaId) query = query.eq("empresa_id", empresaId);
-      const { data } = await query;
-      return data || [];
-    },
-  });
+  return useQuery(cajasOpts(empresaId));
 }
 
+export const rutasOpts = (empresaId?: string) => queryOptions({
+  queryKey: ["rutas-options", empresaId],
+  queryFn: async () => {
+    let query = supabase.from("rutas").select("id, nombre").order("nombre");
+    if (empresaId) query = query.eq("empresa_id", empresaId);
+    const { data } = await query;
+    return data || [];
+  },
+});
+
 export function useRutasOptions(empresaId?: string) {
-  return useQuery({
-    queryKey: ["rutas-options", empresaId],
-    queryFn: async () => {
-      let query = supabase.from("rutas").select("id, nombre").order("nombre");
-      if (empresaId) query = query.eq("empresa_id", empresaId);
-      const { data } = await query;
-      return data || [];
-    },
-  });
+  return useQuery(rutasOpts(empresaId));
 }
