@@ -61,7 +61,7 @@ export type Database = {
           mora?: number | null
           mora_pagada?: number | null
           num_cuota: number
-          pagada_inicial: boolean
+          pagada_inicial?: boolean
           prestamo_id: string
           saldo_capital?: number | null
           saldo_interes?: number | null
