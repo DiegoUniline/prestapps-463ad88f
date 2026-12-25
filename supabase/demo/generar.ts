@@ -123,7 +123,9 @@ update ctx set rutas = (select array_agg(id order by nombre) from rutas where em
 with n as (select id, row_number() over (order by created_at, id) i from clientes where empresa_id = (select emp from ctx))
 update clientes c set nombre_completo = 'Cliente ' || n.i, telefono = '55000000' || lpad(n.i::text, 2, '0'),
   rfc = case when c.rfc is null then null when c.tipo_persona = 'moral' then 'DEM010101A' || lpad(n.i::text, 2, '0') else 'DEMO010101A' || lpad(n.i::text, 2, '0') end,
-  razon_social = case when c.razon_social is not null then 'Empresa Demo ' || n.i end
+  razon_social = case when c.razon_social is not null then 'Empresa Demo ' || n.i end,
+  correo = 'cliente' || n.i || '@ejemplo.com', direccion = 'Calle Demo ' || n.i * 10 || ', Col. Centro',
+  dom_calle = 'Calle Demo', dom_numero = (n.i * 10)::text, dom_colonia = 'Centro', dom_municipio = 'Ciudad Demo', dom_ciudad = 'Ciudad Demo', dom_estado = 'JAL', dom_cp = '00000'
   from n where n.id = c.id;
 do $d$ declare v_emp uuid := (select emp from ctx); i int; begin
   for i in (select count(*) + 1 from clientes where empresa_id = v_emp)..${CLIENTES} loop
