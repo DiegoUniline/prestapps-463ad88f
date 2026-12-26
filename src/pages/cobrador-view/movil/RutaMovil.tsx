@@ -79,6 +79,9 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
   const porCobrar = grupos.pendiente.reduce((s, p) => s + montoSugerido(p, hoy), 0);
   const cobrado = (paradas ?? []).reduce((s, p) => s + p.cobradoHoy, 0);
   const total = grupos.pendiente.length + grupos.listo.length;
+  // El efectivo sin subir ya está en la bolsa aunque el servidor no lo sepa.
+  const enMano = Number(mia?.limites?.enMano ?? 0) + pendientes.reduce((s, p) => s + (p.tipo === "pago" && p.args.p_metodo === "Efectivo" ? Number(p.args.p_monto) : 0), 0);
+  const { tope, meta } = mia?.limites ?? {};
   const encontrados = useMemo(() => {
     const q = sinAcentos(texto.trim());
     const n = q.replace(/\D/g, "");
@@ -118,8 +121,11 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
               <button type="button" aria-label="Mi perfil" onClick={() => ir("perfil")} className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10"><User className="h-5 w-5" /></button>
             </div>
             <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${total ? (grupos.listo.length / total) * 100 : 0}%` }} /></div>
-            <p className="mt-2 flex justify-between text-[13px] text-white/70"><span>{grupos.listo.length} de {total} visitados</span><span>Cobrado <b className="text-white">{$$(cobrado)}</b></span></p>
+            <p className="mt-2 flex justify-between text-[13px] text-white/70"><span>{grupos.listo.length} de {total} visitados</span><span>Cobrado <b className="text-white">{$$(cobrado)}</b>{meta ? ` de ${$$(meta)}` : ""}</span></p>
           </section>
+          {tope != null && enMano > tope && (
+            <p className="rounded-2xl bg-destructive/10 px-4 py-3 text-[13px] font-semibold text-destructive">Traes {$$(enMano)} en efectivo y tu tope es {$$(tope)}. Entrega o deposita en cuanto puedas.</p>
+          )}
           {cobradorId && mia && !mia.jornada && (
             <button type="button" onClick={() => ir("caja")} className="flex min-h-12 w-full items-center justify-between rounded-2xl border border-primary/40 bg-primary/5 px-4 text-left text-sm font-semibold">
               Aún no abres tu caja <span className="text-primary">Abrir</span>

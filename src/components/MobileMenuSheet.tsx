@@ -35,6 +35,7 @@ const allMenuItems: { section: string; items: NavTab[] }[] = [
     section: "Operaciones",
     items: [
       { title: "Mi Cobranza", url: "/mi-cobranza", icon: HandCoins, roles: ["admin", "supervisor", "cobrador"] },
+      { title: "Supervisión", url: "/supervision", icon: UserCheck, roles: ["admin", "supervisor"] },
       { title: "Cobranza Diaria", url: "/cobranza", icon: ClipboardCheck, roles: ["admin", "supervisor", "cobrador"] },
       { title: "Préstamos", url: "/prestamos", icon: CreditCard, roles: ["admin", "supervisor", "cobrador"] },
       { title: "Pagos", url: "/pagos", icon: Wallet, roles: ["admin", "supervisor", "cobrador"] },

@@ -81,6 +81,7 @@ const RenovacionPage = lazyPage(() => import("@/pages/RenovacionPage"));
 const RentabilidadPage = lazyPage(() => import("@/pages/RentabilidadPage"));
 const ReporteSemanalPage = lazyPage(() => import("@/pages/ReporteSemanalPage"));
 const AuditoriaPage = lazyPage(() => import("@/pages/AuditoriaPage"));
+const SupervisionPage = lazyPage(() => import("@/pages/SupervisionPage"));
 const ProductividadPage = lazyPage(() => import("@/pages/ProductividadPage"));
 const MiSuscripcionPage = lazyPage(() => import("@/pages/MiSuscripcionPage"));
 const SuperAdminWhatsAppPage = lazyPage(() => import("@/pages/SuperAdminWhatsAppPage"));
@@ -212,6 +213,7 @@ const App = () => (
               <Route path="/rentabilidad" element={<RoleGuard allowed={["admin"]}><LazyPage><RentabilidadPage /></LazyPage></RoleGuard>} />
               <Route path="/reporte-semanal" element={<RoleGuard allowed={["admin"]}><LazyPage><ReporteSemanalPage /></LazyPage></RoleGuard>} />
               <Route path="/auditoria" element={<RoleGuard allowed={["admin"]}><LazyPage><AuditoriaPage /></LazyPage></RoleGuard>} />
+              <Route path="/supervision" element={<RoleGuard allowed={["admin", "supervisor"]}><LazyPage><SupervisionPage /></LazyPage></RoleGuard>} />
               <Route path="/productividad" element={<RoleGuard allowed={["admin", "supervisor"]}><LazyPage><ProductividadPage /></LazyPage></RoleGuard>} />
               <Route path="/mi-suscripcion" element={<RoleGuard allowed={["admin"]}><LazyPage><MiSuscripcionPage /></LazyPage></RoleGuard>} />
             </Route>

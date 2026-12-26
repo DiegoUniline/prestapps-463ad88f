@@ -26,6 +26,7 @@ export interface MiJornada {
   ultima: Jornada | null;
   cobros: { id: string; cliente: string; monto: number; metodo: string; hora: string }[];
   enManoAntes: number;
+  limites?: { tope: number | null; meta: number | null; enMano: number };
 }
 
 async function pedir<T>(fn: string, args?: Record<string, unknown>): Promise<T> {

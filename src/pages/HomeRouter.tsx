@@ -17,7 +17,9 @@ export default function HomeRouter() {
   }
   if (role === "admin") return <Suspense fallback={null}><DashboardPage /></Suspense>;
 
-  // Cobradores y supervisores: encuentra la primera vista a la que tienen acceso
+  if (role === "supervisor") return <Navigate to="/supervision" replace />;
+
+  // Cobradores: encuentra la primera vista a la que tienen acceso
   const candidates: { module: PermisoModule; path: string }[] = [
     { module: "mi_cobranza", path: "/mi-cobranza" },
     { module: "cobranza", path: "/cobranza" },

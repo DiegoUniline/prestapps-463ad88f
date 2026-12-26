@@ -66,6 +66,7 @@ const modules: NavModule[] = [
     label: "Operaciones",
     items: [
       { title: "Mi Cobranza", url: "/mi-cobranza", icon: HandCoins, roles: ["admin", "supervisor", "cobrador"], permModule: "mi_cobranza" },
+      { title: "Supervisión", url: "/supervision", icon: UserCheck, roles: ["admin", "supervisor"] },
       { title: "Cobranza Diaria", url: "/cobranza", icon: ClipboardCheck, roles: ["admin", "supervisor", "cobrador"], permModule: "cobranza" },
       {
         title: "Préstamos", url: "/prestamos", icon: CreditCard, roles: ["admin", "supervisor", "cobrador"], permModule: "prestamos",
