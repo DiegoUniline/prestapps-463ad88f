@@ -204,7 +204,7 @@ export default function ClienteDetallePage() {
       const [foto, mini] = [await comprimirImagen(file), await comprimirImagen(file, 128)];
       const nombre = `${crypto.randomUUID()}.webp`;
       const fileName = `clientes/${nombre}`;
-      const opciones = { upsert: true, contentType: "image/webp", cacheControl: "31536000" };
+      const opciones = { contentType: "image/webp", cacheControl: "31536000" };
       const { error: upErr } = await supabase.storage.from("empresa-assets").upload(fileName, foto, opciones);
       if (upErr) throw upErr;
       const { error: miniErr } = await supabase.storage.from("empresa-assets").upload(`mini/${nombre}`, mini, opciones);

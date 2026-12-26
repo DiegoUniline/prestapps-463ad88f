@@ -24,6 +24,7 @@ import {
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { errorMessage, fmtDateTime } from "@/lib/utils";
+import { rpc } from "@/lib/supabaseQuery";
 import { HadesConexionCard } from "@/components/HadesConexionCard";
 import { useHadesConfig } from "@/hooks/useHadesConfig";
 
@@ -69,11 +70,15 @@ export default function WhatsAppConfigPage() {
   const { data: config, isLoading: loadingConfig } = useQuery({
     queryKey: ["whatsapp-config", empresaId],
     queryFn: async () => {
-      const { data } = await supabase.from("whatsapp_config")
-        .select("id, empresa_id, activo, api_url, api_token, aviso_dia_antes, aviso_vencido, enviar_recibo_pago, created_at")
-        .eq("empresa_id", empresaId)
-        .maybeSingle();
-      return data;
+      const [{ data, error }, token] = await Promise.all([
+        supabase.from("whatsapp_config")
+          .select("id, activo, aviso_dia_antes, aviso_vencido, enviar_recibo_pago")
+          .eq("empresa_id", empresaId)
+          .maybeSingle(),
+        rpc<string | null>("whatsapp_token"),
+      ]);
+      if (error || token.error) throw error || token.error;
+      return data && { ...data, api_token: token.data };
     },
   });
 
