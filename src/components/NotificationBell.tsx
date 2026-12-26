@@ -39,32 +39,28 @@ export function NotificationBell() {
 
   const load = async () => {
     if (!user) return;
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("notificaciones")
       .select("id, titulo, mensaje, tipo, link, leida, created_at")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(20);
-    setItems((data || []) as Notif[]);
+    if (!error) setItems((data || []) as Notif[]);
   };
 
   useEffect(() => {
     if (!user) return;
     // Los primeros avisos llegan con el arranque de la app; después se consultan aparte.
     void tomarAvisos(user.id).then((a) => (a ? setItems(a as Notif[]) : load()));
-    const channel = supabase
-      .channel(`notif:${user.id}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "notificaciones", filter: `user_id=eq.${user.id}` },
-        () => load(),
-      )
-      .subscribe();
-    const interval = setInterval(load, 60_000);
-    return () => {
-      supabase.removeChannel(channel);
-      clearInterval(interval);
+    // Sin sondeo: se consultan al volver a la app (máximo cada 5 min) y al abrir la campana.
+    let ultima = Date.now();
+    const alVolver = () => {
+      if (document.visibilityState !== "visible" || Date.now() - ultima < 5 * 60_000) return;
+      ultima = Date.now();
+      void load();
     };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
   }, [user?.id]);
 
   const markAllRead = async () => {
@@ -89,7 +85,7 @@ export function NotificationBell() {
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) void load(); }}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon" className="h-8 w-8 relative">
           <Bell className="h-4 w-4" />

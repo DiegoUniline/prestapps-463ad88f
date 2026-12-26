@@ -1,7 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ContextoPrecarga } from "@/lib/precargar";
 import { lazy, Suspense, useState, useMemo, useCallback } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
@@ -24,7 +23,7 @@ import { resendReceiptForPrestamo } from "@/lib/resendReceipt";
 import { Search, CheckCircle2, Clock, AlertTriangle, TrendingUp, X, Receipt, History, Navigation } from "lucide-react";
 import type { CuotaCobrador, RangePreset, PendienteGrupo } from "@/pages/cobrador-view/types";
 import {
-  cobranzaRangoOpts, pagosCobradorOpts, useCobranzaRango, usePagosCobrador, useEmpresaSemana, useResumenSemanal, useCajasAll,
+  cobranzaRangoOpts, useCobranzaRango, usePagosCobrador, useEmpresaSemana, useResumenSemanal, useCajasAll,
   usePerfilCobrador, useProfileEmpresa,
 } from "@/pages/cobrador-view/hooks";
 import { KPICard, CuotaCard, PagoCard, EmptyCard, LoadingCards, ResumenSemanalCard } from "@/pages/cobrador-view/cards";
@@ -41,7 +40,6 @@ type PagoCuota = React.ComponentProps<typeof PagoModal>["cuotasPendientes"][numb
 
 export default function CobradorViewPage() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { empresaId } = useEmpresa();
   const { cobradorId, role, profileId } = useCurrentUserRole();
   const { user } = useAuth();
@@ -129,9 +127,9 @@ export default function CobradorViewPage() {
   const fechaHastaStr = format(fechaHasta, "yyyy-MM-dd");
 
   const { data: cuotas, isLoading: loadingCuotas } = useCobranzaRango(fechaDesdeStr, fechaHastaStr, activeEmpresaId, effectiveCobradorId, role === "admin" || !!effectiveCobradorId);
-  const { data: pagos, isLoading: loadingPagos } = usePagosCobrador(fechaDesdeStr, fechaHastaStr, activeEmpresaId, effectiveCobradorId, role === "admin" || !!effectiveCobradorId);
+  const { data: pagos, isLoading: loadingPagos } = usePagosCobrador(fechaDesdeStr, fechaHastaStr, activeEmpresaId, effectiveCobradorId, activeTab === "pagos" && (role === "admin" || !!effectiveCobradorId));
   const { data: cajas } = useCajasAll(activeEmpresaId);
-  const { data: perfil, isLoading: loadingPerfil } = usePerfilCobrador(effectiveCobradorId, activeEmpresaId, role !== "admin" && !!effectiveCobradorId);
+  const { data: perfil, isLoading: loadingPerfil } = usePerfilCobrador(effectiveCobradorId, activeEmpresaId, ["resumen", "cartera", "perfil"].includes(activeTab) && role !== "admin" && !!effectiveCobradorId);
   const { data: resumenSemanal, isLoading: loadingResumen } = useResumenSemanal(activeEmpresaId, effectiveCobradorId, weekStartsOn as 0 | 1 | 2 | 3 | 4 | 5 | 6, role === "admin" || !!effectiveCobradorId);
   
   // Preset handlers
@@ -253,14 +251,6 @@ export default function CobradorViewPage() {
     setPagoMontoInicial(item.saldoTotal);
     setPagoOpen(true);
   }, []);
-
-  const handlePagoClose = useCallback((open: boolean) => {
-    setPagoOpen(open);
-    if (!open) {
-      queryClient.invalidateQueries({ queryKey: ["cobrador-cobranza"] });
-      queryClient.invalidateQueries({ queryKey: ["cobrador-pagos"] });
-    }
-  }, [queryClient]);
 
   // Group expand state + handler for grouped "por cobrar" cards
   const [grupoExpanded, setGrupoExpanded] = useState<Set<string>>(new Set());
@@ -517,20 +507,20 @@ export default function CobradorViewPage() {
 
       {/* ── PagoModal ──────────────────────────────────────── */}
       {pagoOpen && (
-        <PagoModal open={pagoOpen} onOpenChange={handlePagoClose} prestamoId={pagoPrestamoId}
+        <PagoModal open={pagoOpen} onOpenChange={setPagoOpen} prestamoId={pagoPrestamoId}
           cuotasPendientes={pagoCuotas} cajas={cajas || []} rutaId={pagoRutaId}
           cobradorId={pagoCobradorId} montoInicial={pagoMontoInicial} />
       )}
       {visitaOpen && visitaItem && (
         <VisitaModal open={visitaOpen}
-          onOpenChange={(o) => { setVisitaOpen(o); if (!o) queryClient.invalidateQueries({ queryKey: ["cobrador-cobranza"] }); }}
+          onOpenChange={setVisitaOpen}
           prestamoId={visitaItem.prestamoId} clienteId={visitaItem.clienteId}
           clienteNombre={visitaItem.clienteNombre} cuotaId={visitaItem.cuotaId}
           cuotaNum={visitaItem.numCuota} saldoTotal={visitaItem.saldoTotal} />
       )}
       {promesaOpen && promesaItem && (
         <PromesaModal open={promesaOpen}
-          onOpenChange={(o) => { setPromesaOpen(o); if (!o) queryClient.invalidateQueries({ queryKey: ["cobrador-cobranza"] }); }}
+          onOpenChange={setPromesaOpen}
           prestamoId={promesaItem.prestamoId} cuotaNum={promesaItem.numCuota}
           cuotaId={promesaItem.cuotaId} saldoTotal={promesaItem.saldoTotal}
           fechaVencimiento={promesaItem.fechaVencimiento} />
@@ -563,5 +553,4 @@ CobradorViewPage.precargar = (qc: QueryClient, { empresaId, userId, role, cobrad
   const hasta = format(endOfWeek(new Date(), { weekStartsOn: 1 }), "yyyy-MM-dd");
   const cobrador = role === "admin" ? null : cobradorId || userId;
   void qc.prefetchQuery(cobranzaRangoOpts(desde, hasta, empresaId, cobrador));
-  void qc.prefetchQuery(pagosCobradorOpts(desde, hasta, empresaId, cobrador));
 };

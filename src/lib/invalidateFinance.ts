@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { refrescarCobranzaPrestamo } from "@/lib/refrescarCobranza";
 
 /**
  * Invalidate ALL finance-related queries so balances, kardex, movimientos,
@@ -49,7 +50,11 @@ export function invalidateFinanceQueries(
   // Pagos globales
   queryClient.invalidateQueries({ queryKey: ["pagos-all"] });
   queryClient.invalidateQueries({ queryKey: ["cobranza-diaria"] });
-  queryClient.invalidateQueries({ queryKey: ["cobrador-cobranza"] });
+  queryClient.invalidateQueries({ queryKey: ["cobrador-pagos"] });
+  queryClient.invalidateQueries({ queryKey: ["cobrador-resumen-semanal"] });
+  queryClient.invalidateQueries({ queryKey: ["cobrador-perfil"] });
+  if (opts?.prestamoId) refrescarCobranzaPrestamo(queryClient, opts.prestamoId);
+  else queryClient.invalidateQueries({ queryKey: ["cobrador-cobranza"] });
   queryClient.invalidateQueries({ queryKey: ["cobranza-cuentas"] });
 
   // Per-prestamo if provided

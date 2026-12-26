@@ -1,3 +1,4 @@
+import { refrescarCobranzaPrestamo } from "@/lib/refrescarCobranza";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,7 @@ export function VisitaModal({ open, onOpenChange, prestamoId, clienteId, cliente
 
       toast.success(isPromesa ? "Visita registrada con promesa de pago" : "Visita registrada");
       queryClient.invalidateQueries({ queryKey: ["cobranza-diaria"] });
+      refrescarCobranzaPrestamo(queryClient, prestamoId);
       queryClient.invalidateQueries({ queryKey: ["crm-gestiones"] });
       queryClient.invalidateQueries({ queryKey: ["promesas"] });
       onOpenChange(false);

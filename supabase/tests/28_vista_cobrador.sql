@@ -7,6 +7,10 @@ SELECT tests.eq((SELECT string_agg((e->>'numCuota') || ':' || (e->>'montoPagado'
   '1:450:true,2:100:true', 'cobranza: vencida sin pagar + la del rango, con pagos directos no anulados');
 SELECT tests.eq((SELECT e->>'clienteNombre' || '|' || (e->>'ruta') FROM jsonb_array_elements(public.cobrador_cobranza('2026-09-14', '2026-09-20', NULL)) e
                  WHERE e->>'numCuota' = '1'), 'Cliente A|Ruta A', 'sin cobrador: toda la empresa');
+SELECT tests.eq(public.cobrador_cobranza('2026-09-14', '2026-09-20', tests.id('cob_a'), tests.id('pre_a')),
+  (SELECT jsonb_agg(e) FROM jsonb_array_elements(public.cobrador_cobranza('2026-09-14', '2026-09-20', tests.id('cob_a'))) e WHERE e->>'prestamoId' = tests.id('pre_a')::text),
+  'cobranza de un préstamo = sus filas en la lista completa');
+SELECT tests.eq(public.cobrador_cobranza('2026-09-14', '2026-09-20', NULL, tests.id('pre_b')), '[]'::jsonb, 'cobranza de un préstamo ajeno: vacía');
 SELECT tests.eq((SELECT public.cobrador_resumen_semanal('2026-09-14', '2026-09-20', tests.id('cob_a'))),
   jsonb_build_object('total', 300, 'cobrado', 550), 'resumen: esperado de las cuotas que vencen en la semana y todo lo cobrado en ella');
 SELECT tests.eq((SELECT e->>'pagadas' || '|' || (e->>'saldo') || '|' || (e->>'mora') FROM jsonb_array_elements(public.cobrador_cartera(tests.id('cob_a'))) e),

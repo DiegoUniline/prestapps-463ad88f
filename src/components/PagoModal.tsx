@@ -223,8 +223,9 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
       setFechaPago(new Date());
     } catch (err) {
       const msg = errorMessage(err) || String(err);
+      // Sin respuesta del servidor el pago pudo guardarse: se muestra lo que hay en la base.
+      invalidateFinanceQueries(queryClient, { prestamoId });
       if (esOperacionYaGuardada(err)) {
-        invalidateFinanceQueries(queryClient, { prestamoId });
         toast.error(msg);
         onOpenChange(false);
       } else {

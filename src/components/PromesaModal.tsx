@@ -1,3 +1,4 @@
+import { refrescarCobranzaPrestamo } from "@/lib/refrescarCobranza";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ export function PromesaModal({ open, onOpenChange, prestamoId, cuotaNum, cuotaId
 
       toast.success(`Promesa registrada para cuota #${cuotaNum}`);
       queryClient.invalidateQueries({ queryKey: ["promesas"] });
+      refrescarCobranzaPrestamo(queryClient, prestamoId);
       queryClient.invalidateQueries({ queryKey: ["amortizacion"] });
       onOpenChange(false);
       setMonto(saldoTotal.toString());
