@@ -473,7 +473,7 @@ export default function PagosPage() {
   const renderRow = (p: PagoListItem) => (
     <TableRow
       key={p.id}
-      className={cn("border-b border-border/50 transition-colors hover:bg-table-hover", p.anulado && "opacity-50")}
+      className={cn("border-b border-border/50 transition-colors", p.anulado && "opacity-50")}
     >
       <TableCell className="text-[12px] text-muted-foreground px-3 whitespace-nowrap">{p.fecha ? fmtDate(p.fecha, "dd/MM/yyyy HH:mm") : "—"}</TableCell>
       <TableCell className={cn("font-medium whitespace-nowrap text-[13px] px-3", p.anulado && "line-through")}>{p.cliente}</TableCell>

@@ -111,7 +111,7 @@ export function PrestamosTab({ cajaId }: { cajaId: string }) {
           </TableHeader>
           <TableBody>
             {prestamos.map(p => (
-              <TableRow key={p.id} className="border-b border-border/50 cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/prestamos/${p.id}`)}>
+              <TableRow key={p.id} className="border-b border-border/50 cursor-pointer" onClick={() => navigate(`/prestamos/${p.id}`)}>
                 <TableCell className="text-[12px] px-3 whitespace-nowrap">{p.created_at ? fmtDate(p.created_at, "dd/MM/yy") : "—"}</TableCell>
                 <TableCell className="text-[13px] px-3 font-medium">{p.id_prestamo}</TableCell>
                 <TableCell className="text-[13px] px-3 max-w-[200px] truncate">{p.clientes?.nombre_completo || "—"}</TableCell>

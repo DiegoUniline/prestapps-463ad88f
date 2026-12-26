@@ -395,7 +395,7 @@ export default function SuperAdminWhatsAppPage({ embedded }: { embedded?: boolea
                       </TableRow>
                     ) : (
                       filtered.map((log) => (
-                        <TableRow key={log.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setSelectedLog(log)}>
+                        <TableRow key={log.id} className="cursor-pointer" onClick={() => setSelectedLog(log)}>
                           <TableCell className="text-xs font-mono">
                             {format(new Date(log.created_at), "dd/MM/yy HH:mm", { locale: es })}
                           </TableCell>

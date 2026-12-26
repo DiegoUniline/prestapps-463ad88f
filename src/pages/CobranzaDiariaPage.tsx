@@ -400,9 +400,7 @@ export default function CobranzaDiariaPage() {
     <TableRow
       key={cli.clienteId}
       className={cn(
-        "text-[13px] cursor-pointer hover:bg-muted/50 transition-colors",
-        cli.todasCobradas && "bg-badge-activo/20",
-        cli.tieneVencidas && !cli.todasCobradas && "bg-badge-vencido/10",
+        "text-[13px] cursor-pointer transition-colors",
       )}
       onClick={() => openEstadoCuenta(cli.clienteId, cli.clienteNombre)}
     >

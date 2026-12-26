@@ -62,7 +62,7 @@ export function TabAmortizacion({
       <div className="overflow-x-auto hidden md:block">
         <Table>
           <TableHeader>
-            <TableRow className="bg-[hsl(210,20%,98%)] hover:bg-[hsl(210,20%,98%)]">
+            <TableRow className="bg-[hsl(210,20%,98%)]">
               {defaultCols.map((h) => (
                 <TableHead key={h} className="text-[11px] uppercase tracking-wider font-semibold text-[hsl(220,9%,42%)] px-3 py-2 whitespace-nowrap border-b border-[hsl(220,14%,91%)]">{h}</TableHead>
               ))}
@@ -89,7 +89,7 @@ export function TabAmortizacion({
                 <TableRow
                   key={c.num_cuota}
                   className={cn(
-                    "border-b border-[hsl(220,14%,96%)] hover:bg-[hsl(210,20%,98%)] transition-colors",
+                    "border-b border-[hsl(220,14%,96%)] transition-colors",
                     isNext && "border-l-[3px] border-l-primary bg-primary/5",
                     isParcial && !isNext && "bg-[hsl(217,91%,60%,0.06)]",
                   )}

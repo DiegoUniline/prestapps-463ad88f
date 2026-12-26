@@ -108,7 +108,7 @@ export function TabPagos({
       <div className="overflow-x-auto hidden md:block">
         <Table>
           <TableHeader>
-            <TableRow className="bg-[hsl(210,20%,98%)] hover:bg-[hsl(210,20%,98%)]">
+            <TableRow className="bg-[hsl(210,20%,98%)]">
               {["Fecha", "Recibo", "Monto", "→ Mora", "→ Interés", "→ Capital", "Caja", "Método", "Estado", ""].map((h) => (
                 <TableHead key={h} className="text-[11px] uppercase tracking-wider font-semibold text-[hsl(220,9%,42%)] px-3 py-2 whitespace-nowrap border-b border-[hsl(220,14%,91%)]">{h}</TableHead>
               ))}
@@ -124,7 +124,7 @@ export function TabPagos({
                   const isAnulado = pg.anulado === true;
                   return (
                     <TableRow key={pg.id} className={cn(
-                      "border-b border-[hsl(220,14%,96%)] hover:bg-[hsl(210,20%,98%)]",
+                      "border-b border-[hsl(220,14%,96%)]",
                       isAnulado && "opacity-50 line-through"
                     )}>
                       <TableCell className="px-3 text-[12px]">{fmtDate(pg.created_at)}</TableCell>
@@ -178,7 +178,7 @@ export function TabPagos({
                     </TableRow>
                   );
                 })}
-                <TableRow className="bg-[hsl(210,20%,98%)] hover:bg-[hsl(210,20%,98%)] font-semibold border-t border-[hsl(220,14%,91%)]">
+                <TableRow className="bg-[hsl(210,20%,98%)] font-semibold border-t border-[hsl(220,14%,91%)]">
                   <TableCell className="px-3 text-[12px]">Totales</TableCell>
                   <TableCell className="px-3" />
                   <TableCell className="px-3 text-[13px]">{$$(totalPagosMonto)}</TableCell>

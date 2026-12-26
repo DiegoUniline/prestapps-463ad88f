@@ -462,7 +462,7 @@ export default function ComisionesPage() {
                     </TableRow>
                   ) : (
                     historial.map((h) => (
-                      <TableRow key={h.id} className="border-b border-border/50 hover:bg-table-hover transition-colors">
+                      <TableRow key={h.id} className="border-b border-border/50 transition-colors">
                         <TableCell className="text-[13px] px-3">
                           {fmtDateTime(h.created_at)}
                         </TableCell>

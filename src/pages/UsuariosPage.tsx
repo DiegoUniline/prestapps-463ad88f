@@ -143,7 +143,7 @@ function UsuariosListPage() {
             {isLoading ? Array.from({ length: 4 }).map((_, i) => (
               <TableRow key={i}>{Array.from({ length: 5 }).map((_, j) => <TableCell key={j} className="px-3"><Skeleton className="h-4 w-24" /></TableCell>)}</TableRow>
             )) : filtered.map((u) => (
-              <TableRow key={u.id} className="cursor-pointer border-b border-border/50 hover:bg-table-hover transition-colors" onClick={() => navigate(`/usuarios/${u.id}`)}>
+              <TableRow key={u.id} className="cursor-pointer border-b border-border/50 transition-colors" onClick={() => navigate(`/usuarios/${u.id}`)}>
                 <TableCell className="px-3">
                   <div className="flex items-center gap-3">
                     <Avatar className="h-8 w-8">

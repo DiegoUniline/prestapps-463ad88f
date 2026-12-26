@@ -171,7 +171,7 @@ export default function RenovacionPage() {
                 </TableHeader>
                 <TableBody>
                   {(candidatos || []).map(c => (
-                    <TableRow key={c.id} className={cn(c.elegible && "bg-success/5")}>
+                    <TableRow key={c.id}>
                       <TableCell>
                         <p className="font-medium text-sm">{c.cliente.nombre_completo}</p>
                         <p className="text-[11px] text-muted-foreground">{c.frecuencia} • {c.modalidad}</p>

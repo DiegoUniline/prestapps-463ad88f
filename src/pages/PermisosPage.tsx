@@ -166,7 +166,7 @@ export default function PermisosPage() {
                             const allChecked = mod.actions.every((a) => local[`${mod.key}:${a.key}`]);
                             const someChecked = mod.actions.some((a) => local[`${mod.key}:${a.key}`]);
                             return (
-                              <tr key={mod.key} className="border-b last:border-b-0 hover:bg-muted/30 transition-colors">
+                              <tr key={mod.key} className="border-b last:border-b-0 transition-colors">
                                 <td className="px-3 py-2">
                                   <div className="flex items-center gap-2">
                                     <Checkbox

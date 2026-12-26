@@ -385,7 +385,7 @@ export default function SuperAdminHealthPage() {
                     {tablas.map(t => {
                       const seqHeavy = t.filas > 10_000 && t.seq_scan > t.idx_scan;
                       return (
-                        <tr key={t.tabla} className="hover:bg-muted/40">
+                        <tr key={t.tabla} className="">
                           <td className="p-3 font-mono text-xs">{t.tabla}</td>
                           <td className="p-3 text-right tabular-nums">{fmtNum(t.filas)}</td>
                           <td className={`p-3 text-right tabular-nums ${t.filas_muertas > t.filas * 0.2 && t.filas_muertas > 1000 ? "text-amber-500" : ""}`}>{fmtNum(t.filas_muertas)}</td>

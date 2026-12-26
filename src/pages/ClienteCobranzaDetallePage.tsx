@@ -680,8 +680,7 @@ export default function ClienteCobranzaDetallePage() {
                       key={c.id}
                       className={cn(
                         "text-xs",
-                        isPagada && "bg-badge-activo/10 text-muted-foreground",
-                        isVencida && "bg-destructive/5",
+                        isPagada && "text-muted-foreground",
                       )}
                     >
                       {(cuentas?.length || 0) > 1 && (

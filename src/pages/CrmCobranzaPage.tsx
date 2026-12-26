@@ -358,7 +358,7 @@ export default function CrmCobranzaPage() {
                     const lastResultado = lastGestion ? RESULTADOS.find((r) => r.value === lastGestion.resultado) : null;
 
                     return (
-                      <TableRow key={p.id} className="cursor-pointer hover:bg-muted/50">
+                      <TableRow key={p.id} className="cursor-pointer">
                         <TableCell>
                           <div>
                             <p className="font-medium text-sm">{p.cliente.nombre_completo}</p>

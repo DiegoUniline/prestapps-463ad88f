@@ -647,7 +647,7 @@ function ClientePrestamosSection({ clienteId }: { clienteId: string }) {
                 </TableHeader>
                 <TableBody>
                   {prestamos.map((p) => (
-                    <TableRow key={p.id} className="cursor-pointer border-b border-border/50 hover:bg-table-hover transition-colors" onClick={() => navigate(`/prestamos/${p.id}`)}>
+                    <TableRow key={p.id} className="cursor-pointer border-b border-border/50 transition-colors" onClick={() => navigate(`/prestamos/${p.id}`)}>
                       <TableCell className="text-[12px] px-3">{p.fecha_registro || "—"}</TableCell>
                       <TableCell className="text-[13px] px-3 capitalize">{p.modalidad === "fijo" ? "Interés Fijo" : "Saldos Insolutos"}</TableCell>
                       <TableCell className="text-right font-semibold text-[13px] px-3">{$$(Number(p.monto_solicitado))}</TableCell>
@@ -718,7 +718,7 @@ function ClientePagosSection({ clienteId }: { clienteId: string }) {
                 </TableHeader>
                 <TableBody>
                   {pagos.map((p) => (
-                    <TableRow key={p.id} className="border-b border-border/50 hover:bg-table-hover transition-colors">
+                    <TableRow key={p.id} className="border-b border-border/50 transition-colors">
                       <TableCell className="text-[12px] px-3">{p.created_at ? new Date(p.created_at).toLocaleDateString() : "—"}</TableCell>
                       <TableCell className="text-right font-semibold text-[13px] px-3">{$$(Number(p.monto_recibido))}</TableCell>
                       <TableCell className="text-right text-[12px] px-3">{$$(Number(p.aplicado_capital || 0))}</TableCell>

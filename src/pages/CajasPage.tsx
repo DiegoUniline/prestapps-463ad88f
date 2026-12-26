@@ -319,7 +319,7 @@ export default function CajasPage() {
                 return (
                   <TableRow
                     key={c.id}
-                    className={cn("cursor-pointer hover:bg-table-hover", c.activo === false && "opacity-60")}
+                    className={cn("cursor-pointer", c.activo === false && "opacity-60")}
                     onClick={() => navigate(`/cajas/${c.id}`)}
                   >
                     <TableCell>

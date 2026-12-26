@@ -135,7 +135,7 @@ export default function PromesasPage() {
             ) : promesas.length === 0 ? (
               <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground text-[13px]">No hay promesas de pago</TableCell></TableRow>
             ) : promesas.map((p) => (
-              <TableRow key={p.id} className="border-b border-border/50 hover:bg-table-hover transition-colors">
+              <TableRow key={p.id} className="border-b border-border/50 transition-colors">
                 <TableCell className="font-medium text-[13px] px-3">{p.prestamos?.clientes?.nombre_completo || "—"}</TableCell>
                 <TableCell className="text-[13px] px-3">{p.fecha_prometida}</TableCell>
                 <TableCell className="text-right font-semibold text-[13px] px-3">{$$(Number(p.monto_prometido))}</TableCell>

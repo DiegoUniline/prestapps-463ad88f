@@ -50,7 +50,7 @@ export function TabPromesas({
       <div className="overflow-x-auto hidden md:block">
         <Table>
           <TableHeader>
-            <TableRow className="bg-[hsl(210,20%,98%)] hover:bg-[hsl(210,20%,98%)]">
+            <TableRow className="bg-[hsl(210,20%,98%)]">
               {["Cuota #", "F. Prometida", "Monto", "Notas", "Status", "Creado", "Acción"].map((h) => (
                 <TableHead key={h} className="text-[11px] uppercase tracking-wider font-semibold text-[hsl(220,9%,42%)] px-3 py-2 whitespace-nowrap border-b border-[hsl(220,14%,91%)]">{h}</TableHead>
               ))}
@@ -60,7 +60,7 @@ export function TabPromesas({
             {promesasRaw.length === 0 ? (
               <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground text-[13px]">Sin promesas</TableCell></TableRow>
             ) : promesasRaw.map((pr) => (
-              <TableRow key={pr.id} className="border-b border-[hsl(220,14%,96%)] hover:bg-[hsl(210,20%,98%)]">
+              <TableRow key={pr.id} className="border-b border-[hsl(220,14%,96%)]">
                 <TableCell className="px-3 text-[12px]">{pr.cuota_id ? "—" : "—"}</TableCell>
                 <TableCell className="px-3 text-[12px]">{fmtDate(pr.fecha_prometida)}</TableCell>
                 <TableCell className="px-3 text-[13px] font-medium">{$$(Number(pr.monto_prometido))}</TableCell>

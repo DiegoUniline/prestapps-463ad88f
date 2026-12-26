@@ -142,7 +142,7 @@ function RutasListPage() {
             ) : rutas.length === 0 ? (
               <TableRow><TableCell colSpan={4} className="text-center py-8 text-muted-foreground text-[13px]">No hay rutas registradas</TableCell></TableRow>
             ) : rutas.map((r) => (
-              <TableRow key={r.id} className="cursor-pointer border-b border-border/50 hover:bg-table-hover transition-colors" onClick={() => navigate(`/rutas/${r.id}`)}>
+              <TableRow key={r.id} className="cursor-pointer border-b border-border/50 transition-colors" onClick={() => navigate(`/rutas/${r.id}`)}>
                 <TableCell className="font-medium text-[13px] px-3"><div className="flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" />{r.nombre}</div></TableCell>
                 <TableCell className="text-[13px] px-3">{r.cobradorNombre}</TableCell>
                 <TableCell className="text-muted-foreground text-[13px] px-3">{r.descripcion || "—"}</TableCell>
@@ -309,7 +309,7 @@ function RutaDetallePage() {
                 </TableHeader>
                 <TableBody>
                   {prestamosRuta.map((p) => (
-                    <TableRow key={p.id} className="border-b border-border/50 hover:bg-table-hover cursor-pointer" onClick={() => navigate(`/prestamos/${p.id}`)}>
+                    <TableRow key={p.id} className="border-b border-border/50 cursor-pointer" onClick={() => navigate(`/prestamos/${p.id}`)}>
                       <TableCell className="text-[13px] px-3">{p.clientes?.nombre_completo || "—"}</TableCell>
                       <TableCell className="text-[13px] px-3 text-right">{$$(Number(p.monto_solicitado))}</TableCell>
                       <TableCell className="text-[13px] px-3">{p.estado}</TableCell>

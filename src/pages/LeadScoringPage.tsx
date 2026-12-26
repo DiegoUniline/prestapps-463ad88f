@@ -205,7 +205,7 @@ export default function LeadScoringPage() {
                   return (
                     <TableRow
                       key={s.cliente_id}
-                      className="cursor-pointer border-b border-border/50 hover:bg-table-hover transition-colors"
+                      className="cursor-pointer border-b border-border/50 transition-colors"
                       onClick={() => navigate(`/scoring/${s.cliente_id}`)}
                     >
                       <TableCell className="font-mono text-[12px] px-3">{s.id_cliente}</TableCell>

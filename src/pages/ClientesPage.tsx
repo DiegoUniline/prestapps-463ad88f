@@ -184,7 +184,7 @@ export default function ClientesPage() {
                       </TableRow>
                     ) : (
                       clientes?.map((c) => (
-                        <TableRow key={c.id} className="cursor-pointer border-b border-border/50 hover:bg-table-hover transition-colors" onClick={() => navigate(`/clientes/${c.id}`)}>
+                        <TableRow key={c.id} className="cursor-pointer border-b border-border/50 transition-colors" onClick={() => navigate(`/clientes/${c.id}`)}>
                           <TableCell className="font-mono text-[12px] px-3">{c.id_cliente}</TableCell>
                           <TableCell className="font-medium text-[13px] px-3">
                             <div className="flex items-center gap-1.5">
@@ -302,7 +302,7 @@ export default function ClientesPage() {
                         {filteredEstados.map((ec) => (
                           <TableRow
                             key={ec.cliente_id}
-                            className="cursor-pointer border-b border-border/50 hover:bg-table-hover transition-colors"
+                            className="cursor-pointer border-b border-border/50 transition-colors"
                             onClick={() => navigate(`/clientes/${ec.cliente_id}`)}
                           >
                             <TableCell className="font-mono text-[12px] px-3">{ec.id_cliente}</TableCell>

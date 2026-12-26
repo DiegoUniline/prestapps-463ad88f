@@ -103,7 +103,7 @@ function ReportTable({
             <tr><td colSpan={columns.length} className="text-center py-8 text-muted-foreground">Sin datos para el período seleccionado</td></tr>
           )}
           {rows.map((row, i) => (
-            <tr key={i} className="border-b last:border-b-0 hover:bg-muted/30 transition-colors">
+            <tr key={i} className="border-b last:border-b-0 transition-colors">
               {columns.map((c) => (
                 <td key={c.key} className={cn("px-3 py-1.5", c.align === "right" ? "text-right tabular-nums" : "text-left")}>
                   {fmt(row[c.key], c.format)}

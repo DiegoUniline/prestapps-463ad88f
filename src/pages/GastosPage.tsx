@@ -263,7 +263,7 @@ export default function GastosPage() {
                 ) : (
                   <>
                     {filtered.map((g) => (
-                      <TableRow key={g.id} className="border-b border-border/50 hover:bg-table-hover transition-colors">
+                      <TableRow key={g.id} className="border-b border-border/50 transition-colors">
                         <TableCell className="text-[13px] px-3">
                           {fmtDateTime(g.fecha)}
                         </TableCell>

@@ -990,7 +990,7 @@ export default function PrestamosPage() {
                           key={p.id}
                           className={cn(
                             "cursor-pointer border-b border-border/50 transition-colors group",
-                            selectedRows.has(p.id) ? "bg-table-selected" : "hover:bg-table-hover"
+                            selectedRows.has(p.id) ? "bg-table-selected" : ""
                           )}
                           onClick={() => navigate(`/prestamos/${p.id}`)}
                         >
@@ -1040,7 +1040,7 @@ export default function PrestamosPage() {
                     key={p.id}
                     className={cn(
                       "cursor-pointer border-b border-border/50 transition-colors group",
-                      selectedRows.has(p.id) ? "bg-table-selected" : "hover:bg-table-hover"
+                      selectedRows.has(p.id) ? "bg-table-selected" : ""
                     )}
                     onClick={() => navigate(`/prestamos/${p.id}`)}
                   >

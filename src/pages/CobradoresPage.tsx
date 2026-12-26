@@ -317,7 +317,7 @@ export default function CobradoresPage() {
             ) : filtered.length === 0 ? (
               <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground text-[13px]">No se encontraron usuarios</TableCell></TableRow>
             ) : filtered.map((c) => (
-              <TableRow key={c.id} className="border-b border-border/50 hover:bg-table-hover transition-colors">
+              <TableRow key={c.id} className="border-b border-border/50 transition-colors">
                 <TableCell className="font-medium text-[13px] px-3">{c.nombre_completo}</TableCell>
                 <TableCell className="text-[13px] px-3">
                   <span className="inline-flex items-center gap-1">
@@ -386,7 +386,7 @@ export default function CobradoresPage() {
               </TableHeader>
               <TableBody>
                 {cortes.map((ct) => (
-                  <TableRow key={ct.id} className="border-b border-border/50 hover:bg-table-hover transition-colors">
+                  <TableRow key={ct.id} className="border-b border-border/50 transition-colors">
                     <TableCell className="text-[12px] text-muted-foreground px-3 whitespace-nowrap">{ct.created_at ? fmtDateTime(ct.created_at) : "—"}</TableCell>
                     <TableCell className="font-medium text-[13px] px-3">{ct.cobrador_nombre || "—"}</TableCell>
                     <TableCell className="text-[12px] text-muted-foreground px-3">{ct.cajas?.nombre || "—"}</TableCell>
