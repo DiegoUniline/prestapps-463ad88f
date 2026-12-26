@@ -3,6 +3,8 @@ import { ANCHOS } from "./recibo-anchos.ts";
 
 /** Lo arma public._recibo_datos al registrar el pago. */
 export interface ReciboDatos {
+  /** Con él cualquiera confirma el pago en <sitio>/r/<codigo>. */
+  codigo?: string;
   empresa: string; empresa_telefono: string | null; empresa_direccion: string | null; simbolo: string;
   cliente: string; dni: string | null; telefono: string | null; folio: string; fecha: string; metodo: string;
   monto: number; mora: number; interes: number; capital: number; descuento: number;
@@ -54,7 +56,10 @@ export const vaAtrasado = (d: ReciboDatos) => !!d.proxima_fecha && dia(d.proxima
 export const dinero = (d: ReciboDatos, n: number | null) =>
   d.simbolo + Number(n ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function reciboSvg(d: ReciboDatos, cfg: TicketConfig = {}, logo?: string | null): { svg: string; alto: number } {
+const partido = (c: string) => c.match(/.{1,4}/g)!.join("-");
+const enlaceRecibo = (d: ReciboDatos, sitio?: string) => (sitio && d.codigo ? `${sitio.replace(/\/$/, "")}/r/${partido(d.codigo)}` : null);
+
+export function reciboSvg(d: ReciboDatos, cfg: TicketConfig = {}, logo?: string | null, sitio?: string): { svg: string; alto: number } {
   const ver = (campo: string) => cfg.ticket_campos?.[campo] ?? true;
   const $ = (n: number | null) => limpio(dinero(d, n));
   const g: string[] = [];
@@ -145,16 +150,24 @@ export function reciboSvg(d: ReciboDatos, cfg: TicketConfig = {}, logo?: string 
 
   y += 12;
   for (const l of renglones(limpio(cfg.ticket_pie) || "Gracias por tu pago", 26, 500, UTIL, 3)) { texto(l, ANCHO / 2, y + 28, 26, 500, GRIS, "middle"); y += 36; }
+  const enlace = enlaceRecibo(d, sitio);
+  if (enlace) {
+    y += 14;
+    texto("Comprueba este recibo en", ANCHO / 2, y + 24, 23, 500, GRIS, "middle");
+    texto(limpio(enlace.replace(/^https?:\/\//, "")), ANCHO / 2, y + 58, 26, 700, TINTA, "middle");
+    y += 62;
+  }
   y += 44;
   g.unshift(`<rect width="${ANCHO}" height="${y}" fill="#FFFFFF"/>`);
   return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${ANCHO}" height="${y}" viewBox="0 0 ${ANCHO} ${y}">${g.join("")}</svg>`, alto: y };
 }
 
 /** Mensaje bajo la imagen: el texto de la empresa y, si no trae las cifras, lo esencial del pago. */
-export function reciboTexto(mensaje: string | null | undefined, d: ReciboDatos): string {
+export function reciboTexto(mensaje: string | null | undefined, d: ReciboDatos, sitio?: string): string {
+  const enlace = enlaceRecibo(d, sitio), pie = enlace ? `\n\n🔎 Comprueba tu recibo: ${enlace}` : "";
   const base = (mensaje ?? "").replace(/ +([,.!:])/g, "$1").trim();
   const monto = dinero(d, d.monto);
-  if (base.includes(monto.replace(d.simbolo, "")) || base.includes(String(d.monto.toFixed(2)))) return base;
+  if (base.includes(monto.replace(d.simbolo, "")) || base.includes(String(d.monto.toFixed(2)))) return base + pie;
   const varios = (d.creditos?.length ?? 0) > 1;
   return [
     base || `Hola ${d.cliente.trim()}, recibimos tu pago. ¡Gracias!`, "",
@@ -164,5 +177,5 @@ export function reciboTexto(mensaje: string | null | undefined, d: ReciboDatos):
     d.saldo > 0 && d.proxima_fecha
       ? vaAtrasado(d) ? `⚠️ *Cuota pendiente:* ${dinero(d, d.proxima_monto)}, venció el ${d.proxima_fecha}` : `📅 *Próximo pago:* ${dinero(d, d.proxima_monto)} el ${d.proxima_fecha}`
       : null,
-  ].filter((l) => l !== null).join("\n");
+  ].filter((l) => l !== null).join("\n") + pie;
 }

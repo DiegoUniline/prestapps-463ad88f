@@ -30,4 +30,12 @@ describe("recibo como imagen", () => {
     expect(reciboTexto("Pago por *$250.00*. Gracias", d)).toBe("Pago por *$250.00*. Gracias");
     expect(reciboTexto("", { ...d, proxima_fecha: "14/12/2026" })).toContain("venció el 14/12/2026");
   });
+
+  it("lleva el enlace para comprobar el pago solo si hay código", () => {
+    const c = { ...d, codigo: "A1B2C3D4E5F6" };
+    expect(reciboTexto("Pago por *$250.00*. Gracias", c, "https://finamec.com/")).toBe("Pago por *$250.00*. Gracias\n\n🔎 Comprueba tu recibo: https://finamec.com/r/A1B2-C3D4-E5F6");
+    expect(reciboTexto("", c, "https://finamec.com")).toContain("/r/A1B2-C3D4-E5F6");
+    expect(reciboSvg(c, {}, null, "https://finamec.com").svg).toContain("finamec.com/r/A1B2-C3D4-E5F6");
+    expect(reciboTexto("", d, "https://finamec.com")).not.toContain("/r/");
+  });
 });

@@ -23,6 +23,7 @@ import { HojaCobro } from "./HojaCobro";
 import { HojaCobroVarios } from "./HojaCobroVarios";
 import { HojaCola } from "./HojaCola";
 import { HojaPin } from "./HojaPin";
+import { HojaRenovar } from "./HojaRenovar";
 import { HojaVisita } from "./HojaVisita";
 import { PantallaCaja } from "./PantallaCaja";
 import { Aviso, Ficha, TarjetaParada } from "./piezas";
@@ -68,6 +69,7 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
   const [texto, setTexto] = useState("");
   const [cobro, setCobro] = useState<Parada | null>(null);
   const [visita, setVisita] = useState<Parada | null>(null);
+  const [renovar, setRenovar] = useState<Parada | null>(null);
   const [ver, setVer] = useState<string | null>(null);
   const [hoja, setHoja] = useState<"cola" | "pin" | null>(null);
   const [completo, setCompleto] = useState<{ parada: Parada; cuotas: CuotaPago[] } | null>(null);
@@ -98,7 +100,7 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
       toast.error("No se pudieron cargar las cuotas");
     }
   };
-  const tarjeta = (p: Parada) => <TarjetaParada key={p.id} p={p} hoy={hoy} onCobrar={() => setCobro(p)} onVisita={() => setVisita(p)} onVer={setVer} />;
+  const tarjeta = (p: Parada) => <TarjetaParada key={p.id} p={p} hoy={hoy} onCobrar={() => setCobro(p)} onVisita={() => setVisita(p)} onVer={setVer} onRenovar={enLinea ? setRenovar : undefined} />;
 
   const cargando = !ruta && !enLinea ? <Aviso titulo="Sin conexión">No hay una ruta de las últimas 24 horas en este teléfono. Se cargará al volver la señal.</Aviso> : isLoading ? <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-36 w-full rounded-2xl" />)}</div>
     : error && !ruta ? <div><Aviso titulo="No se pudo cargar la ruta">Revisa tu conexión.</Aviso><button type="button" onClick={() => refetch()} className="mt-3 h-12 w-full rounded-xl bg-muted text-sm font-semibold">Reintentar</button></div> : null;
@@ -181,6 +183,7 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
       {hoja === "cola" && <HojaCola cerrar={() => setHoja(null)} />}
       {hoja === "pin" && <HojaPin cerrar={() => setHoja(null)} />}
       {visita && <HojaVisita parada={visita} cerrar={() => setVisita(null)} />}
+      {renovar && <HojaRenovar parada={renovar} cerrar={() => setRenovar(null)} />}
       {ver && <PrestamoQuickDrawer open onOpenChange={(o) => !o && setVer(null)} prestamoId={ver} />}
       {completo && (
         <PagoModal open onOpenChange={(o) => !o && setCompleto(null)} prestamoId={completo.parada.id} cuotasPendientes={completo.cuotas}

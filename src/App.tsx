@@ -43,6 +43,7 @@ import LoginPage from "@/pages/LoginPage";
 
 // Lazy — every other route page
 const LandingPage = lazyPage(() => import("@/pages/LandingPage"));
+const ReciboPublicoPage = lazyPage(() => import("@/pages/ReciboPublicoPage"));
 const RegisterPage = lazyPage(() => import("@/pages/RegisterPage"));
 const ResetPasswordPage = lazyPage(() => import("@/pages/ResetPasswordPage"));
 const HomeRouter = lazyPage(() => import("@/pages/HomeRouter"));
@@ -188,6 +189,7 @@ const App = () => (
             <Route path="/landing" element={<LazyPage><LandingPage /></LazyPage>} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/registro" element={<LazyPage><RegisterPage /></LazyPage>} />
+            <Route path="/r/:codigo" element={<LazyPage><ReciboPublicoPage /></LazyPage>} />
             <Route path="/reset-password" element={<LazyPage><ResetPasswordPage /></LazyPage>} />
             <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
               <Route path="/dashboard" element={<LazyPage><HomeRouter /></LazyPage>} />

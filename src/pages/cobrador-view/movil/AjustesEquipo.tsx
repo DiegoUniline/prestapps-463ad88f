@@ -48,6 +48,7 @@ export function AjustesEquipo({ crearPin }: { crearPin: () => void }) {
               {([58, 80] as const).map((a) => <Ficha key={a} className="flex-1" activa={imp.ancho === a} onClick={() => cambiar({ ancho: a })}>Papel de {a} mm</Ficha>)}
             </div>
             <label className="mt-3 flex min-h-11 items-center justify-between text-sm">Imprimir al cobrar<Switch checked={imp.auto} onCheckedChange={(auto) => cambiar({ auto })} /></label>
+            <label className="flex min-h-11 items-center justify-between gap-3 text-sm"><span>Código QR para comprobar el pago<span className="block text-xs text-muted-foreground">Apágalo si tu impresora saca signos raros</span></span><Switch checked={!!imp.qr} onCheckedChange={(qr) => cambiar({ qr })} /></label>
             <button type="button" disabled={ocupado} onClick={probar} className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-muted text-sm font-semibold disabled:opacity-50">
               {ocupado && <Loader2 className="h-4 w-4 animate-spin" />}Conectar y probar
             </button>

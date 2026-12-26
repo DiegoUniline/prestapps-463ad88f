@@ -20,6 +20,7 @@ export interface Solicitud {
   ruta_id: string | null;
   caja_id: string | null;
   solicitado_por: string | null;
+  cobrador_id?: string | null;
   aprobado_por: string | null;
   rechazado_por: string | null;
   motivo_rechazo: string | null;

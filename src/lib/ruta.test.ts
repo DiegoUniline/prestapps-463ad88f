@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { grupoDe, montoSugerido, ordenar, teclear, type Parada } from "./ruta";
+import { esBuenaHora, grupoDe, montoSugerido, ordenar, teclear, textoHora, type Parada } from "./ruta";
 
 const p = (x: Partial<Parada>) => ({ id: "x", debe: 0, saldo: 1000, cuotaMonto: 200, atraso: 0, cobradoHoy: 0, promesa: null, visita: null, lat: null, lng: null, ...x }) as Parada;
 const HOY = "2026-12-26";
@@ -31,5 +31,12 @@ describe("ruta del día", () => {
     expect(["4", "8", ".", "5", "0", "9", "."].reduce(teclear, "")).toBe("48.50");
     expect(teclear("", ".")).toBe("0.");
     expect(teclear("48", "⌫")).toBe("4");
+  });
+
+  it("dice la franja en que suele pagar", () => {
+    expect(textoHora(11)).toBe("de 11 am a 1 pm");
+    expect(textoHora(16)).toBe("de 4 a 6 pm");
+    expect(textoHora(22)).toBe("de 10 pm a 12 am");
+    expect([17, 18, 19, 20].map((h) => esBuenaHora(12, new Date(`2026-12-26T${h}:30:00Z`)))).toEqual([false, true, true, false]);
   });
 });

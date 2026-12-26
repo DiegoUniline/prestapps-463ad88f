@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { MessageCircle, Phone } from "lucide-react";
+import { Clock, MessageCircle, Phone, RefreshCw } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { $$, cn, fmtDate } from "@/lib/utils";
-import { enlaceWhatsApp, montoSugerido, MOTIVOS, textoDistancia, type Parada } from "@/lib/ruta";
+import { enlaceWhatsApp, esBuenaHora, montoSugerido, MOTIVOS, textoDistancia, textoHora, type Parada } from "@/lib/ruta";
 
 export function Hoja({ abierta, cerrar, titulo, detalle, children }: {
   abierta: boolean; cerrar: () => void; titulo: string; detalle?: string; children: ReactNode;
@@ -56,10 +56,13 @@ function estado(p: Parada, hoy: string): { texto: string; clase: string } {
   return { texto: p.vence ? `Al corriente. Próxima ${fmtDate(p.vence)}` : "Sin saldo pendiente", clase: "text-muted-foreground" };
 }
 
-export function TarjetaParada({ p, hoy, km, numero, onCobrar, onVisita, onVer }: {
-  p: Parada; hoy: string; km?: number | null; numero?: number; onCobrar: () => void; onVisita: () => void; onVer: (prestamoId: string) => void;
+export function TarjetaParada({ p, hoy, km, numero, onCobrar, onVisita, onVer, onRenovar }: {
+  p: Parada; hoy: string; km?: number | null; numero?: number; onCobrar: () => void; onVisita: () => void; onVer: (prestamoId: string) => void; onRenovar?: (p: Parada) => void;
 }) {
   const e = estado(p, hoy);
+  const hora = p.hora != null && !p.cobradoHoy && !p.visita ? p.hora : null;
+  const buena = hora != null && esBuenaHora(hora);
+  const renovable = onRenovar && (p.creditos ?? [p]).filter((c) => c.renueva).sort((a, b) => b.renueva! - a.renueva!)[0];
   return (
     <article className="rounded-2xl border border-border/70 bg-card p-3.5">
       <button type="button" onClick={() => onVer(p.creditos?.[0].id ?? p.id)} className="flex w-full items-start justify-between gap-3 text-left">
@@ -69,6 +72,7 @@ export function TarjetaParada({ p, hoy, km, numero, onCobrar, onVisita, onVer }:
             {[km != null && textoDistancia(km), p.creditos ? `${p.creditos.length} créditos` : p.cuota && `Cuota ${p.cuota} de ${p.cuotas}`, p.direccion || p.ruta].filter(Boolean).join(" · ")}
           </span>
           <span className={cn("mt-1 block text-xs font-semibold", e.clase)}>{e.texto}</span>
+          {hora != null && <span className={cn("mt-1 flex items-center gap-1 text-xs", buena ? "font-semibold text-success" : "text-muted-foreground")}><Clock className="h-3.5 w-3.5 shrink-0" />{buena ? "Buena hora: suele pagar" : "Suele pagar"} {textoHora(hora)}</span>}
         </span>
         <span className="kpi-num shrink-0 text-lg font-bold tabular-nums">{$$(montoSugerido(p, hoy))}</span>
       </button>
@@ -84,6 +88,11 @@ export function TarjetaParada({ p, hoy, km, numero, onCobrar, onVisita, onVer }:
             </li>
           ))}
         </ul>
+      )}
+      {renovable && (
+        <button type="button" onClick={() => onRenovar!(renovable)} className="mt-3 flex min-h-11 w-full items-center gap-2 rounded-xl bg-success/10 px-3 text-left text-[13px] font-semibold text-success">
+          <RefreshCw className="h-4 w-4 shrink-0" /><span className="flex-1">Puede renovar hasta {$$(renovable.renueva!)}</span><span>Proponer</span>
+        </button>
       )}
       <div className="mt-3 flex gap-2">
         {p.saldo > 0 && (

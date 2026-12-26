@@ -14,9 +14,9 @@ const preparar = () => motor ??= (async () => {
   return Promise.all(INTER.map(abrir));
 })().catch((e) => { motor = null; throw e; });
 
-export async function reciboPng(d: ReciboDatos, cfg: TicketConfig, logo?: string | null): Promise<Uint8Array> {
+export async function reciboPng(d: ReciboDatos, cfg: TicketConfig, logo?: string | null, sitio?: string): Promise<Uint8Array> {
   const fontBuffers = await preparar();
-  const r = new Resvg(reciboSvg(d, cfg, logo).svg, { font: { fontBuffers, defaultFontFamily: "Inter" } });
+  const r = new Resvg(reciboSvg(d, cfg, logo, sitio).svg, { font: { fontBuffers, defaultFontFamily: "Inter" } });
   try {
     const img = r.render();
     try { return img.asPng(); } finally { img.free(); }

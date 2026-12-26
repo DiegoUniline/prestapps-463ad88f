@@ -28,6 +28,10 @@ export interface Parada {
   promesa: { fecha: string; monto: number } | null;
   visita: { resultado: string; hora: string } | null;
   cobradoHoy: number;
+  /** Hora en que empieza la franja de 2 horas en que casi siempre paga; null si no tiene costumbre clara. */
+  hora?: number | null;
+  /** Hasta cuánto se le puede proponer una renovación; null si todavía no. */
+  renueva?: number | null;
   /** Solo cuando el cliente tiene varios créditos en la ruta (ver agrupar). */
   creditos?: Parada[];
 }
@@ -77,6 +81,7 @@ export function agrupar(paradas: Parada[]): Parada[] {
       debe: suma("debe"), saldo: suma("saldo"), mora: suma("mora"), vencidas: suma("vencidas"), cobradoHoy: suma("cobradoHoy"), cuotaMonto: suma("cuotaMonto"),
       vence: creditos.flatMap((c) => (c.vence && c.saldo > 0 ? [c.vence] : [])).sort()[0] ?? null,
       visita: creditos.find((c) => c.visita)?.visita ?? null,
+      hora: creditos.find((c) => c.hora != null)?.hora ?? null,
     };
   });
 }
@@ -135,6 +140,14 @@ export const rutaHoyOpts = (empresaId: string, cobradorId: string | null) => ({
   queryKey: ["ruta-hoy", empresaId, cobradorId] as const,
   queryFn: () => traerRuta(cobradorId),
 });
+
+const mitad = (h: number) => (h % 24 < 12 ? "am" : "pm");
+/** "de 11 am a 1 pm", "de 4 a 6 pm" */
+export const textoHora = (h: number) => `de ${h % 12 || 12}${mitad(h) === mitad(h + 2) ? "" : ` ${mitad(h)}`} a ${(h + 2) % 12 || 12} ${mitad(h + 2)}`;
+export const esBuenaHora = (h: number, ahora = new Date()) => {
+  const local = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Mexico_City", hour: "numeric", hourCycle: "h23" }).format(ahora));
+  return local === h || local === h + 1;
+};
 
 export const MOTIVOS = [
   { valor: "no_encontrado", texto: "No estaba" },

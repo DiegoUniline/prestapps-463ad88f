@@ -31,6 +31,8 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Plus, Search, Check, X, Eye, FileInput, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { RiesgoClienteCard } from "@/components/RiesgoClienteCard";
+import { semanasDe } from "@/lib/riesgo";
 import { encolarWhatsApp } from "@/lib/whatsappCola";
 
 function calculosSolicitud(sol: Solicitud) {
@@ -93,6 +95,7 @@ export default function SolicitudesPage() {
         fecha_primer_pago: sol.fecha_primer_pago,
         caja_id: sol.caja_id,
         ruta_id: sol.ruta_id,
+        ...(sol.cobrador_id && { cobrador_id: sol.cobrador_id }),
         gastos_legales: Number(sol.gastos_legales || 0),
         tipo_mora: sol.tipo_mora,
         valor_mora: Number(sol.valor_mora || 0),
@@ -349,13 +352,19 @@ export default function SolicitudesPage() {
 
       {/* Approve confirmation dialog */}
       <Dialog open={!!approveTarget} onOpenChange={() => { setApproveTarget(null); setEsCargaInicial(false); }}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>Aprobar Solicitud</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <p className="text-sm">
               ¿Aprobar solicitud de <strong>{approveTarget?.clientes?.nombre_completo}</strong> por{" "}
               <strong>{$$(Number(approveTarget?.monto_solicitado || 0))}</strong>?
             </p>
+
+            {approveTarget?.notas && <p className="text-sm text-muted-foreground">{approveTarget.notas}</p>}
+            {approveTarget && (() => {
+              const { monto, montoTotalPagar, cuotas } = calculosSolicitud(approveTarget);
+              return <RiesgoClienteCard clienteId={approveTarget.cliente_id} propuesta={{ monto, semanas: semanasDe(cuotas, approveTarget.frecuencia), interes: monto > 0 ? montoTotalPagar / monto - 1 : 0 }} />;
+            })()}
 
             {approveTarget?.caja_id && (
               <div className="bg-muted/50 rounded-lg p-3 text-sm">

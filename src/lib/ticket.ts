@@ -5,6 +5,8 @@ export interface DatosTicket {
   empresa: { nombre: string; telefono?: string | null; direccion?: string | null };
   cobrador?: string | null;
   config?: Pick<EmpresaConfig, "ticket_encabezado" | "ticket_pie" | "ticket_campos">;
+  /** Sitio donde el cliente comprueba su recibo. */
+  sitio?: string;
 }
 export interface CobroTicket {
   id: string;
@@ -23,7 +25,7 @@ export interface CobroTicket {
   /** Un cobro repartido entre varios créditos. */
   partes?: { folio?: string | null; cuota?: number | null; cuotas?: number | null; monto: number; saldo?: number | null }[];
 }
-export type Linea = { t: string; estilo?: "centro" | "titulo" | "total" } | { izq: string; der: string } | "raya" | "";
+export type Linea = { qr: string } | { t: string; estilo?: "centro" | "titulo" | "total" } | { izq: string; der: string } | "raya" | "";
 
 /** Comprobante de cobro, igual para la impresora y para compartir como texto. */
 export function lineasTicket(c: CobroTicket, d: DatosTicket): Linea[] {
@@ -52,6 +54,7 @@ export function lineasTicket(c: CobroTicket, d: DatosTicket): Linea[] {
     "raya",
     ...fila(ver("cobrador"), "Cobró", d.cobrador),
     { izq: "Referencia", der: c.id.slice(0, 8).toUpperCase() },
+    ...(d.sitio ? [{ qr: `${d.sitio}/r/${c.id}` }] : []),
     ...(c.porSubir ? [{ t: "Cobro sin conexión. Se registra al volver la señal.", estilo: "centro" as const }] : []),
     ...(d.config?.ticket_campos.firma_cliente ? ["", "raya", { t: "Firma del cliente", estilo: "centro" as const }] as Linea[] : []),
     ...(d.config?.ticket_campos.firma_cobrador ? ["", "raya", { t: "Firma del cobrador", estilo: "centro" as const }] as Linea[] : []),
@@ -60,7 +63,7 @@ export function lineasTicket(c: CobroTicket, d: DatosTicket): Linea[] {
 }
 
 export const textoTicket = (l: Linea[]) =>
-  l.map((x) => (x === "" ? "" : x === "raya" ? "----------" : "t" in x ? x.t : `${x.izq}: ${x.der}`)).join("\n");
+  l.map((x) => (x === "" ? "" : x === "raya" ? "----------" : "qr" in x ? `Comprueba este recibo: ${x.qr}` : "t" in x ? x.t : `${x.izq}: ${x.der}`)).join("\n");
 
 /** Parte un texto en renglones sin cortar palabras (salvo que una sola no quepa). */
 function partir(t: string, ancho: number): string[] {
@@ -78,12 +81,23 @@ function partir(t: string, ancho: number): string[] {
 const simple = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f¡¿]/g, "").replace(/[\u00a0\u202f]/g, " ").replace(/[^\x20-\x7e]/g, "?");
 
 /** Bytes ESC/POS para papel de 58 mm (32 columnas) u 80 mm (48). */
-export function escpos(lineas: Linea[], ancho: 58 | 80): Uint8Array {
+export function escpos(lineas: Linea[], ancho: 58 | 80, conQr = false): Uint8Array {
   const col = ancho === 80 ? 48 : 32;
   const b: number[] = [0x1b, 0x40];
   const renglon = (t: string) => { for (const c of t) b.push(c.charCodeAt(0)); b.push(0x0a); };
   for (const l of lineas) {
     if (l === "" || l === "raya") { renglon(l ? "-".repeat(col) : ""); continue; }
+    if ("qr" in l) {
+      if (!conQr) continue;
+      const n = l.qr.length + 3;
+      renglon("");
+      b.push(0x1b, 0x61, 1, 0x1d, 0x28, 0x6b, 4, 0, 0x31, 0x41, 0x32, 0, 0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x43, ancho === 80 ? 6 : 5, 0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x45, 0x31,
+        0x1d, 0x28, 0x6b, n & 255, n >> 8, 0x31, 0x50, 0x30, ...Array.from(l.qr, (c) => c.charCodeAt(0)), 0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x51, 0x30);
+      renglon("");
+      renglon("Escanea para comprobar tu pago");
+      b.push(0x1b, 0x61, 0);
+      continue;
+    }
     if ("t" in l) {
       const doble = l.estilo === "titulo" || l.estilo === "total";
       b.push(0x1b, 0x61, 1, 0x1b, 0x45, doble ? 1 : 0, 0x1d, 0x21, l.estilo === "total" ? 0x11 : l.estilo === "titulo" ? 0x01 : 0);

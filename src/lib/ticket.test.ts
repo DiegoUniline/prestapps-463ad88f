@@ -36,6 +36,18 @@ describe("ticket", () => {
   });
 });
 
+describe("código QR", () => {
+  const l = lineasTicket(cobro, { empresa: { nombre: "X" }, sitio: "https://finamec.com" });
+  it("solo se imprime si está encendido y lleva el largo correcto", () => {
+    const url = "https://finamec.com/r/abcdef12-0000";
+    const b = String.fromCharCode(...escpos(l, 58, true));
+    const i = b.indexOf(url);
+    expect(b.slice(i - 8, i)).toBe(String.fromCharCode(0x1d, 0x28, 0x6b, url.length + 3, 0, 0x31, 0x50, 0x30));
+    expect(String.fromCharCode(...escpos(l, 58))).not.toContain("finamec.com");
+    expect(textoTicket(l)).toContain(url);
+  });
+});
+
 describe("sin conexión", () => {
   const p = { id: "a", debe: 500, saldo: 1220, cuotaMonto: 320, mora: 20, atraso: 8, vencidas: 2, vence: "2026-12-18", cobradoHoy: 0, visita: null, promesa: { fecha: "2026-12-26", monto: 300 } } as Parada;
   const pago = (monto: number, hechaEn = "2026-12-26T18:00:00Z") => ({ tipo: "pago" as const, prestamoId: "a", hechaEn, args: { p_monto: monto } });

@@ -60,6 +60,9 @@ async function getCaller(req: Request, admin: SupabaseClient): Promise<Caller | 
   };
 }
 
+/** Donde el cliente comprueba su recibo (/r/<codigo>). */
+const SITIO = Deno.env.get("APP_URL") || "https://finamec.com";
+
 // whatsapp_config.select("*"): only these columns are read.
 interface WhatsappConfigRow {
   activo: boolean;
@@ -558,7 +561,7 @@ async function processQueue(supabase: SupabaseClient, supabaseUrl: string, empre
         pendientes.push(row.id);
         continue;
       }
-      if (row.datos?.recibo) row.mensaje = reciboTexto(row.mensaje, row.datos.recibo);
+      if (row.datos?.recibo) row.mensaje = reciboTexto(row.mensaje, row.datos.recibo, SITIO);
       if (conImagen) dibujados++;
       const recibo = conImagen ? await subirRecibo(supabase, row, row.datos!.recibo!) : null;
       const payload: WaPayload = recibo
@@ -714,7 +717,7 @@ async function subirRecibo(supabase: SupabaseClient, row: ColaRow, recibo: Recib
     const logo = cfg?.ticket_mostrar_logo === false ? null : await cargarLogo(emp?.logo_url);
     const path = `temp-receipts/${row.empresa_id}/${row.id}.png`;
     const bucket = supabase.storage.from("empresa-assets");
-    const { error } = await bucket.upload(path, await reciboPng(recibo, (cfg ?? {}) as TicketConfig, logo), { contentType: "image/png", upsert: true });
+    const { error } = await bucket.upload(path, await reciboPng(recibo, (cfg ?? {}) as TicketConfig, logo, SITIO), { contentType: "image/png", upsert: true });
     if (error) throw error;
     return bucket.getPublicUrl(path).data.publicUrl;
   } catch (e) {

@@ -27,14 +27,14 @@ export function useComprobante() {
       return { empresa: e.data, cobrador: p.data.nombre_completo };
     },
   });
-  const lineas = useCallback((c: CobroTicket) => lineasTicket(c, { empresa: data?.empresa ?? { nombre: empresaNombre }, cobrador: data?.cobrador, config }), [data, empresaNombre, config]);
+  const lineas = useCallback((c: CobroTicket) => lineasTicket(c, { empresa: data?.empresa ?? { nombre: empresaNombre }, cobrador: data?.cobrador, config, sitio: window.location.origin }), [data, empresaNombre, config]);
   const conBluetooth = admiteImpresora();
 
   const dar = useCallback(async (c: CobroTicket) => {
     try {
       if (conBluetooth) {
         await conectarImpresora();
-        await imprimir(escpos(lineas(c), ajustesImpresora().ancho));
+        await imprimir(escpos(lineas(c), ajustesImpresora().ancho, ajustesImpresora().qr));
         toast.success("Comprobante impreso");
       } else if (navigator.share) {
         await navigator.share({ text: textoTicket(lineas(c)) });

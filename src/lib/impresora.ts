@@ -10,7 +10,7 @@ const SERVICIOS = [
 ];
 const AJUSTES = "impresora";
 
-export interface AjustesImpresora { ancho: 58 | 80; auto: boolean; aparato?: string }
+export interface AjustesImpresora { ancho: 58 | 80; auto: boolean; qr?: boolean; aparato?: string }
 export function ajustesImpresora(): AjustesImpresora {
   try { return { ancho: 58, auto: true, ...JSON.parse(localStorage.getItem(AJUSTES) || "{}") }; } catch { return { ancho: 58, auto: true }; }
 }
