@@ -5,8 +5,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { QuickCreateDialog, EntityType } from "@/components/shared/QuickCreateDialog";
+import { rpcReasignarPrestamo } from "@/lib/rpcIntegridad";
+import { errorMessage } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
-import type { TablesUpdate } from "@/integrations/supabase/types";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { toast } from "sonner";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
@@ -49,16 +50,13 @@ export function ReasignarModal({ open, onOpenChange, prestamoId, currentRutaId, 
 
   const handleSave = async () => {
     setSaving(true);
-    const update: TablesUpdate<"prestamos"> = {};
-    update.ruta_id = rutaId === "__none__" ? null : rutaId;
-    update.cobrador_id = cobradorId === "__none__" ? null : cobradorId;
-
-    const { error } = await supabase.from("prestamos").update(update).eq("id", prestamoId);
-    setSaving(false);
-
-    if (error) {
-      toast.error("Error al reasignar: " + error.message);
+    try {
+      await rpcReasignarPrestamo(prestamoId, rutaId === "__none__" ? null : rutaId, cobradorId === "__none__" ? null : cobradorId);
+    } catch (err) {
+      toast.error("Error al reasignar: " + errorMessage(err));
       return;
+    } finally {
+      setSaving(false);
     }
 
     toast.success("Ruta / Cobrador reasignados correctamente");

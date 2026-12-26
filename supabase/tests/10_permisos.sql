@@ -29,7 +29,6 @@ WITH f(firma) AS (VALUES
   ('public.admin_slow_queries(integer)'),
   ('public.admin_table_stats()'),
   ('public.admin_tenant_summary()'),
-  ('public.registrar_pago(uuid, uuid, uuid, uuid, uuid, uuid, numeric, text, date, numeric, numeric, jsonb)'),
   ('public.revertir_pago(uuid, text, uuid)'),
   ('public.switch_empresa(uuid)')
 )
@@ -48,6 +47,7 @@ WITH f(firma) AS (VALUES
   ('public._integ_insert_cuotas(uuid, uuid, jsonb)'),
   ('public._integ_validar_refs_prestamo(jsonb, uuid)'),
   ('public._pagos_registrar_pago(uuid, uuid, uuid, uuid, uuid, numeric, text, date, double precision, double precision, jsonb)'),
+  ('public.registrar_pago(uuid, uuid, uuid, uuid, uuid, uuid, numeric, text, date, numeric, numeric, jsonb)'),
   ('public._pagos_promesa(uuid, uuid, uuid, numeric, date, text)'),
   ('public.trg_user_roles_empresa()'),
   ('public.trg_profiles_roles_empresa()')

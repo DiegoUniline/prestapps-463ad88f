@@ -1,5 +1,7 @@
 -- Guardas de tenant inyectadas por 20261012140000 en RPCs de prod (registrar_pago, revertir_pago, …).
 BEGIN;
+-- La API ya no puede llamar registrar_pago; se abre solo aquí para probar su guarda interna.
+GRANT EXECUTE ON FUNCTION public.registrar_pago(uuid, uuid, uuid, uuid, uuid, uuid, numeric, text, date, numeric, numeric, jsonb) TO authenticated;
 SELECT tests.as_user(tests.id('admin_a'));
 
 CREATE FUNCTION pg_temp.rp(p_prestamo uuid, p_empresa uuid, p_caja uuid, p_cobrador uuid, p_registrado uuid) RETURNS text

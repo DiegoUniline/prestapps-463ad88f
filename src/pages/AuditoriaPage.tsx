@@ -15,7 +15,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn, $$, fmtDate } from "@/lib/utils";
-import { type LucideIcon, ScrollText, Search, HandCoins, XCircle, CreditCard, CalendarCheck, MapPin, MessageSquare } from "lucide-react";
+import { type LucideIcon, ScrollText, Search, HandCoins, XCircle, CreditCard, CalendarCheck, MapPin, MessageSquare, History } from "lucide-react";
+import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
+
 interface AuditEntry {
   id: string;
   tipo: string;
@@ -56,7 +58,37 @@ function toEntry(r: AuditRow): AuditEntry {
   }
 }
 
+interface CambioRow {
+  id: number;
+  tabla: string;
+  accion: "insert" | "update" | "delete";
+  antes: Record<string, unknown> | null;
+  despues: Record<string, unknown> | null;
+  usuario: string;
+  registro: string | null;
+  created_at: string;
+}
+
+const TABLAS: Record<string, string> = {
+  clientes: "Cliente", cajas: "Caja", rutas: "Ruta", prestamos: "Préstamo", profiles: "Usuario", user_roles: "Rol",
+  role_permissions: "Permiso", promesas_pago: "Promesa", cortes: "Corte", movimientos_caja: "Movimiento de caja", pagos: "Pago",
+};
+const ACCIONES = { insert: "Alta", update: "Cambio", delete: "Eliminación" };
+const valor = (v: unknown) => (v === null || v === undefined || v === "" ? "vacío" : typeof v === "object" ? JSON.stringify(v) : String(v));
+
+function cambioToEntry(r: CambioRow): AuditEntry {
+  const campos = r.accion === "update"
+    ? Object.keys(r.despues || {}).map((k) => `${k.replace(/_/g, " ")}: ${valor(r.antes?.[k])} → ${valor(r.despues?.[k])}`).join(", ")
+    : "";
+  return {
+    id: `cambio-${r.id}`, tipo: "cambio", accion: `${ACCIONES[r.accion]} · ${TABLAS[r.tabla] || r.tabla}`,
+    descripcion: [r.registro, campos].filter(Boolean).join(" — ") || "—",
+    usuario: r.usuario, fecha: r.created_at, icono: History, color: r.accion === "delete" ? "text-destructive" : "text-primary",
+  };
+}
+
 export default function AuditoriaPage() {
+  const { role } = useCurrentUserRole();
   const { empresaId } = useEmpresa();
   const [search, setSearch] = useState("");
   const [filtroTipo, setFiltroTipo] = useState("todos");
@@ -80,6 +112,15 @@ export default function AuditoriaPage() {
     enabled: !!empresaId,
     placeholderData: keepPreviousData,
     queryFn: async () => {
+      if (filtroTipo === "cambio") {
+        const { data, error } = await rpc<{ rows: CambioRow[]; has_more: boolean }>("historial_listado", {
+          p_search: debouncedSearch || null,
+          p_limit: PAGE_SIZE,
+          p_offset: page * PAGE_SIZE,
+        });
+        if (error) throw error;
+        return { rows: (data?.rows || []).map(cambioToEntry), hasMore: !!data?.has_more };
+      }
       const { data, error } = await rpc<{ rows: AuditRow[]; has_more: boolean }>("auditoria_listado", {
         p_tipo: filtroTipo === "todos" ? null : filtroTipo,
         p_search: debouncedSearch || null,
@@ -117,13 +158,14 @@ export default function AuditoriaPage() {
           <Input placeholder="Buscar..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
         </div>
         <Select value={filtroTipo} onValueChange={setFiltroTipo}>
-          <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[190px]"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="todos">Todos</SelectItem>
             <SelectItem value="pago">Pagos</SelectItem>
             <SelectItem value="anulacion">Anulaciones</SelectItem>
             <SelectItem value="gestion">Gestiones</SelectItem>
             <SelectItem value="promesa">Promesas</SelectItem>
+            {role === "admin" && <SelectItem value="cambio">Cambios de datos</SelectItem>}
           </SelectContent>
         </Select>
       </div>
@@ -147,7 +189,7 @@ export default function AuditoriaPage() {
                         <Badge variant="outline" className="text-[9px]">{e.accion}</Badge>
                         <span className="text-[10px] text-muted-foreground">{e.fecha ? fmtDate(e.fecha, "dd/MM HH:mm") : "—"}</span>
                       </div>
-                      <p className="text-[12px] mt-1 truncate">{e.descripcion}</p>
+                      <p className={cn("text-[12px] mt-1", e.tipo === "cambio" ? "break-words" : "truncate")}>{e.descripcion}</p>
                       <p className="text-[10px] text-muted-foreground">por {e.usuario}</p>
                     </div>
                   </div>
@@ -181,7 +223,7 @@ export default function AuditoriaPage() {
                         <TableCell>
                           <Badge variant="outline" className="text-[10px]">{e.accion}</Badge>
                         </TableCell>
-                        <TableCell className="text-sm max-w-[300px] truncate">{e.descripcion}</TableCell>
+                        <TableCell className={cn("text-sm", e.tipo === "cambio" ? "max-w-[520px] whitespace-normal break-words" : "max-w-[300px] truncate")}>{e.descripcion}</TableCell>
                         <TableCell className="text-xs text-muted-foreground">{e.usuario}</TableCell>
                       </TableRow>
                     );

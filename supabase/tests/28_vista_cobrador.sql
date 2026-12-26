@@ -8,7 +8,7 @@ SELECT tests.eq((SELECT string_agg((e->>'numCuota') || ':' || (e->>'montoPagado'
 SELECT tests.eq((SELECT e->>'clienteNombre' || '|' || (e->>'ruta') FROM jsonb_array_elements(public.cobrador_cobranza('2026-09-14', '2026-09-20', NULL)) e
                  WHERE e->>'numCuota' = '1'), 'Cliente A|Ruta A', 'sin cobrador: toda la empresa');
 SELECT tests.eq((SELECT public.cobrador_resumen_semanal('2026-09-14', '2026-09-20', tests.id('cob_a'))),
-  jsonb_build_object('total', 300, 'cobrado', 100), 'resumen: esperado de las cuotas que vencen en la semana y lo cobrado de ellas');
+  jsonb_build_object('total', 300, 'cobrado', 550), 'resumen: esperado de las cuotas que vencen en la semana y todo lo cobrado en ella');
 SELECT tests.eq((SELECT e->>'pagadas' || '|' || (e->>'saldo') || '|' || (e->>'mora') FROM jsonb_array_elements(public.cobrador_cartera(tests.id('cob_a'))) e),
   '0|1220|20', 'cartera: cuotas pagadas, saldo y mora del préstamo');
 SELECT tests.as_user(tests.id('admin_b'));

@@ -52,9 +52,9 @@ SELECT tests.eq((SELECT efectivo_en_mano FROM public.profiles WHERE id = tests.i
                 'efectivo_en_mano no se descontó dos veces');
 
 -- Sin comisión explícita no hay salida; efectivo nunca negativo.
-UPDATE public.profiles SET efectivo_en_mano = 50 WHERE id = tests.id('cob_a');
 INSERT INTO public.pagos (id, prestamo_id, empresa_id, caja_id, cobrador_id, monto_recibido, metodo_pago)
 VALUES ('00000000-0000-0000-0000-0000000000d1', tests.id('pre_a'), tests.id('emp_a'), tests.id('caja_a1'), tests.id('cob_a'), 80, 'Efectivo');
+UPDATE public.profiles SET efectivo_en_mano = 50 WHERE id = tests.id('cob_a');
 SELECT tests.as_user(tests.id('admin_a'));
 SELECT tests.eq((public.liquidar_ruta(tests.id('cob_a'), ARRAY['00000000-0000-0000-0000-0000000000d1'::uuid], tests.id('caja_a1'))
                  ->> 'movimiento_comision_id'), NULL, 'sin concepto de comisión no se registra la salida');
@@ -126,5 +126,6 @@ BEGIN
   DELETE FROM public.cortes WHERE id = (SELECT corte FROM conc);
   UPDATE public.profiles SET efectivo_en_mano = 500 WHERE id = tests.id('cob_a');
   UPDATE public.cajas SET saldo_actual = (SELECT saldo_caja FROM conc) WHERE id = tests.id('caja_a1');
+  DELETE FROM public.historial_cambios WHERE accion <> 'insert';
   DROP TABLE conc;
 END $$;
