@@ -54,7 +54,11 @@ export function invalidateFinanceQueries(
   queryClient.invalidateQueries({ queryKey: ["cobrador-resumen-semanal"] });
   queryClient.invalidateQueries({ queryKey: ["cobrador-perfil"] });
   if (opts?.prestamoId) refrescarCobranzaPrestamo(queryClient, opts.prestamoId);
-  else queryClient.invalidateQueries({ queryKey: ["cobrador-cobranza"] });
+  else {
+    queryClient.invalidateQueries({ queryKey: ["cobrador-cobranza"] });
+    queryClient.invalidateQueries({ queryKey: ["ruta-hoy"] });
+    queryClient.invalidateQueries({ queryKey: ["mi-jornada"] });
+  }
   queryClient.invalidateQueries({ queryKey: ["cobranza-cuentas"] });
 
   // Per-prestamo if provided

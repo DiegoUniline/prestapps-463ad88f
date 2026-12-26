@@ -1,7 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ContextoPrecarga } from "@/lib/precargar";
 import { lazy, Suspense, useState, useMemo, useCallback } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import { useAuth } from "@/contexts/AuthContext";
@@ -31,14 +30,25 @@ import { TabCobranza } from "@/pages/cobrador-view/TabCobranza";
 import { TabCartera } from "@/pages/cobrador-view/TabCartera";
 import { TabResumen } from "@/pages/cobrador-view/TabResumen";
 import { TabPerfil } from "@/pages/cobrador-view/TabPerfil";
-import { MobileBottomNav } from "@/pages/cobrador-view/MobileBottomNav";
+import { cuotasPorCobrar, type CuotaPago } from "@/pages/cobrador-view/cuotas";
+import { RutaMovil } from "@/pages/cobrador-view/movil/RutaMovil";
+import { rutaHoyOpts } from "@/lib/ruta";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { RangoFechas } from "@/pages/cobrador-view/RangoFechas";
 
 const MiRutaMap = lazy(() => import("@/components/cobranza/MiRutaMap").then((module) => ({ default: module.MiRutaMap })));
 
-type PagoCuota = React.ComponentProps<typeof PagoModal>["cuotasPendientes"][number];
-
+/** Teléfono: app de ruta. Pantalla grande: tablero con pestañas. */
 export default function CobradorViewPage() {
+  const esMovil = useIsMobile();
+  const { empresaId } = useEmpresa();
+  const { cobradorId, role, profileId } = useCurrentUserRole();
+  const { user } = useAuth();
+  if (!esMovil) return <TableroCobranza />;
+  return <RutaMovil empresaId={empresaId} cobradorId={role === "admin" ? null : cobradorId || profileId || user?.id || null} email={user?.email} />;
+}
+
+function TableroCobranza() {
   const navigate = useNavigate();
   const { empresaId } = useEmpresa();
   const { cobradorId, role, profileId } = useCurrentUserRole();
@@ -53,7 +63,6 @@ export default function CobradorViewPage() {
   const { data: weekStartsOn = 1 } = useEmpresaSemana();
 
   // Date range state
-  const today = new Date();
   const [rangePreset, setRangePreset] = useState<RangePreset>("semana");
   const [fechaDesde, setFechaDesde] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
   const [fechaHasta, setFechaHasta] = useState(() => endOfWeek(new Date(), { weekStartsOn: 1 }));
@@ -61,7 +70,7 @@ export default function CobradorViewPage() {
   const [activeTab, setActiveTab] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get("view");
     if (["resumen", "ruta", "cobranza", "cartera", "historial", "pagos", "perfil"].includes(requested || "")) return requested!;
-    return window.matchMedia("(max-width: 639px)").matches ? "resumen" : "cobranza";
+    return "cobranza";
   });
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -70,7 +79,7 @@ export default function CobradorViewPage() {
   // Payment modal
   const [pagoOpen, setPagoOpen] = useState(false);
   const [pagoPrestamoId, setPagoPrestamoId] = useState("");
-  const [pagoCuotas, setPagoCuotas] = useState<PagoCuota[]>([]);
+  const [pagoCuotas, setPagoCuotas] = useState<CuotaPago[]>([]);
   const [pagoRutaId, setPagoRutaId] = useState<string | null>(null);
   const [pagoCobradorId, setPagoCobradorId] = useState<string | null>(null);
   const [pagoMontoInicial, setPagoMontoInicial] = useState<number | undefined>();
@@ -225,27 +234,13 @@ export default function CobradorViewPage() {
 
   // Open PagoModal
   const openPago = useCallback(async (item: CuotaCobrador) => {
-    const { data } = await supabase
-      .from("amortizacion")
-      .select("id, num_cuota, saldo_mora, saldo_interes, saldo_capital, saldo_total, mora_pagada, interes_pagado, capital_pagado, status, fecha_vencimiento")
-      .eq("prestamo_id", item.prestamoId)
-      .neq("status", "Pagada")
-      .order("num_cuota");
-
+    try {
+      setPagoCuotas(await cuotasPorCobrar(item.prestamoId));
+    } catch {
+      toast.error("No se pudieron cargar las cuotas");
+      return;
+    }
     setPagoPrestamoId(item.prestamoId);
-    setPagoCuotas((data || []).map((c) => ({
-      id: c.id,
-      num_cuota: c.num_cuota,
-      saldo_mora: Number(c.saldo_mora || 0),
-      saldo_interes: Number(c.saldo_interes || 0),
-      saldo_capital: Number(c.saldo_capital || 0),
-      saldo_total: Number(c.saldo_total || 0),
-      mora_pagada: Number(c.mora_pagada || 0),
-      interes_pagado: Number(c.interes_pagado || 0),
-      capital_pagado: Number(c.capital_pagado || 0),
-      status: c.status as string, // non-null: the .neq("status") filter excludes NULLs
-      fecha_vencimiento: c.fecha_vencimiento,
-    })));
     setPagoRutaId(item.rutaId);
     setPagoCobradorId(item.cobradorId);
     setPagoMontoInicial(item.saldoTotal);
@@ -406,10 +401,7 @@ export default function CobradorViewPage() {
         {/* ── Tab: Cobranza ─────────────────────────────────── */}
         <TabsContent value="cobranza" className="mt-3 space-y-3">
           <TabCobranza
-            kpis={kpis}
             pendientesGrupos={pendientesGrupos}
-            search={search}
-            setSearch={setSearch}
             loadingCuotas={loadingCuotas}
             filtered={filtered}
             cobranzaSubTab={cobranzaSubTab}
@@ -478,11 +470,7 @@ export default function CobradorViewPage() {
         {/* ── Tab: Resumen (mobile) ───────────────────────── */}
         <TabsContent value="resumen" className="mt-3 space-y-3">
           <TabResumen
-            perfil={perfil}
-            pendientesGrupos={pendientesGrupos}
             kpis={kpis}
-            setHoy={setHoy}
-            setActiveTab={setActiveTab}
             resumenSemanal={resumenSemanal}
             loadingResumen={loadingResumen}
           />
@@ -540,9 +528,6 @@ export default function CobradorViewPage() {
           prestamoId={drawerPrestamoId}
         />
       )}
-
-      {/* ── Mobile bottom nav ── */}
-      <MobileBottomNav activeTab={activeTab} setHoy={setHoy} setActiveTab={setActiveTab} />
     </div>
   );
 }
@@ -552,5 +537,6 @@ CobradorViewPage.precargar = (qc: QueryClient, { empresaId, userId, role, cobrad
   const desde = format(startOfWeek(new Date(), { weekStartsOn: 1 }), "yyyy-MM-dd");
   const hasta = format(endOfWeek(new Date(), { weekStartsOn: 1 }), "yyyy-MM-dd");
   const cobrador = role === "admin" ? null : cobradorId || userId;
+  if (window.innerWidth < 768) { void qc.prefetchQuery(rutaHoyOpts(empresaId, cobrador)); return; }
   void qc.prefetchQuery(cobranzaRangoOpts(desde, hasta, empresaId, cobrador));
 };

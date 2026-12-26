@@ -23,6 +23,7 @@ import {
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn, $$, errorMessage, parseLocalDate, fmtDateTime } from "@/lib/utils";
+import { EntregasPorRecibir } from "@/components/EntregasPorRecibir";
 import { SearchableSelect } from "@/components/shared/SearchableSelect";
 import { fetchAllRows } from "@/lib/supabaseQuery";
 import { rpcLiquidarRuta } from "@/lib/rpcIntegridad";
@@ -256,6 +257,8 @@ export default function LiquidarRutaPage() {
         </h1>
         <p className="text-sm text-muted-foreground">{format(new Date(), "EEEE d 'de' MMMM, yyyy", { locale: es })}</p>
       </div>
+
+      <EntregasPorRecibir cajas={cajas} />
 
       {/* Step 1: Select cobrador + date */}
       <Card>

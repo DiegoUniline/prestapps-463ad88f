@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { refrescarRutaPrestamo } from "@/lib/ruta";
 import { rpc } from "@/lib/supabaseQuery";
 import type { CuotaCobrador } from "@/pages/cobrador-view/types";
 
@@ -13,6 +14,7 @@ export function reemplazarPrestamo(lista: CuotaCobrador[], prestamoId: string, n
  * Si no hay respuesta, se marca la lista para descargarse completa.
  */
 export function refrescarCobranzaPrestamo(queryClient: QueryClient, prestamoId: string) {
+  refrescarRutaPrestamo(queryClient, prestamoId);
   for (const query of queryClient.getQueryCache().findAll({ queryKey: ["cobrador-cobranza"] })) {
     const { queryKey } = query;
     // Sin datos, ya marcada o fuera de pantalla: se descarga completa cuando toque.

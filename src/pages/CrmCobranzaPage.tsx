@@ -1,3 +1,4 @@
+import { EvidenciaVisita } from "@/components/EvidenciaVisita";
 import { useState } from "react";
 import { $$, fmtDate, fmtDateTime, errorMessage } from "@/lib/utils";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
@@ -136,7 +137,7 @@ export default function CrmCobranzaPage() {
     enabled: !!empresaId && !!selectedPrestamo?.id && openGestion,
     queryFn: async () => {
       const { data, error } = await supabase.from("crm_gestiones")
-        .select("id, cliente_id, prestamo_id, tipo_gestion, resultado, notas, fecha_seguimiento, registrado_por, created_at")
+        .select("id, cliente_id, prestamo_id, tipo_gestion, resultado, notas, fecha_seguimiento, registrado_por, created_at, gps_lat, gps_lng, gps_precision, foto")
         .eq("empresa_id", empresaId)
         .eq("prestamo_id", selectedPrestamo!.id)
         .order("created_at", { ascending: false })
@@ -503,6 +504,7 @@ export default function CrmCobranzaPage() {
                               <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", res?.color)}>{res?.label || g.resultado}</span>
                             </div>
                             {g.notas && <p className="text-muted-foreground mt-1">{g.notas}</p>}
+                            <EvidenciaVisita foto={g.foto} lat={g.gps_lat} lng={g.gps_lng} precision={g.gps_precision} />
                             <p className="text-[10px] text-muted-foreground mt-1">
                               {g.created_at ? fmtDateTime(g.created_at) : ""}
                               {g.fecha_seguimiento ? ` • Seguimiento: ${g.fecha_seguimiento}` : ""}

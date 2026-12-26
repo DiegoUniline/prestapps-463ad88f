@@ -14,7 +14,7 @@ WITH f(firma) AS (VALUES
   ('public.registrar_pago_completo(uuid, uuid, uuid, uuid, uuid, uuid, numeric, text, date, double precision, double precision, jsonb, jsonb)'),
   ('public.liquidar_prestamo(uuid, uuid, text, numeric, numeric, uuid, uuid, date, double precision, double precision, numeric, text)'),
   ('public.registrar_promesa_pago(uuid, uuid, numeric, date, text)'),
-  ('public.registrar_visita(uuid, uuid, text, text, uuid, numeric, date)'),
+  ('public.registrar_visita(uuid,uuid,text,text,uuid,numeric,date,double precision,double precision,integer,text)'),
   ('public.editar_prestamo(uuid, jsonb)'),
   ('public.dashboard_kpis(jsonb)'),
   ('public.prestamos_resumen(uuid[], date)'),

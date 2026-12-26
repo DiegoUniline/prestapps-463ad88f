@@ -2,64 +2,24 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { $$ } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CheckCircle2, Clock, AlertTriangle, TrendingUp, CalendarCheck, Navigation } from "lucide-react";
-import type { PendienteGrupo, CobranzaKpis } from "./types";
-import type { ResumenSemanal, PerfilCobrador } from "./hooks";
+import { CheckCircle2, Clock, AlertTriangle, TrendingUp, CalendarCheck } from "lucide-react";
+import type { CobranzaKpis } from "./types";
+import type { ResumenSemanal } from "./hooks";
 import { KPICard } from "./cards";
 
 interface TabResumenProps {
-  perfil: PerfilCobrador | undefined;
-  pendientesGrupos: PendienteGrupo[];
   kpis: CobranzaKpis;
-  setHoy: () => void;
-  setActiveTab: (tab: string) => void;
   resumenSemanal: ResumenSemanal | undefined;
   loadingResumen: boolean;
 }
 
 export function TabResumen({
-  perfil, pendientesGrupos, kpis, setHoy, setActiveTab, resumenSemanal, loadingResumen,
+  kpis, resumenSemanal, loadingResumen,
 }: TabResumenProps) {
   return (
     <>
-      <section className="relative overflow-hidden rounded-2xl bg-[#111217] p-5 text-white shadow-[0_26px_55px_-34px_rgba(15,23,42,.8)] sm:hidden">
-        <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-primary/25 blur-3xl" />
-        <div className="relative">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
-            {new Date().getHours() < 12 ? "Buenos días" : new Date().getHours() < 19 ? "Buenas tardes" : "Buenas noches"}
-          </p>
-          <h2 className="mt-1 text-2xl font-bold tracking-tight">
-            {perfil?.profile?.nombre_completo?.split(" ")[0] || "Tu cobranza"}
-          </h2>
-          <p className="mt-1 text-xs text-white/55">Todo lo que necesitas para completar tu día.</p>
-
-          <div className="mt-5 grid grid-cols-3 gap-2">
-            <div className="rounded-xl border border-white/10 bg-white/[0.06] p-3">
-              <p className="text-[9px] uppercase tracking-wider text-white/45">Pendientes</p>
-              <p className="kpi-num mt-1 text-xl font-bold">{pendientesGrupos.length}</p>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-white/[0.06] p-3">
-              <p className="text-[9px] uppercase tracking-wider text-white/45">Cobrado</p>
-              <p className="mt-1 truncate text-sm font-bold text-emerald-400">{$$(kpis.cobrado)}</p>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-white/[0.06] p-3">
-              <p className="text-[9px] uppercase tracking-wider text-white/45">En mano</p>
-              <p className="mt-1 truncate text-sm font-bold">{$$(Number(perfil?.profile?.efectivo_en_mano || 0))}</p>
-            </div>
-          </div>
-
-          <Button
-            className="mt-4 h-12 w-full rounded-xl bg-primary text-primary-foreground shadow-[0_12px_28px_-14px_rgba(237,20,80,.9)]"
-            onClick={() => { setHoy(); setActiveTab("ruta"); }}
-          >
-            <Navigation className="mr-2 h-4 w-4" />Iniciar mi ruta
-          </Button>
-        </div>
-      </section>
-
       <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-transparent">
         <CardContent className="p-4 space-y-3">
           <div className="flex items-center justify-between">

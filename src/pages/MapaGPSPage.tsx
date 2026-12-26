@@ -7,6 +7,7 @@ import { useEmpresa } from "@/contexts/EmpresaContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { UbicacionesSugeridas } from "@/components/UbicacionesSugeridas";
 import { Badge } from "@/components/ui/badge";
 import { MapPin, Search, Users, CreditCard, HandCoins, Loader2 } from "lucide-react";
 import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from "react-leaflet";
@@ -201,6 +202,8 @@ export default function MapaGPSPage() {
           </div>
         </Card>
       </div>
+
+      <UbicacionesSugeridas />
 
       {/* Filters */}
       <div className="flex gap-3">

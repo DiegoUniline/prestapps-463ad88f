@@ -1,16 +1,11 @@
-import { $$ } from "@/lib/utils";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Search, CheckCircle2, Clock, X } from "lucide-react";
-import type { CuotaCobrador, PendienteGrupo, CobranzaKpis } from "./types";
+import { CheckCircle2, Clock } from "lucide-react";
+import type { CuotaCobrador, PendienteGrupo } from "./types";
 import { CuotaCard, EmptyCard, LoadingCards, PrestamoGroupCard } from "./cards";
 
 interface TabCobranzaProps {
-  kpis: CobranzaKpis;
   pendientesGrupos: PendienteGrupo[];
-  search: string;
-  setSearch: (value: string) => void;
   loadingCuotas: boolean;
   filtered: CuotaCobrador[];
   cobranzaSubTab: "por-cobrar" | "cobradas";
@@ -40,7 +35,7 @@ interface TabCobranzaProps {
 }
 
 export function TabCobranza({
-  kpis, pendientesGrupos, search, setSearch, loadingCuotas, filtered, cobranzaSubTab,
+  pendientesGrupos, loadingCuotas, filtered, cobranzaSubTab,
   setCobranzaSubTab, collectedStopsCount, grupoExpanded, toggleGrupo, openPagoGrupo, navigate,
   setDrawerPrestamoId, setDrawerOpen, setHistorialPrestamoId, setHistorialNombre,
   setHistorialOpen, setVisitaItem, setVisitaOpen, setPromesaItem, setPromesaOpen, cobradas,
@@ -48,34 +43,6 @@ export function TabCobranza({
 }: TabCobranzaProps) {
   return (
     <>
-      <section className="rounded-2xl border border-border/70 bg-card p-4 shadow-[0_18px_40px_-34px_rgba(15,23,42,.45)] sm:hidden">
-        <div className="flex items-end justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-primary">Cobranza del periodo</p>
-            <p className="kpi-num mt-1 text-2xl font-bold tracking-tight">{$$(kpis.porCobrar)}</p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">{pendientesGrupos.length} clientes pendientes</p>
-          </div>
-          <div className="text-right">
-            <p className="text-[10px] text-muted-foreground">Recuperado</p>
-            <p className="text-sm font-bold text-success">{$$(kpis.cobrado)}</p>
-            <p className="mt-1 text-[10px] font-semibold text-destructive">{$$(kpis.mora)} en mora</p>
-          </div>
-        </div>
-      </section>
-      <div className="relative sm:hidden">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Buscar por nombre..."
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          className="h-11 rounded-xl border-border/70 bg-card pl-9 pr-9 shadow-sm"
-        />
-        {search && (
-          <button className="absolute right-3 top-1/2 -translate-y-1/2" onClick={() => setSearch("")}>
-            <X className="h-4 w-4 text-muted-foreground" />
-          </button>
-        )}
-      </div>
       {loadingCuotas ? (
         <LoadingCards />
       ) : filtered.length === 0 ? (

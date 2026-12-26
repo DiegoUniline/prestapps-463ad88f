@@ -172,7 +172,8 @@ export interface RegistrarPagoArgs {
   fechaPago: string;
   gpsLat: number | null;
   gpsLng: number | null;
-  distribution: { cuotaId: string; mora: number; interes: number; capital: number }[];
+  /** null: el servidor reparte el monto (mora, interés y capital, cuota por cuota). */
+  distribution: { cuotaId: string; mora: number; interes: number; capital: number }[] | null;
   descuentos?: { cuota_id: string; monto: number }[] | null;
 }
 
@@ -240,6 +241,8 @@ export function rpcRegistrarVisita(a: {
   cuotaId?: string | null;
   montoPromesa?: number | null;
   fechaPromesa?: string | null;
+  ubicacion?: { lat: number; lng: number; precision: number } | null;
+  foto?: string | null;
 }) {
   return operacion<{ gestion_id: string; promesa_id: string | null }>("visita", {
     p_prestamo_id: a.prestamoId,
@@ -249,6 +252,10 @@ export function rpcRegistrarVisita(a: {
     p_cuota_id: a.cuotaId ?? null,
     p_monto_promesa: a.montoPromesa ?? null,
     p_fecha_promesa: a.fechaPromesa ?? null,
+    p_gps_lat: a.ubicacion?.lat ?? null,
+    p_gps_lng: a.ubicacion?.lng ?? null,
+    p_gps_precision: a.ubicacion?.precision ?? null,
+    p_foto: a.foto ?? null,
   });
 }
 

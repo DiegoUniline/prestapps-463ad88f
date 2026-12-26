@@ -927,6 +927,10 @@ export type Database = {
       }
       crm_gestiones: {
         Row: {
+          foto: string | null
+          gps_lat: number | null
+          gps_lng: number | null
+          gps_precision: number | null
           cliente_id: string
           created_at: string | null
           empresa_id: string | null
@@ -939,6 +943,10 @@ export type Database = {
           tipo_gestion: string
         }
         Insert: {
+          foto?: string | null
+          gps_lat?: number | null
+          gps_lng?: number | null
+          gps_precision?: number | null
           cliente_id: string
           created_at?: string | null
           empresa_id?: string | null
@@ -951,6 +959,10 @@ export type Database = {
           tipo_gestion: string
         }
         Update: {
+          foto?: string | null
+          gps_lat?: number | null
+          gps_lng?: number | null
+          gps_precision?: number | null
           cliente_id?: string
           created_at?: string | null
           empresa_id?: string | null
