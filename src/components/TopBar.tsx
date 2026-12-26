@@ -1,5 +1,5 @@
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import logoIcon from "@/assets/logo-icon.png";
+import { Logo } from "@/components/shared/Logo";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -30,8 +30,7 @@ export function TopBar() {
         <SidebarTrigger className="hidden md:flex" />
         <div className="flex md:hidden items-center gap-2">
           <MobileMenuSheet role={role} />
-          <img src={logoIcon} alt="PrestApp" className="h-7 w-7 rounded-lg object-contain" />
-          <span className="font-bold text-sm">PrestApp</span>
+          <Logo className="h-[22px] w-auto" />
         </div>
       </div>
       <div className="flex items-center gap-1.5 md:gap-3">

@@ -1,3 +1,4 @@
+import { MARCA } from "@/config/marca";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -212,7 +213,7 @@ export default function WhatsAppConfigPage() {
   const [showToken, setShowToken] = useState(false);
   const [editingToken, setEditingToken] = useState(false);
   const [testPhone, setTestPhone] = useState("");
-  const [testMessage, setTestMessage] = useState("🧪 Mensaje de prueba desde PrestApps. Si recibes esto, tu WhatsApp está conectado correctamente.");
+  const [testMessage, setTestMessage] = useState(`🧪 Mensaje de prueba desde ${MARCA.nombre}. Si recibes esto, tu WhatsApp está conectado correctamente.`);
   const [sendingTest, setSendingTest] = useState(false);
 
   const sendTestMessage = async () => {
@@ -312,7 +313,7 @@ export default function WhatsAppConfigPage() {
       </div>
 
       <Tabs defaultValue="config" className="space-y-4">
-        <TabsList>
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="config"><Settings className="h-3.5 w-3.5 mr-1.5" />Configuración</TabsTrigger>
           <TabsTrigger value="templates"><FileText className="h-3.5 w-3.5 mr-1.5" />Plantillas</TabsTrigger>
           <TabsTrigger value="send"><Send className="h-3.5 w-3.5 mr-1.5" />Envío Manual</TabsTrigger>

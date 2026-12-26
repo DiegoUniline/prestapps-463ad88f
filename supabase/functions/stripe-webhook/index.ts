@@ -6,6 +6,8 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+/** Nombre comercial que ven los clientes en los mensajes (en la app: src/config/marca.ts). */
+const APP_NAME = Deno.env.get("APP_NAME") || "FINAMEC";
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") || "").split(",").map((o) => o.trim()).filter(Boolean);
 
 const withCors = (handler: (req: Request) => Response | Promise<Response>) => async (req: Request) => {
@@ -309,7 +311,7 @@ serve(withCors(async (req) => {
             `✅ *Monto cobrado:* $${invoiceAmount} MXN\n` +
             `📅 *Próximo cobro:* ${proxCobro}\n` +
             `🧾 *Factura:* ${facturaNumero}\n\n` +
-            `Gracias por confiar en *PrestApps*. ¡Sigue creciendo tu negocio! 🚀\n\n` +
+            `Gracias por confiar en *${APP_NAME}*. ¡Sigue creciendo tu negocio! 🚀\n\n` +
             `Si tienes dudas sobre tu factura, responde a este mensaje. 💬`,
         });
 
@@ -426,7 +428,7 @@ serve(withCors(async (req) => {
             await sendWhatsAppAlert(supabase, suscripcionData.empresa_id, {
               tipo: "pago_fallido",
               mensaje: `¡Hola! 👋\n\n` +
-                `Te escribimos de *PrestApps* porque no pudimos procesar tu pago de suscripción para *${empresaNombre}*.\n\n` +
+                `Te escribimos de *${APP_NAME}* porque no pudimos procesar tu pago de suscripción para *${empresaNombre}*.\n\n` +
                 `💰 *Monto:* $${amount} ${currency}\n` +
                 `❌ *Motivo:* ${friendlyError}\n\n` +
                 `🔄 *¿Qué puedes hacer?*\n` +
@@ -598,7 +600,7 @@ async function sendWhatsAppAlert(
   opts: { tipo: string; mensaje: string }
 ) {
   try {
-    // Use SYSTEM WA config (PrestApps central API)
+    // Use SYSTEM WA config (API central del sistema)
     const waConfig = await getSystemWaConfig(supabase);
 
     if (!waConfig) {

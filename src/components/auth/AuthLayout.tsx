@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import logoMarca from "@/assets/logo-marca.webp";
+import { Logo } from "@/components/shared/Logo";
 
 /** Cliente → cobro en el celular → pagado. Solo decorativa. */
 function Ilustracion() {
@@ -43,7 +43,7 @@ interface AuthLayoutProps {
 /** Marco de las pantallas sin sesión (entrar, registro y nueva contraseña). */
 export function AuthLayout({ saludo, resaltado, descripcion, titulo, subtitulo, children }: AuthLayoutProps) {
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[linear-gradient(155deg,hsl(345_90%_58%),hsl(345_88%_46%)_45%,hsl(345_92%_30%))]">
+    <div className="min-h-screen flex items-center justify-center p-4 bg-[linear-gradient(155deg,hsl(343_90%_58%),hsl(343_86%_46%)_45%,hsl(343_92%_30%))]">
       <main className="w-full max-w-md md:max-w-4xl grid md:grid-cols-2 rounded-2xl overflow-hidden bg-card text-card-foreground shadow-2xl">
         <section className="hidden md:flex flex-col justify-between gap-10 p-10">
           <div className="space-y-4">
@@ -56,9 +56,8 @@ export function AuthLayout({ saludo, resaltado, descripcion, titulo, subtitulo, 
         </section>
 
         <section className="bg-background p-6 sm:p-10 space-y-6">
-          <div className="flex items-center justify-center gap-3">
-            <img src={logoMarca} alt="" width={143} height={174} className="h-12 w-auto dark:brightness-150" />
-            <span className="text-3xl font-extrabold tracking-tight">PrestApp</span>
+          <div className="flex justify-center">
+            <Logo className="h-12 w-auto" />
           </div>
           <div className="space-y-1">
             <h2 className="text-base font-bold">{titulo}</h2>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import logoFull from "@/assets/logo-full.png";
+import { Logo } from "@/components/shared/Logo";
+import { MARCA } from "@/config/marca";
 import {
   ArrowRight,
   BarChart3,
@@ -94,12 +95,12 @@ const tours: Tour[] = [
     label: "Rentabilidad",
     eyebrow: "Resultado real",
     title: "Lo cobrado no es lo mismo que lo ganado.",
-    description: "PrestApp cruza intereses, gastos, atrasos y movimientos de caja para mostrarte la utilidad real del negocio.",
+    description: `${MARCA.nombre} cruza intereses, gastos, atrasos y movimientos de caja para mostrarte la utilidad real del negocio.`,
     metric: "$84,320",
     metricLabel: "Utilidad estimada",
     secondary: "20.1%",
     secondaryLabel: "Margen neto",
-    color: "#f0144d",
+    color: MARCA.colorPrincipal,
     bars: [38, 46, 42, 55, 61, 58, 72, 76, 83, 92],
   },
   {
@@ -276,8 +277,8 @@ export default function LandingPage() {
     <div className="landing-page">
       <nav className="landing-nav">
         <div className="landing-container landing-nav-inner">
-          <a href="#inicio" className="landing-brand" aria-label="PrestApp, ir al inicio">
-            <img src={logoFull} alt="PrestApp" />
+          <a href="#inicio" className="landing-brand" aria-label={`${MARCA.nombre}, ir al inicio`}>
+            <Logo blanco />
           </a>
           <div className="landing-nav-links">
             <a href="#control">Control</a>
@@ -307,7 +308,7 @@ export default function LandingPage() {
                 Tu dinero deja de ser una <em>suposición.</em>
               </h1>
               <p>
-                PrestApp te muestra cuánto ganas, cuánto tienes en la calle y dónde se está fugando el dinero. Todo conectado, todo comprobable.
+                {MARCA.nombre} te muestra cuánto ganas, cuánto tienes en la calle y dónde se está fugando el dinero. Todo conectado, todo comprobable.
               </p>
               <div className="landing-hero-actions">
                 <Link to="/registro">
@@ -321,7 +322,7 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div className="landing-command-wrap" aria-label="Vista ilustrativa del centro de control PrestApp">
+            <div className="landing-command-wrap" aria-label={`Vista ilustrativa del centro de control ${MARCA.nombre}`}>
               <div className="landing-float-note note-one">
                 <CheckCircle2 /><div><b>Pago confirmado</b><span>La caja ya se actualizó</span></div>
               </div>
@@ -332,7 +333,7 @@ export default function LandingPage() {
               <div className="landing-command">
                 <div className="landing-command-top">
                   <div className="landing-command-dots"><i /><i /><i /></div>
-                  <div className="landing-command-title"><Fingerprint /> PrestApp Control</div>
+                  <div className="landing-command-title"><Fingerprint /> {MARCA.nombre} Control</div>
                   <div className="landing-live"><span /> En vivo</div>
                 </div>
                 <div className="landing-command-body">
@@ -358,8 +359,8 @@ export default function LandingPage() {
                         <svg viewBox="0 0 520 150" role="img" aria-label="Gráfica de recuperación semanal ascendente">
                           <defs>
                             <linearGradient id="heroChart" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0%" stopColor="#f0144d" stopOpacity=".38" />
-                              <stop offset="100%" stopColor="#f0144d" stopOpacity="0" />
+                              <stop offset="0%" stopColor={MARCA.colorPrincipal} stopOpacity=".38" />
+                              <stop offset="100%" stopColor={MARCA.colorPrincipal} stopOpacity="0" />
                             </linearGradient>
                           </defs>
                           <path className="landing-chart-area" d="M0,126 C45,112 58,118 95,95 C132,72 153,100 192,79 C230,58 247,66 284,48 C322,29 350,62 391,35 C432,8 474,28 520,10 L520,150 L0,150 Z" />
@@ -394,7 +395,7 @@ export default function LandingPage() {
             <Reveal className="landing-section-heading landing-section-heading-center">
               <span className="landing-section-label">La diferencia</span>
               <h2>Cobrar mucho no significa <em>ganar bien.</em></h2>
-              <p>PrestApp convierte movimientos sueltos en una respuesta clara.</p>
+              <p>{MARCA.nombre} convierte movimientos sueltos en una respuesta clara.</p>
             </Reveal>
 
             <div className="landing-equation">
@@ -436,7 +437,7 @@ export default function LandingPage() {
           <div className="landing-container">
             <Reveal className="landing-section-heading landing-section-heading-split">
               <div><span className="landing-section-label">Centro de control</span><h2>Una pantalla. <em>Cero puntos ciegos.</em></h2></div>
-              <p>Cambia la vista y descubre cómo PrestApp convierte cada parte de la operación en una decisión.</p>
+              <p>Cambia la vista y descubre cómo {MARCA.nombre} convierte cada parte de la operación en una decisión.</p>
             </Reveal>
 
             <div className="landing-tour-tabs" role="tablist" aria-label="Vistas del centro de control">
@@ -505,7 +506,7 @@ export default function LandingPage() {
             <Reveal className="landing-section-heading landing-section-heading-center is-light">
               <span className="landing-section-label">Automatización real</span>
               <h2>Una acción. <em>Todo lo demás sucede.</em></h2>
-              <p>PrestApp elimina pasos manuales sin quitarte el control.</p>
+              <p>{MARCA.nombre} elimina pasos manuales sin quitarte el control.</p>
             </Reveal>
 
             <div className="landing-flow">
@@ -519,7 +520,7 @@ export default function LandingPage() {
 
             <Reveal className="landing-automation-card">
               <div className="landing-automation-visual" aria-hidden="true">
-                <div className="landing-auto-center"><Zap /><span>PrestApp</span></div>
+                <div className="landing-auto-center"><Zap /><span>{MARCA.nombre}</span></div>
                 <div className="landing-auto-node node-a"><MessageCircle /></div>
                 <div className="landing-auto-node node-b"><CreditCard /></div>
                 <div className="landing-auto-node node-c"><BellRing /></div>
@@ -546,7 +547,7 @@ export default function LandingPage() {
             <Reveal className="landing-security-copy">
               <span className="landing-section-label">Control que sí puedes comprobar</span>
               <h2>Cada peso deja <em>huella.</em></h2>
-              <p>PrestApp registra quién hizo cada movimiento, cuándo ocurrió y cómo impactó la operación.</p>
+              <p>{MARCA.nombre} registra quién hizo cada movimiento, cuándo ocurrió y cómo impactó la operación.</p>
               <div className="landing-security-items">
                 <span><Fingerprint /> Usuario y hora</span><span><MapPinned /> Ubicación GPS</span><span><LockKeyhole /> Permisos por rol</span><span><FileCheck2 /> Historial auditable</span>
               </div>
@@ -603,7 +604,7 @@ export default function LandingPage() {
               <h2>El dinero que no controlas<br /><em>también te cuesta.</em></h2>
               <p>Deja de operar con estimaciones. Conoce tus números y actúa a tiempo.</p>
               <div className="landing-final-actions">
-                <Link to="/registro"><Button className="landing-pill landing-pill-primary">Probar PrestApp gratis <ArrowRight /></Button></Link>
+                <Link to="/registro"><Button className="landing-pill landing-pill-primary">Probar {MARCA.nombre} gratis <ArrowRight /></Button></Link>
                 <a href="https://wa.me/523171035768" target="_blank" rel="noreferrer" className="landing-whatsapp-link"><MessageCircle /> Solicitar una demostración</a>
               </div>
             </Reveal>
@@ -613,12 +614,12 @@ export default function LandingPage() {
 
       <footer id="contacto" className="landing-footer">
         <div className="landing-container landing-footer-grid">
-          <div><a href="#inicio" className="landing-brand"><img src={logoFull} alt="PrestApp" /></a><p>Control financiero y cobranza para negocios de préstamos.</p></div>
+          <div><a href="#inicio" className="landing-brand"><Logo blanco /></a><p>Control financiero y cobranza para negocios de préstamos.</p></div>
           <div><strong>Producto</strong><a href="#control">Centro de control</a><a href="#modulos">Módulos</a><a href="#precios">Planes</a></div>
           <div><strong>Contacto</strong><a href="tel:3171035768">317 103 5768</a><a href="mailto:soporte@uniline.mx">soporte@uniline.mx</a><span>uniline.mx</span></div>
           <div><strong>Acceso</strong><Link to="/login">Iniciar sesión</Link><Link to="/registro">Crear cuenta</Link></div>
         </div>
-        <div className="landing-container landing-footer-bottom"><span>© {new Date().getFullYear()} PrestApp</span><span>Desarrollado por Uniline — Innovación en la Nube</span></div>
+        <div className="landing-container landing-footer-bottom"><span>© {new Date().getFullYear()} {MARCA.nombre}</span><span>Desarrollado por Uniline — Innovación en la Nube</span></div>
       </footer>
     </div>
   );

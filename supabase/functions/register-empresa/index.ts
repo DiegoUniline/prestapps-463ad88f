@@ -5,6 +5,8 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+/** Nombre comercial que ven los clientes en los mensajes (en la app: src/config/marca.ts). */
+const APP_NAME = Deno.env.get("APP_NAME") || "FINAMEC";
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") || "").split(",").map((o) => o.trim()).filter(Boolean);
 
 const withCors = (handler: (req: Request) => Response | Promise<Response>) => async (req: Request) => {
@@ -138,7 +140,7 @@ serve(withCors(async (req) => {
       });
       if (otpInsErr) throw otpInsErr;
       const ok = await sendWaRetry(supabase, phoneCandidates(lada_pais, telDigits),
-        `🔐 Tu código de verificación de PrestApp es: *${code}*\n\nVence en 10 minutos. No lo compartas con nadie.`);
+        `🔐 Tu código de verificación de ${APP_NAME} es: *${code}*\n\nVence en 10 minutos. No lo compartas con nadie.`);
       if (!ok) throw new AppError("No pudimos enviar el código por WhatsApp. Verifica tu número.");
       return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
@@ -304,7 +306,7 @@ serve(withCors(async (req) => {
     else logStep("Default caja created");
 
     const fecha = new Date().toLocaleString("es-MX", { timeZone: "America/Mexico_City" });
-    const alertaAdmin = await sendWaRetry(supabase, [ADMIN_PHONE], `🆕 *Nueva empresa registrada en PrestApp*\n\n🏢 Empresa: ${nombre_empresa}\n👤 Responsable: ${nombre_completo}\n📧 Correo: ${email}\n📱 Teléfono: +${lada_pais} ${telDigits} (verificado ✅)\n🎁 Plan: Prueba ${TRIAL_DAYS} días (vence ${trialEnd.toISOString().split("T")[0]})\n🆔 ID: ${empresaId}\n🕒 Fecha: ${fecha}`);
+    const alertaAdmin = await sendWaRetry(supabase, [ADMIN_PHONE], `🆕 *Nueva empresa registrada en ${APP_NAME}*\n\n🏢 Empresa: ${nombre_empresa}\n👤 Responsable: ${nombre_completo}\n📧 Correo: ${email}\n📱 Teléfono: +${lada_pais} ${telDigits} (verificado ✅)\n🎁 Plan: Prueba ${TRIAL_DAYS} días (vence ${trialEnd.toISOString().split("T")[0]})\n🆔 ID: ${empresaId}\n🕒 Fecha: ${fecha}`);
     if (!alertaAdmin) logStep("WARNING: alerta de alta no llegó al administrador", { empresaId });
 
     logStep("Registration complete", { userId, empresaId });

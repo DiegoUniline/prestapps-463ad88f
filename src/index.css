@@ -25,25 +25,27 @@
     --font-sans: 'Inter', system-ui, sans-serif;
 
     --background: 220 20% 97%;
-    --foreground: 0 0% 7%;
+    --foreground: 240 6.4% 9.2%;
 
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 7%;
+    --card-foreground: 240 6.4% 9.2%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 7%;
+    --popover-foreground: 240 6.4% 9.2%;
 
-    --primary: 345 88% 51%;
+    --primary: 343.4 85.8% 50.4%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 220 14% 96%;
-    --secondary-foreground: 0 0% 7%;
+    --secondary-foreground: 240 6.4% 9.2%;
 
     --muted: 220 14% 96%;
+    --tabs: 220 13% 86%;
+    --tabs-foreground: 220 10% 32%;
     --muted-foreground: 220 9% 46%;
 
     --accent: 220 14% 96%;
-    --accent-foreground: 0 0% 7%;
+    --accent-foreground: 240 6.4% 9.2%;
 
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
@@ -56,7 +58,7 @@
 
     --border: 220 16% 90%;
     --input: 220 16% 90%;
-    --ring: 345 88% 51%;
+    --ring: 343.4 85.8% 50.4%;
 
     --radius: 0.75rem;
 
@@ -83,13 +85,13 @@
     --badge-cancelado-foreground: 220 9% 56%;
 
     --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 0 0% 7%;
-    --sidebar-primary: 345 88% 51%;
+    --sidebar-foreground: 240 6.4% 9.2%;
+    --sidebar-primary: 343.4 85.8% 50.4%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 345 100% 97%;
-    --sidebar-accent-foreground: 345 88% 51%;
+    --sidebar-accent-foreground: 343.4 85.8% 50.4%;
     --sidebar-border: 214 32% 91%;
-    --sidebar-ring: 345 88% 51%;
+    --sidebar-ring: 343.4 85.8% 50.4%;
   }
 
   .dark {
@@ -102,13 +104,15 @@
     --popover: 225 13% 9%;
     --popover-foreground: 0 0% 96%;
 
-    --primary: 345 88% 51%;
+    --primary: 343.4 85.8% 50.4%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 0 0% 12%;
     --secondary-foreground: 0 0% 96%;
 
     --muted: 0 0% 12%;
+    --tabs: 225 9% 20%;
+    --tabs-foreground: 220 10% 75%;
     --muted-foreground: 220 9% 56%;
 
     --accent: 0 0% 12%;
@@ -125,7 +129,7 @@
 
     --border: 0 0% 16%;
     --input: 0 0% 16%;
-    --ring: 345 88% 51%;
+    --ring: 343.4 85.8% 50.4%;
 
     /* Odoo-specific tokens — dark */
     --table-header: 0 0% 9%;
@@ -151,12 +155,12 @@
 
     --sidebar-background: 0 0% 7%;
     --sidebar-foreground: 0 0% 96%;
-    --sidebar-primary: 345 88% 51%;
+    --sidebar-primary: 343.4 85.8% 50.4%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 345 50% 12%;
-    --sidebar-accent-foreground: 345 88% 60%;
+    --sidebar-accent-foreground: 343.4 85.8% 60%;
     --sidebar-border: 0 0% 12%;
-    --sidebar-ring: 345 88% 51%;
+    --sidebar-ring: 343.4 85.8% 50.4%;
   }
 }
 

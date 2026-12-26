@@ -1,3 +1,4 @@
+import { MARCA } from "@/config/marca";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,7 +32,7 @@ export function SimuladorTab() {
   const [phone, setPhone] = useState("");
   const [sendingTicket, setSendingTicket] = useState(false);
   const [sendingText, setSendingText] = useState(false);
-  const [testMessage, setTestMessage] = useState("Hola, este es un mensaje de prueba desde PrestApps 🚀");
+  const [testMessage, setTestMessage] = useState(`Hola, este es un mensaje de prueba desde ${MARCA.nombre} 🚀`);
 
   // Mock data for previews
   const mockPago = {

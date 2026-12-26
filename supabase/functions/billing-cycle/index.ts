@@ -219,7 +219,7 @@ async function notifyEmpresaAdmins(
   tipo: string,
 ) {
   try {
-    // Use SYSTEM WA config (PrestApps central API)
+    // Use SYSTEM WA config (API central del sistema)
     const waConfig = await getSystemWaConfig(supabase);
     if (!waConfig) return;
 

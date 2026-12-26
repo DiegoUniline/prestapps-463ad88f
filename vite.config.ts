@@ -2,6 +2,18 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
 import { VitePWA } from "vite-plugin-pwa";
+import { MARCA } from "./src/config/marca";
+
+const marcaHtml: Record<string, string> = {
+  NOMBRE: MARCA.nombre,
+  ESLOGAN: MARCA.eslogan.replace(/\.$/, ""),
+  DESCRIPCION: MARCA.descripcion,
+  COLOR: MARCA.colorPrincipal,
+  FAVICON: MARCA.recursos.favicon,
+  FAVICON_ICO: MARCA.recursos.faviconIco,
+  ICONO_180: MARCA.recursos.icono180,
+  ICONO_512: MARCA.recursos.icono512,
+};
 
 // https://vitejs.dev/config/
 export default defineConfig(() => ({
@@ -14,9 +26,13 @@ export default defineConfig(() => ({
   },
   plugins: [
     react(),
+    {
+      name: "marca-html",
+      transformIndexHtml: { order: "pre" as const, handler: (html: string) => html.replace(/%MARCA_(\w+?)%/g, (_, k: string) => marcaHtml[k]) },
+    },
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["favicon.ico", "logo-icon.png"],
+      includeAssets: ["favicon.ico", "marca/*"],
       workbox: {
         skipWaiting: true,
         clientsClaim: true,
@@ -38,18 +54,19 @@ export default defineConfig(() => ({
         
       },
       manifest: {
-        name: "PrestApp — Sistema de Préstamos",
-        short_name: "PrestApp",
-        description: "Sistema SaaS de gestión de préstamos y cobranza",
-        theme_color: "#EA184D",
+        name: MARCA.nombre,
+        short_name: MARCA.nombre,
+        description: MARCA.eslogan,
+        theme_color: MARCA.colorPrincipal,
         background_color: "#F0F0F0",
         display: "standalone",
         orientation: "portrait-primary",
         start_url: "/",
         scope: "/",
         icons: [
-          { src: "/logo-icon.png", sizes: "512x512", type: "image/png", purpose: "any" },
-          { src: "/logo-icon.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: MARCA.recursos.icono192, sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: MARCA.recursos.icono512, sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: MARCA.recursos.icono512, sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
     }),

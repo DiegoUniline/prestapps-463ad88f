@@ -6,6 +6,8 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+/** Nombre comercial que ven los clientes en los mensajes (en la app: src/config/marca.ts). */
+const APP_NAME = Deno.env.get("APP_NAME") || "FINAMEC";
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") || "").split(",").map((o) => o.trim()).filter(Boolean);
 
 const withCors = (handler: (req: Request) => Response | Promise<Response>) => async (req: Request) => {
@@ -328,7 +330,7 @@ serve(withCors(async (req) => {
       if (isStripeBilled) {
         await notifyEmpresaAdmins(supabase, factura.empresa_id,
           `Hola 👋 *${empresaNombre}*\n\n` +
-          `Gracias por usar *PrestApps*. Hemos generado tu factura del mes de *${mesNombre}*.\n\n` +
+          `Gracias por usar *${APP_NAME}*. Hemos generado tu factura del mes de *${mesNombre}*.\n\n` +
           `🧾 *${factura.numero_factura}*\n` +
           `💵 *${formatMXN(factura.total)} MXN* · ${planNombre} (${factura.num_usuarios} usuario${factura.num_usuarios > 1 ? "s" : ""})\n\n` +
           `💳 Se cobrará automáticamente a tu tarjeta.\n` +
@@ -343,7 +345,7 @@ serve(withCors(async (req) => {
 
         await notifyEmpresaAdmins(supabase, factura.empresa_id,
           `Hola 👋 *${empresaNombre}*\n\n` +
-          `Gracias por usar *PrestApps*. Tu factura de *${mesNombre}* ya está lista.\n\n` +
+          `Gracias por usar *${APP_NAME}*. Tu factura de *${mesNombre}* ya está lista.\n\n` +
           `🧾 *${factura.numero_factura}*\n` +
           `💵 *${formatMXN(factura.total)} MXN* · ${planNombre} (${factura.num_usuarios} usuario${factura.num_usuarios > 1 ? "s" : ""})\n` +
           `📅 Fecha límite: *${fechaVenc}*\n\n` +
@@ -389,7 +391,7 @@ serve(withCors(async (req) => {
         `Tu pago de *${formatMXN(factura.total)} MXN* del mes de *${mesNombre}* se procesó correctamente.\n\n` +
         `🧾 ${factura.numero_factura}\n` +
         (nextCobro ? `📅 Próximo cobro: *${nextCobro}*\n\n` : "\n") +
-        `¡Sigue creciendo tu negocio con *PrestApps*! 💪`,
+        `¡Sigue creciendo tu negocio con *${APP_NAME}*! 💪`,
         "pago_exitoso",
       );
 
@@ -584,7 +586,7 @@ serve(withCors(async (req) => {
         if (esTrial) {
           mensaje =
             `👋 *${empresaNombre}*\n\n` +
-            `Tu prueba gratuita de *PrestApps* termina *mañana ${fechaVenc}*. ⏰\n\n` +
+            `Tu prueba gratuita de *${APP_NAME}* termina *mañana ${fechaVenc}*. ⏰\n\n` +
             `🎯 No pierdas el avance que llevas — activa tu plan y sigue operando sin pausa.\n\n` +
             `📦 ${planNombre}\n` +
             (precio ? `💵 Desde *${precio} MXN/mes*\n\n` : "\n") +
@@ -595,7 +597,7 @@ serve(withCors(async (req) => {
         } else {
           mensaje =
             `👋 *${empresaNombre}*\n\n` +
-            `Tu suscripción de *PrestApps* vence *mañana ${fechaVenc}*. ⏰\n\n` +
+            `Tu suscripción de *${APP_NAME}* vence *mañana ${fechaVenc}*. ⏰\n\n` +
             `📦 ${planNombre}\n` +
             (precio ? `💵 *${precio} MXN/mes*\n\n` : "\n") +
             `Renueva hoy para que tu servicio no se interrumpa:\n\n` +

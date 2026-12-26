@@ -209,7 +209,7 @@ export default function AlertasPage() {
         <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}</div>
       ) : (
         <Tabs defaultValue="todas">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-4">
             <TabsTrigger value="todas">Todas ({alertas.length})</TabsTrigger>
             <TabsTrigger value="promesa_incumplida">Promesas ({countByTipo("promesa_incumplida")})</TabsTrigger>
             <TabsTrigger value="sin_pago">Sin gestión ({countByTipo("sin_pago")})</TabsTrigger>

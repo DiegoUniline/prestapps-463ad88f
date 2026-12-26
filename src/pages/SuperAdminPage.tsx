@@ -1,3 +1,4 @@
+import { MARCA } from "@/config/marca";
 import { lazy, Suspense, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -30,7 +31,7 @@ export default function SuperAdminPage() {
     <div className="space-y-6">
       <PageHeader
         title="Panel Super Admin"
-        description="Gestión central de empresas, notificaciones y configuración global de PrestApps"
+        description={`Gestión central de empresas, notificaciones y configuración global de ${MARCA.nombre}`}
       />
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">

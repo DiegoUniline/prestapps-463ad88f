@@ -1,3 +1,4 @@
+import { MARCA } from "@/config/marca";
 import { useEffect, useMemo, useState } from "react";
 import { MapContainer, Marker, Popup, Polyline, TileLayer, useMap } from "react-leaflet";
 import L from "leaflet";
@@ -47,7 +48,7 @@ function haversineKm(a: Position, b: Position) {
 function markerIcon(index: number, overdue: boolean) {
   return L.divIcon({
     className: "prestapp-route-marker",
-    html: `<div style="width:34px;height:34px;border-radius:12px;background:${overdue ? "#ef4444" : "#f0144d"};color:#fff;display:flex;align-items:center;justify-content:center;font:700 12px Inter,system-ui;border:3px solid #fff;box-shadow:0 8px 22px rgba(15,23,42,.28)">${index + 1}</div>`,
+    html: `<div style="width:34px;height:34px;border-radius:12px;background:${overdue ? "#ef4444" : MARCA.colorPrincipal};color:#fff;display:flex;align-items:center;justify-content:center;font:700 12px Inter,system-ui;border:3px solid #fff;box-shadow:0 8px 22px rgba(15,23,42,.28)">${index + 1}</div>`,
     iconSize: [34, 34],
     iconAnchor: [17, 17],
     popupAnchor: [0, -18],
@@ -157,7 +158,7 @@ export function MiRutaMap({
           </div>
         </div>
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full rounded-full bg-gradient-to-r from-[#f0144d] to-[#ff5b82] transition-all" style={{ width: `${progress}%` }} />
+          <div className="h-full rounded-full bg-gradient-to-r from-primary to-[#ff5b82] transition-all" style={{ width: `${progress}%` }} />
         </div>
       </section>
 
@@ -205,19 +206,19 @@ export function MiRutaMap({
                 <Marker key={stop.prestamoId} position={[Number(stop.gpsLat), Number(stop.gpsLng)]} icon={markerIcon(index, stop.diasAtrasoMax > 0)}>
                   <Popup>
                     <div className="min-w-[190px] p-1">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#f0144d]">Parada {index + 1}</p>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-primary">Parada {index + 1}</p>
                       <p className="mt-1 text-sm font-bold">{stop.clienteNombre}</p>
                       <p className="mt-1 text-xs text-slate-500">{stop.clienteDireccion || stop.ruta}</p>
                       <p className="mt-2 text-base font-bold">{$$(stop.saldoTotal)}</p>
                       <div className="mt-2 flex gap-1.5">
-                        <button className="rounded-lg bg-[#f0144d] px-3 py-2 text-xs font-bold text-white" onClick={() => onCollect(stop)}>Cobrar</button>
+                        <button className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-white" onClick={() => onCollect(stop)}>Cobrar</button>
                         <button className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold" onClick={() => window.open(navigationUrl(stop), "_blank")}>Navegar</button>
                       </div>
                     </div>
                   </Popup>
                 </Marker>
               ))}
-              {positions.length > 1 && <Polyline positions={positions} pathOptions={{ color: "#f0144d", weight: 3, opacity: 0.7, dashArray: "7 9" }} />}
+              {positions.length > 1 && <Polyline positions={positions} pathOptions={{ color: MARCA.colorPrincipal, weight: 3, opacity: 0.7, dashArray: "7 9" }} />}
             </MapContainer>
           </CardContent>
         </Card>

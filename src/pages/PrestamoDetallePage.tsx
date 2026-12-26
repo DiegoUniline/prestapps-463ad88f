@@ -300,11 +300,11 @@ export default function PrestamoDetallePage() {
         return (
           <Tabs value={tab} onValueChange={setTab}>
             {/* Mobile tab bar */}
-            <div className="lg:hidden border-b border-border px-3 bg-card">
+            <div className="lg:hidden border-b border-border px-3 py-2 bg-card">
               <div className="overflow-x-auto -mx-1">
-                <TabsList className="bg-transparent h-auto p-0 gap-0 inline-flex min-w-max">
+                <TabsList className="min-w-max">
                   {[{ value: "amortizacion", label: "Cuotas" }, { value: "pagos", label: "Pagos" }, { value: "resumen", label: "Resumen" }, { value: "promesas", label: "Promesas" }, { value: "actividad", label: "Actividad" }].map((t) => (
-                    <TabsTrigger key={t.value} value={t.value} className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-3 py-2.5 text-[12px] font-medium text-muted-foreground data-[state=active]:text-foreground whitespace-nowrap">{t.label}</TabsTrigger>
+                    <TabsTrigger key={t.value} value={t.value} className="text-[12px]">{t.label}</TabsTrigger>
                   ))}
                 </TabsList>
               </div>
@@ -319,10 +319,10 @@ export default function PrestamoDetallePage() {
               {/* Content area */}
               <div className="w-full lg:w-[72%] bg-card">
                 {/* Desktop tab bar */}
-                <div className="hidden lg:block border-b border-border px-5">
-                  <TabsList className="bg-transparent h-auto p-0 gap-0 inline-flex">
+                <div className="hidden lg:block border-b border-border px-5 py-2.5">
+                  <TabsList>
                     {[{ value: "amortizacion", label: "Amortización" }, { value: "pagos", label: "Pagos" }, { value: "promesas", label: "Promesas" }, { value: "actividad", label: "Actividad" }].map((t) => (
-                      <TabsTrigger key={t.value} value={t.value} className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-2.5 text-[13px] font-medium text-muted-foreground data-[state=active]:text-foreground whitespace-nowrap">{t.label}</TabsTrigger>
+                      <TabsTrigger key={t.value} value={t.value} className="text-[13px]">{t.label}</TabsTrigger>
                     ))}
                   </TabsList>
                 </div>

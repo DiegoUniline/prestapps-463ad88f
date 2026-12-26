@@ -52,7 +52,7 @@ export function TabResumen({
           </div>
 
           <Button
-            className="mt-4 h-12 w-full rounded-xl bg-primary text-primary-foreground shadow-[0_12px_28px_-14px_rgba(240,20,77,.9)]"
+            className="mt-4 h-12 w-full rounded-xl bg-primary text-primary-foreground shadow-[0_12px_28px_-14px_rgba(237,20,80,.9)]"
             onClick={() => { setHoy(); setActiveTab("ruta"); }}
           >
             <Navigation className="mr-2 h-4 w-4" />Iniciar mi ruta

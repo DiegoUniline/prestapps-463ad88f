@@ -17,7 +17,7 @@ export default function ConfiguracionEmpresaPage() {
       </div>
 
       <Tabs defaultValue="datos" className="space-y-4">
-        <TabsList className="flex-wrap">
+        <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="datos" className="gap-1.5">
             <Building2 className="h-4 w-4" /> Datos Generales
           </TabsTrigger>
@@ -36,7 +36,7 @@ export default function ConfiguracionEmpresaPage() {
           <TabsTrigger value="stripe" className="gap-1.5">
             <CreditCard className="h-4 w-4" /> Stripe
           </TabsTrigger>
-          <TabsTrigger value="peligro" className="gap-1.5 text-destructive data-[state=active]:text-destructive">
+          <TabsTrigger value="peligro" className="gap-1.5 text-destructive hover:text-destructive data-[state=active]:bg-destructive data-[state=active]:text-destructive-foreground">
             <ShieldAlert className="h-4 w-4" /> Peligro
           </TabsTrigger>
         </TabsList>

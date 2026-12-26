@@ -1,3 +1,4 @@
+import { MARCA } from "@/config/marca";
 import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -97,7 +98,7 @@ const SYSTEM_TEMPLATES: SystemTemplate[] = [
     description: "Se envía el día 1 cuando la empresa tiene cobro automático por Stripe",
     variables: ["{empresa}", "{mes}", "{factura}", "{monto}", "{plan}", "{usuarios}", "{dias_gracia}"],
     defaultMessage:
-      `Hola 👋 *{empresa}*\n\nGracias por usar *PrestApps*. Hemos generado tu factura del mes de *{mes}*.\n\n🧾 *{factura}*\n💵 *{monto} MXN* · {plan} ({usuarios} usuario(s))\n\n💳 Se cobrará automáticamente a tu tarjeta.\nSi el cobro falla, cuentas con *{dias_gracia} días* antes de que se pause tu servicio.\n\n¿Necesitas cambiar tu tarjeta? Entra a *Mi Suscripción* en la app. 📱`,
+      `Hola 👋 *{empresa}*\n\nGracias por usar *${MARCA.nombre}*. Hemos generado tu factura del mes de *{mes}*.\n\n🧾 *{factura}*\n💵 *{monto} MXN* · {plan} ({usuarios} usuario(s))\n\n💳 Se cobrará automáticamente a tu tarjeta.\nSi el cobro falla, cuentas con *{dias_gracia} días* antes de que se pause tu servicio.\n\n¿Necesitas cambiar tu tarjeta? Entra a *Mi Suscripción* en la app. 📱`,
   },
   {
     key: "factura_generada_manual",
@@ -105,7 +106,7 @@ const SYSTEM_TEMPLATES: SystemTemplate[] = [
     description: "Se envía el día 1 cuando la empresa NO tiene Stripe configurado",
     variables: ["{empresa}", "{mes}", "{factura}", "{monto}", "{plan}", "{usuarios}", "{fecha_limite}", "{dias_gracia}"],
     defaultMessage:
-      `Hola 👋 *{empresa}*\n\nGracias por usar *PrestApps*. Tu factura de *{mes}* ya está lista.\n\n🧾 *{factura}*\n💵 *{monto} MXN* · {plan} ({usuarios} usuario(s))\n📅 Fecha límite: *{fecha_limite}*\n\nTienes *{dias_gracia} días* para pagar sin que se interrumpa tu servicio.\n\n👉 Entra a *Mi Suscripción* en la app para completar tu pago. 📱`,
+      `Hola 👋 *{empresa}*\n\nGracias por usar *${MARCA.nombre}*. Tu factura de *{mes}* ya está lista.\n\n🧾 *{factura}*\n💵 *{monto} MXN* · {plan} ({usuarios} usuario(s))\n📅 Fecha límite: *{fecha_limite}*\n\nTienes *{dias_gracia} días* para pagar sin que se interrumpa tu servicio.\n\n👉 Entra a *Mi Suscripción* en la app para completar tu pago. 📱`,
   },
   {
     key: "pago_exitoso",
@@ -113,7 +114,7 @@ const SYSTEM_TEMPLATES: SystemTemplate[] = [
     description: "Confirmación cuando se procesa el cobro correctamente",
     variables: ["{empresa}", "{monto}", "{mes}", "{factura}", "{proximo_cobro}"],
     defaultMessage:
-      `✅ *{empresa}* — Pago confirmado\n\nTu pago de *{monto} MXN* del mes de *{mes}* se procesó correctamente.\n\n🧾 {factura}\n📅 Próximo cobro: *{proximo_cobro}*\n\n¡Sigue creciendo tu negocio con *PrestApps*! 💪`,
+      `✅ *{empresa}* — Pago confirmado\n\nTu pago de *{monto} MXN* del mes de *{mes}* se procesó correctamente.\n\n🧾 {factura}\n📅 Próximo cobro: *{proximo_cobro}*\n\n¡Sigue creciendo tu negocio con *${MARCA.nombre}*! 💪`,
   },
   {
     key: "recordatorio_gracia",
@@ -137,7 +138,7 @@ const SYSTEM_TEMPLATES: SystemTemplate[] = [
     description: "Se envía 1 día antes de que termine el período de prueba",
     variables: ["{empresa}", "{fecha_vencimiento}", "{plan}", "{precio}", "{link_pago}"],
     defaultMessage:
-      `👋 *{empresa}*\n\nTu prueba gratuita de *PrestApps* termina *mañana {fecha_vencimiento}*. ⏰\n\n🎯 No pierdas el avance que llevas — activa tu plan y sigue operando sin pausa.\n\n📦 {plan}\n💵 Desde *{precio} MXN/mes*\n\n👉 Paga aquí y renueva al instante:\n{link_pago}\n\nTu información está segura 🔐 y lista para seguir trabajando.`,
+      `👋 *{empresa}*\n\nTu prueba gratuita de *${MARCA.nombre}* termina *mañana {fecha_vencimiento}*. ⏰\n\n🎯 No pierdas el avance que llevas — activa tu plan y sigue operando sin pausa.\n\n📦 {plan}\n💵 Desde *{precio} MXN/mes*\n\n👉 Paga aquí y renueva al instante:\n{link_pago}\n\nTu información está segura 🔐 y lista para seguir trabajando.`,
   },
   {
     key: "recordatorio_vencimiento_activa",
@@ -145,7 +146,7 @@ const SYSTEM_TEMPLATES: SystemTemplate[] = [
     description: "Se envía 1 día antes de que venza la suscripción activa",
     variables: ["{empresa}", "{fecha_vencimiento}", "{plan}", "{precio}", "{link_pago}"],
     defaultMessage:
-      `👋 *{empresa}*\n\nTu suscripción de *PrestApps* vence *mañana {fecha_vencimiento}*. ⏰\n\n📦 {plan}\n💵 *{precio} MXN/mes*\n\nRenueva hoy para que tu servicio no se interrumpa:\n\n👉 Paga con un clic:\n{link_pago}\n\nAl pagar, tu plan se activa de inmediato. ✅\nTus datos están seguros. 🔐`,
+      `👋 *{empresa}*\n\nTu suscripción de *${MARCA.nombre}* vence *mañana {fecha_vencimiento}*. ⏰\n\n📦 {plan}\n💵 *{precio} MXN/mes*\n\nRenueva hoy para que tu servicio no se interrumpa:\n\n👉 Paga con un clic:\n{link_pago}\n\nAl pagar, tu plan se activa de inmediato. ✅\nTus datos están seguros. 🔐`,
   },
   {
     key: "alerta_pago_suscripcion",
@@ -153,7 +154,7 @@ const SYSTEM_TEMPLATES: SystemTemplate[] = [
     description: "Se envía cuando Stripe confirma el pago vía webhook",
     variables: ["{empresa}", "{monto}", "{factura}", "{proximo_cobro}"],
     defaultMessage:
-      `¡Hola! 🎉\n\nTu pago de suscripción de *{empresa}* se procesó correctamente.\n\n✅ *Monto cobrado:* {monto} MXN\n📅 *Próximo cobro:* {proximo_cobro}\n🧾 *Factura:* {factura}\n\nGracias por confiar en *PrestApps*. ¡Sigue creciendo tu negocio! 🚀\n\nSi tienes dudas sobre tu factura, responde a este mensaje. 💬`,
+      `¡Hola! 🎉\n\nTu pago de suscripción de *{empresa}* se procesó correctamente.\n\n✅ *Monto cobrado:* {monto} MXN\n📅 *Próximo cobro:* {proximo_cobro}\n🧾 *Factura:* {factura}\n\nGracias por confiar en *${MARCA.nombre}*. ¡Sigue creciendo tu negocio! 🚀\n\nSi tienes dudas sobre tu factura, responde a este mensaje. 💬`,
   },
 ];
 
@@ -425,17 +426,17 @@ export default function SuperAdminWhatsAppPage({ embedded }: { embedded?: boolea
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Globe className="h-5 w-5 text-primary" />
-                API de WhatsApp del Sistema (PrestApps)
+                API de WhatsApp del Sistema ({MARCA.nombre})
               </CardTitle>
               <p className="text-sm text-muted-foreground">
-                Esta es la API central de PrestApps para enviar notificaciones de facturación, suscripciones, pagos y recordatorios a todas las empresas.
+                Esta es la API central de {MARCA.nombre} para enviar notificaciones de facturación, suscripciones, pagos y recordatorios a todas las empresas.
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="sys-token" className="text-sm font-medium">API Token del Sistema</Label>
-                  <p className="text-xs text-muted-foreground">La URL de la API es compartida con todas las empresas. Solo el token es exclusivo de PrestApps.</p>
+                  <p className="text-xs text-muted-foreground">La URL de la API es compartida con todas las empresas. Solo el token es exclusivo de {MARCA.nombre}.</p>
                   <div className="flex gap-2">
                     <Input
                       id="sys-token"
@@ -583,7 +584,7 @@ export default function SuperAdminWhatsAppPage({ embedded }: { embedded?: boolea
                 Plantillas de Notificación del Sistema
               </CardTitle>
               <p className="text-sm text-muted-foreground">
-                Estos son los mensajes que PrestApps envía automáticamente a los administradores de cada empresa.
+                Estos son los mensajes que {MARCA.nombre} envía automáticamente a los administradores de cada empresa.
                 Puedes editar el texto manteniendo las variables entre llaves.
               </p>
             </CardHeader>

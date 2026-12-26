@@ -238,7 +238,7 @@ function KPI({ title, value, icon: Icon, accent, sub, trend, large }: {
 }) {
   return (
     <div className={cn(
-      "group relative overflow-hidden rounded-xl border border-border/70 bg-card shadow-[0_16px_35px_-30px_rgba(15,23,42,.42)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-[0_20px_44px_-30px_rgba(240,20,77,.28)]",
+      "group relative overflow-hidden rounded-xl border border-border/70 bg-card shadow-[0_16px_35px_-30px_rgba(15,23,42,.42)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-[0_20px_44px_-30px_rgba(237,20,80,.28)]",
       large ? "px-5 py-4" : "px-4 py-3",
     )}>
       <div className="pointer-events-none absolute -right-6 -top-8 h-20 w-20 rounded-full bg-primary/[0.045] blur-2xl transition-colors group-hover:bg-primary/[0.08]" />
@@ -423,7 +423,7 @@ export default function DashboardPage() {
 
       {/* ── TABS ─────────────────────────────────────────── */}
       <Tabs defaultValue="principal">
-        <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
+        <TabsList className="grid h-auto w-full grid-cols-2 md:grid-cols-4">
           <TabsTrigger value="principal" className="text-xs gap-1"><Eye className="h-3.5 w-3.5" /><span className="hidden sm:inline">Principal</span><span className="sm:hidden">Inicio</span></TabsTrigger>
           <TabsTrigger value="financiero" className="text-xs gap-1"><BadgeDollarSign className="h-3.5 w-3.5" /><span className="hidden sm:inline">Financiero</span><span className="sm:hidden">Finanzas</span></TabsTrigger>
           <TabsTrigger value="flujo" className="text-xs gap-1"><Banknote className="h-3.5 w-3.5" /> Flujo</TabsTrigger>

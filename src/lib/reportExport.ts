@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { format } from "date-fns";
+import { MARCA } from "@/config/marca";
 import { $$, fmtDate } from "@/lib/utils";
 interface ExportColumn {
   header: string;
@@ -30,7 +31,7 @@ export function exportToPDF(opts: ExportOptions) {
   const pageWidth = doc.internal.pageSize.getWidth();
 
   // Header
-  doc.setFillColor(234, 24, 77);
+  doc.setFillColor(...MARCA.colorPrincipalRgb);
   doc.rect(0, 0, pageWidth, 22, "F");
   doc.setFont("helvetica", "bold");
   doc.setFontSize(14);
@@ -74,7 +75,7 @@ export function exportToPDF(opts: ExportOptions) {
     head,
     body,
     styles: { fontSize: 7, cellPadding: 2 },
-    headStyles: { fillColor: [234, 24, 77], textColor: 255, fontStyle: "bold" },
+    headStyles: { fillColor: MARCA.colorPrincipalRgb, textColor: 255, fontStyle: "bold" },
     alternateRowStyles: { fillColor: [249, 250, 251] },
     didParseCell: (data) => {
       if (opts.totals && data.section === "body" && data.row.index === body.length - 1) {

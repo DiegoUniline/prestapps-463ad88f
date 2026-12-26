@@ -82,7 +82,7 @@ export function TabCobranza({
         <EmptyCard icon={CheckCircle2} title="Sin cuotas en este rango" subtitle="No hay cuotas asignadas para este periodo." />
       ) : (
         <Tabs value={cobranzaSubTab} onValueChange={(v) => setCobranzaSubTab(v as "por-cobrar" | "cobradas")} className="w-full">
-          <TabsList className="grid h-11 w-full grid-cols-2 rounded-xl bg-muted/70 p-1">
+          <TabsList className="grid h-11 w-full grid-cols-2 rounded-xl">
             <TabsTrigger value="por-cobrar" className="gap-1 rounded-lg text-xs data-[state=active]:shadow-sm">
               <Clock className="h-3 w-3" />
               Por cobrar

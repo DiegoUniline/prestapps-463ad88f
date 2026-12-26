@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { MARCA } from "@/config/marca";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { CampoContrasena } from "@/components/auth/CampoContrasena";
 
@@ -87,7 +88,7 @@ export default function LoginPage() {
       <p className="text-center text-[13px] text-muted-foreground">
         <Link to="/registro" className="hover:text-primary hover:underline">Regístrate gratis</Link>
         {" · "}
-        <Link to="/landing" className="hover:text-primary hover:underline">Conoce PrestApp</Link>
+        <Link to="/landing" className="hover:text-primary hover:underline">Conoce {MARCA.nombre}</Link>
       </p>
     </AuthLayout>
   );

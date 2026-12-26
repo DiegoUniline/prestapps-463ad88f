@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
-import logoIcon from "@/assets/logo-icon.png";
+import { Logo } from "@/components/shared/Logo";
+import { MARCA } from "@/config/marca";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -175,9 +176,8 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border">
       <SidebarHeader className="p-4">
-        <div className="flex items-center gap-2.5">
-          <img src={logoIcon} alt="PrestApp" className="h-8 w-8 rounded-lg flex-shrink-0 object-contain" />
-          {!collapsed && <span className="font-bold text-lg tracking-tight">PrestApp</span>}
+        <div className={collapsed ? "flex justify-center" : undefined}>
+          {collapsed ? <Logo simbolo className="h-6 w-auto max-w-none" /> : <Logo className="h-7 w-auto" />}
         </div>
       </SidebarHeader>
 
@@ -253,7 +253,7 @@ export function AppSidebar() {
         {!collapsed && (
           <div className="space-y-0.5">
             <p className="text-[10px] text-muted-foreground">v1.0.0</p>
-            <p className="text-[10px] text-muted-foreground">© 2026 PrestApp</p>
+            <p className="text-[10px] text-muted-foreground">© 2026 {MARCA.nombre}</p>
           </div>
         )}
       </SidebarFooter>

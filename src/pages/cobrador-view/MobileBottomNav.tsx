@@ -35,7 +35,7 @@ export function MobileBottomNav({
             >
               <span className={cn(
                 "flex items-center justify-center transition-all",
-                main ? "-mt-7 h-[52px] w-[52px] rounded-2xl border-4 border-background bg-primary text-primary-foreground shadow-[0_10px_25px_-10px_rgba(240,20,77,.8)]" : "h-7 w-9 rounded-xl",
+                main ? "-mt-7 h-[52px] w-[52px] rounded-2xl border-4 border-background bg-primary text-primary-foreground shadow-[0_10px_25px_-10px_rgba(237,20,80,.8)]" : "h-7 w-9 rounded-xl",
                 !main && active && "bg-primary/10",
               )}>
                 <Icon className={cn(main ? "h-5 w-5" : "h-[18px] w-[18px]", active && !main && "scale-105")} />

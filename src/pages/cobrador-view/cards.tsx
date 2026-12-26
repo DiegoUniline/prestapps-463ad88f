@@ -365,7 +365,7 @@ export function PrestamoGroupCard({
 
         <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-2">
           <Button
-            className="h-11 min-w-0 rounded-xl text-xs font-semibold shadow-[0_10px_24px_-15px_rgba(240,20,77,.8)]"
+            className="h-11 min-w-0 rounded-xl text-xs font-semibold shadow-[0_10px_24px_-15px_rgba(237,20,80,.8)]"
             onClick={onCobrar}
           >
             <HandCoins className="mr-1.5 h-4 w-4 shrink-0" />

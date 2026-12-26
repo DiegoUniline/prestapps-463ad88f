@@ -1,3 +1,4 @@
+import { MARCA } from "@/config/marca";
 import type { ReactNode } from "react";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
@@ -5,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn, $$ } from "@/lib/utils";
 
 export const ANALYTICS_COLORS = {
-  primary: "#f0144d",
+  primary: MARCA.colorPrincipal,
   primarySoft: "#ff5b82",
   success: "#13b981",
   cyan: "#0ea5c9",
