@@ -1,22 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import { Camera, Loader2, MapPin, X } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { useUbicacion } from "@/hooks/useUbicacion";
-import { supabase } from "@/integrations/supabase/client";
 import { hoyNegocio, sumarDias } from "@/lib/fechaNegocio";
 import { comprimirImagen } from "@/lib/imagen";
-import { refrescarCobranzaPrestamo } from "@/lib/refrescarCobranza";
-import { esOperacionYaGuardada, rpcRegistrarVisita } from "@/lib/rpcIntegridad";
+import { capturar } from "@/lib/cola";
 import { MOTIVOS, type Parada } from "@/lib/ruta";
 import { errorMessage } from "@/lib/utils";
 import { Ficha, Hoja } from "./piezas";
 
+const aBase64 = async (b: Blob) => {
+  const bytes = new Uint8Array(await b.arrayBuffer());
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(s);
+};
+
 export function HojaVisita({ parada: p, cerrar }: { parada: Parada; cerrar: () => void }) {
-  const queryClient = useQueryClient();
   const { empresaId } = useEmpresa();
   const { ubicacion, buscando } = useUbicacion();
   const hoy = hoyNegocio();
@@ -32,7 +35,6 @@ export function HojaVisita({ parada: p, cerrar }: { parada: Parada; cerrar: () =
   const [nota, setNota] = useState("");
   const [foto, setFoto] = useState<File | null>(null);
   const [guardando, setGuardando] = useState(false);
-  const subida = useRef<{ file: File; ruta: string } | null>(null);
   const vista = useMemo(() => (foto ? URL.createObjectURL(foto) : null), [foto]);
   useEffect(() => () => { if (vista) URL.revokeObjectURL(vista); }, [vista]);
 
@@ -42,28 +44,20 @@ export function HojaVisita({ parada: p, cerrar }: { parada: Parada; cerrar: () =
   const guardar = async () => {
     setGuardando(true);
     try {
-      let ruta: string | null = null;
-      if (foto) {
-        // Al reintentar no se vuelve a subir la misma foto.
-        if (subida.current?.file !== foto) {
-          const destino = `${empresaId}/${crypto.randomUUID()}.webp`;
-          const { error } = await supabase.storage.from("evidencias").upload(destino, await comprimirImagen(foto, 1280, 0.55), { contentType: "image/webp" });
-          if (error) throw new Error("No se pudo subir la foto. Intenta de nuevo o quítala");
-          subida.current = { file: foto, ruta: destino };
-        }
-        ruta = subida.current!.ruta;
-      }
-      await rpcRegistrarVisita({
-        prestamoId: p.id, clienteId: p.clienteId || null, resultado: motivo, notas: nota || null, cuotaId: p.cuotaId,
-        montoPromesa: promete ? Number(monto) : null, fechaPromesa: promete ? fecha : null, ubicacion, foto: ruta,
+      const { estado } = await capturar({
+        tipo: "visita", prestamoId: p.id, cliente: p.cliente, foto: foto ? await aBase64(await comprimirImagen(foto, 1280, 0.55)) : undefined,
+        args: {
+          p_cliente_id: p.clienteId || null, p_resultado: motivo, p_notas: nota || null, p_cuota_id: p.cuotaId,
+          p_monto_promesa: promete ? Number(monto) : null, p_fecha_promesa: promete ? fecha : null,
+          p_gps_lat: ubicacion?.lat ?? null, p_gps_lng: ubicacion?.lng ?? null, p_gps_precision: ubicacion?.precision ?? null,
+          p_foto: foto ? `${empresaId}/${crypto.randomUUID()}.webp` : null,
+        },
       });
-      refrescarCobranzaPrestamo(queryClient, p.id);
-      for (const k of ["crm-gestiones", "promesas", "cobranza-diaria"]) void queryClient.invalidateQueries({ queryKey: [k] });
-      toast.success(promete ? "Promesa guardada" : "Visita guardada");
+      if (estado === "guardado") toast.success(promete ? "Promesa guardada" : "Visita guardada");
+      else toast.info("Guardado en el teléfono. Se subirá al volver la señal");
       cerrar();
     } catch (err) {
       toast.error(errorMessage(err) || "No se pudo guardar la visita");
-      if (esOperacionYaGuardada(err)) { refrescarCobranzaPrestamo(queryClient, p.id); cerrar(); }
     } finally {
       setGuardando(false);
     }

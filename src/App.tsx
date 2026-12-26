@@ -14,7 +14,9 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import RoleGuard from "@/components/RoleGuard";
 import SuperAdminGuard from "@/components/SuperAdminGuard";
 import AppLayout from "@/components/AppLayout";
+import { iniciarCola } from "@/lib/cola";
 import { iniciarPrecarga } from "@/lib/precargar";
+import { iniciarSinConexion } from "@/lib/sinConexion";
 import { useEmpresaSwitchReset } from "@/hooks/useEmpresaSwitchReset";
 
 /** lazy() that reloads once if a chunk from a previous deploy is gone (stale tab after an update) */
@@ -139,6 +141,8 @@ function StoreInitializer() {
   }, [initAuth, initUI, initEmpresa]);
 
   useEffect(() => iniciarPrecarga(queryClient), []);
+  useEffect(() => iniciarSinConexion(queryClient), []);
+  useEffect(() => iniciarCola(queryClient), []);
 
   // Otro usuario en el mismo equipo no debe ver lo que quedó en memoria del anterior.
   useEffect(() => useAuthStore.subscribe((s, prev) => {

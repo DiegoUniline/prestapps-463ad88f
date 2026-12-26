@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { fechaNegocio, hoyNegocio } from "@/lib/fechaNegocio";
 import { rpc } from "@/lib/supabaseQuery";
 
 /** Un préstamo vigente en la ruta del cobrador (RPC ruta_hoy). */
@@ -114,6 +115,52 @@ export const enlaceWhatsApp = (tel: string) => {
   return `https://wa.me/${n.length === 10 ? `52${n}` : n}`;
 };
 
+/** Cobro o visita que aún no llega al servidor. */
+export interface Movimiento { tipo: "pago" | "visita"; prestamoId: string; hechaEn: string; args: Record<string, unknown>; error?: string }
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Cómo queda un préstamo con lo capturado en el teléfono y todavía sin subir. */
+export function proyectar(p: Parada, movimientos: Movimiento[], hoy = hoyNegocio()): Parada {
+  return movimientos.reduce<Parada>((x, m) => {
+    if (m.prestamoId !== p.id) return x;
+    const esHoy = fechaNegocio(m.hechaEn) === hoy;
+    if (m.tipo === "visita") {
+      const { p_resultado: resultado, p_fecha_promesa: fecha, p_monto_promesa: monto } = m.args;
+      return {
+        ...x,
+        visita: esHoy ? { resultado: String(resultado), hora: m.hechaEn } : x.visita,
+        promesa: resultado === "promesa_pago" && fecha ? { fecha: String(fecha), monto: Number(monto) } : x.promesa,
+      };
+    }
+    const monto = Number(m.args.p_monto);
+    const debe = Math.max(0, r2(x.debe - monto));
+    const saldo = Math.max(0, r2(x.saldo - monto));
+    return {
+      ...x, saldo, debe,
+      mora: Math.max(0, r2(x.mora - monto)),
+      cuotaMonto: monto < x.cuotaMonto ? r2(x.cuotaMonto - monto) : Math.min(x.cuotaMonto, saldo),
+      atraso: debe > 0 ? x.atraso : 0,
+      vencidas: debe > 0 ? x.vencidas : 0,
+      promesa: x.promesa && monto >= x.promesa.monto ? null : x.promesa,
+      cobradoHoy: esHoy ? r2(x.cobradoHoy + monto) : x.cobradoHoy,
+    };
+  }, p);
+}
+
+/** Ruta descargada otro día: lo de "hoy" ya no aplica y la cuota siguiente pudo haber vencido. */
+export function ponerAlDia(p: Parada, dia: string, hoy: string): Parada {
+  if (dia >= hoy) return p;
+  const vencio = !!p.vence && p.vence <= hoy;
+  const dias = p.vence ? Math.round((Date.parse(hoy) - Date.parse(p.vence)) / 86400000) : 0;
+  return {
+    ...p, cobradoHoy: 0, visita: null,
+    debe: vencio ? Math.max(p.debe, p.cuotaMonto) : p.debe,
+    atraso: Math.max(p.atraso, dias, 0),
+    vencidas: dias > 0 ? Math.max(p.vencidas, 1) : p.vencidas,
+  };
+}
+
 /** Pone al día un solo préstamo en la ruta ya descargada. */
 export function refrescarRutaPrestamo(queryClient: QueryClient, prestamoId: string) {
   void queryClient.invalidateQueries({ queryKey: ["mi-jornada"] });
@@ -125,7 +172,7 @@ export function refrescarRutaPrestamo(queryClient: QueryClient, prestamoId: stri
     traerRuta(queryKey[2] as string | null, prestamoId).then(([nueva]) => {
       queryClient.setQueryData<Parada[]>(queryKey, (l) => l && (nueva
         ? l.some((p) => p.id === prestamoId) ? l.map((p) => (p.id === prestamoId ? nueva : p)) : [...l, nueva]
-        : l.filter((p) => p.id !== prestamoId)));
+        : l.filter((p) => p.id !== prestamoId)), { updatedAt: state.dataUpdatedAt });
     }).catch(() => queryClient.invalidateQueries({ queryKey, exact: true }));
   }
 }

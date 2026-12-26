@@ -2,6 +2,8 @@ import { create } from "zustand";
 import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { cargarArranque, olvidarArranque } from "@/lib/arranque";
+import { bloquear, olvidarPin, useBoveda } from "@/lib/boveda";
+import { olvidarSesion, sesionGuardada } from "@/lib/sesion";
 
 type AppRole = "admin" | "supervisor" | "cobrador";
 
@@ -58,8 +60,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   _roleFetchedFor: null,
 
   initialize: () => {
+    // Sin señal la sesión no se puede renovar: se abre con la guardada en vez de pedir la contraseña.
+    const previa = sesionGuardada();
+    if (previa) {
+      set({ session: previa, user: previa.user, loading: false });
+      void get().fetchRole(previa.user.id);
+      get().resetInactivityTimer();
+    }
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
+      (event, nueva) => {
+        const session = nueva ?? (event === "SIGNED_OUT" ? null : sesionGuardada());
         set({ session, user: session?.user ?? null, loading: false });
         if (session?.user) {
           // Only fetch role if not already fetched for this user
@@ -74,7 +84,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
     );
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(({ data }) => {
+      const session = data.session ?? sesionGuardada();
       set({ session, user: session?.user ?? null, loading: false });
       if (session?.user) {
         if (get()._roleFetchedFor !== session.user.id) {
@@ -102,12 +113,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signOut: async () => {
     const timer = get().inactivityTimer;
     if (timer) clearTimeout(timer);
+    const userId = get().user?.id;
+    if (userId) await olvidarPin(userId);
     set({ session: null, user: null, role: "admin", roleLoading: false, cobradorId: null, rutaIds: [], inactivityTimer: null, _roleFetchedFor: null });
     try {
       await supabase.auth.signOut();
     } catch {
       // Already cleared state above
     }
+    olvidarSesion();
   },
 
   fetchRole: async (userId: string) => {
@@ -146,9 +160,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!get().user) return;
 
     const timer = setTimeout(() => {
-      if (get().user) {
-        get().signOut();
-      }
+      if (!get().user) return;
+      // Con PIN basta bloquear: cerrar la sesión impediría volver a entrar sin señal.
+      if (useBoveda.getState().estado === "abierto") bloquear();
+      else if (useBoveda.getState().estado !== "bloqueado" && navigator.onLine) get().signOut();
     }, INACTIVITY_TIMEOUT);
     set({ inactivityTimer: timer });
   },

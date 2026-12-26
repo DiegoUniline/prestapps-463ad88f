@@ -2,6 +2,7 @@ import { useRef, useState, useCallback, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { empujar } from "@/lib/cola";
 
 const THRESHOLD = 80;
 
@@ -17,8 +18,13 @@ export function PullToRefresh({ children }: { children: React.ReactNode }) {
     setRefreshing(true);
     setPullDistance(0);
     setPulling(false);
-    await queryClient.invalidateQueries({ refetchType: "all" });
-    toast.success("Datos sincronizados");
+    if (navigator.onLine) {
+      await empujar();
+      await queryClient.invalidateQueries({ refetchType: "all" });
+      toast.success("Datos sincronizados");
+    } else {
+      toast.info("Sin conexión. Se sincroniza al volver la señal");
+    }
     setRefreshing(false);
   }, [queryClient]);
 

@@ -1,26 +1,25 @@
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useMetodosPagoActivos } from "@/hooks/useCatalogos";
 import { useUbicacion } from "@/hooks/useUbicacion";
 import { useAuthStore } from "@/stores/authStore";
 import { hoyNegocio } from "@/lib/fechaNegocio";
-import { invalidateFinanceQueries } from "@/lib/invalidateFinance";
-import { esOperacionYaGuardada, rpcRegistrarPagoCompleto } from "@/lib/rpcIntegridad";
+import { capturar } from "@/lib/cola";
+import type { CobroTicket } from "@/lib/ticket";
 import { montoSugerido, teclear, type Parada } from "@/lib/ruta";
 import { $$, cn, errorMessage } from "@/lib/utils";
 import { Ficha, Hoja } from "./piezas";
+import type { Comprobante } from "./useComprobante";
 
 const TECLAS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"];
 const CAJA = "cobro:caja";
 const SIN_CATALOGO = [{ id: "efectivo", nombre: "Efectivo" }];
 const guardada = () => { try { return localStorage.getItem(CAJA) || ""; } catch { return ""; } };
 
-export function HojaCobro({ parada: p, cajas, cerrar, masOpciones }: {
-  parada: Parada; cajas: { id: string; nombre: string }[]; cerrar: () => void; masOpciones: () => void;
+export function HojaCobro({ parada: p, cajas, cerrar, masOpciones, comprobante }: {
+  parada: Parada; cajas: { id: string; nombre: string }[]; cerrar: () => void; masOpciones: () => void; comprobante: Comprobante;
 }) {
-  const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const { data: catalogo } = useMetodosPagoActivos();
   const metodos = catalogo?.length ? catalogo : SIN_CATALOGO;
@@ -52,18 +51,25 @@ export function HojaCobro({ parada: p, cajas, cerrar, masOpciones }: {
   const confirmar = async () => {
     setGuardando(true);
     try {
-      const res = await rpcRegistrarPagoCompleto({
-        prestamoId: p.id, cajaId: caja, cobradorId: p.cobradorId || user?.id || null, rutaId: p.rutaId,
-        monto, metodo, fechaPago: hoy, gpsLat: ubicacion?.lat ?? null, gpsLng: ubicacion?.lng ?? null, distribution: null,
+      const { item, estado } = await capturar({
+        tipo: "pago", prestamoId: p.id, cliente: p.cliente,
+        args: {
+          p_caja_id: caja, p_cobrador_id: p.cobradorId || user?.id || null, p_ruta_id: p.rutaId, p_monto: monto, p_metodo: metodo, p_fecha_pago: hoy,
+          p_gps_lat: ubicacion?.lat ?? null, p_gps_lng: ubicacion?.lng ?? null, p_distribution: null, p_descuentos: null,
+        },
       });
       try { localStorage.setItem(CAJA, caja); } catch { /* sin almacenamiento */ }
-      invalidateFinanceQueries(queryClient, { prestamoId: p.id });
-      toast.success(res.repetida ? `El pago de ${$$(monto)} ya estaba registrado; no se duplicó` : `Cobrado ${$$(monto)} a ${p.cliente}`);
+      const ticket: CobroTicket = {
+        id: item.id, cliente: p.cliente, telefono: p.telefono, folio: p.folio, cuota: p.cuota, cuotas: p.cuotas, monto, metodo, hora: item.hechaEn,
+        saldo: Math.max(0, Math.round((p.saldo - monto) * 100) / 100), porSubir: estado === "pendiente",
+      };
+      const opciones = { duration: 8000, action: { label: comprobante.verbo, onClick: () => void comprobante.dar(ticket) } };
+      if (estado === "guardado") toast.success(`Cobrado ${$$(monto)} a ${p.cliente}`, opciones);
+      else toast.info(`Cobro de ${$$(monto)} guardado en el teléfono. Se subirá al volver la señal`, opciones);
+      comprobante.alCobrar(ticket);
       cerrar();
     } catch (err) {
-      invalidateFinanceQueries(queryClient, { prestamoId: p.id });
       toast.error(errorMessage(err) || "No se pudo registrar el cobro");
-      if (esOperacionYaGuardada(err)) cerrar();
     } finally {
       setGuardando(false);
     }

@@ -8,17 +8,24 @@ import { PagoModal } from "@/components/PagoModal";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUbicacion } from "@/hooks/useUbicacion";
-import { hoyNegocio } from "@/lib/fechaNegocio";
+import { fechaNegocio, hoyNegocio } from "@/lib/fechaNegocio";
 import { traerMiJornada } from "@/lib/jornada";
-import { grupoDe, montoSugerido, ordenar, rutaHoyOpts, type Parada } from "@/lib/ruta";
-import { $$, cn } from "@/lib/utils";
+import { grupoDe, montoSugerido, ordenar, ponerAlDia, proyectar, rutaHoyOpts, type Parada } from "@/lib/ruta";
+import { useBoveda } from "@/lib/boveda";
+import { useCola } from "@/lib/cola";
+import { useUIStore } from "@/stores/uiStore";
+import { $$, cn, fmtDateTime } from "@/lib/utils";
 import { useCajasAll, usePerfilCobrador } from "../hooks";
 import { cuotasPorCobrar, type CuotaPago } from "../cuotas";
 import { TabPerfil } from "../TabPerfil";
+import { AjustesEquipo } from "./AjustesEquipo";
 import { HojaCobro } from "./HojaCobro";
+import { HojaCola } from "./HojaCola";
+import { HojaPin } from "./HojaPin";
 import { HojaVisita } from "./HojaVisita";
 import { PantallaCaja } from "./PantallaCaja";
 import { Aviso, Ficha, TarjetaParada } from "./piezas";
+import { useComprobante } from "./useComprobante";
 
 const PantallaMapa = lazy(() => import("./PantallaMapa"));
 
@@ -42,7 +49,16 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
   const ir = (p: Pantalla) => { setParams({ view: p }, { replace: true }); window.scrollTo(0, 0); };
 
   const hoy = hoyNegocio();
-  const { data: paradas, isLoading, error, refetch } = useQuery({ ...rutaHoyOpts(empresaId, cobradorId), enabled: !!empresaId });
+  const { data: ruta, dataUpdatedAt, isLoading, error, refetch } = useQuery({ ...rutaHoyOpts(empresaId, cobradorId), enabled: !!empresaId });
+  const pendientes = useCola((s) => s.items);
+  const enLinea = useUIStore((s) => s.isOnline);
+  const boveda = useBoveda((s) => s.estado);
+  const comprobante = useComprobante();
+  const paradas = useMemo(() => {
+    const dia = fechaNegocio(new Date(dataUpdatedAt || Date.now()));
+    return ruta?.map((p) => proyectar(ponerAlDia(p, dia, hoy), pendientes, hoy));
+  }, [ruta, dataUpdatedAt, pendientes, hoy]);
+  const conProblema = pendientes.filter((p) => p.error).length;
   const { data: cajas = [] } = useCajasAll(empresaId);
   const { data: mia } = useQuery({ queryKey: ["mi-jornada"], queryFn: traerMiJornada, enabled: !!cobradorId || pantalla === "caja" });
   const gps = useUbicacion(pantalla === "mapa" || pantalla === "caja");
@@ -52,6 +68,7 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
   const [cobro, setCobro] = useState<Parada | null>(null);
   const [visita, setVisita] = useState<Parada | null>(null);
   const [ver, setVer] = useState<string | null>(null);
+  const [hoja, setHoja] = useState<"cola" | "pin" | null>(null);
   const [completo, setCompleto] = useState<{ parada: Parada; cuotas: CuotaPago[] } | null>(null);
 
   const grupos = useMemo(() => {
@@ -79,11 +96,17 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
   };
   const tarjeta = (p: Parada) => <TarjetaParada key={p.id} p={p} hoy={hoy} onCobrar={() => setCobro(p)} onVisita={() => setVisita(p)} onVer={() => setVer(p.id)} />;
 
-  const cargando = isLoading ? <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-36 w-full rounded-2xl" />)}</div>
-    : error && !paradas ? <div><Aviso titulo="No se pudo cargar la ruta">Revisa tu conexión.</Aviso><button type="button" onClick={() => refetch()} className="mt-3 h-12 w-full rounded-xl bg-muted text-sm font-semibold">Reintentar</button></div> : null;
+  const cargando = !ruta && !enLinea ? <Aviso titulo="Sin conexión">No hay una ruta de las últimas 24 horas en este teléfono. Se cargará al volver la señal.</Aviso> : isLoading ? <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-36 w-full rounded-2xl" />)}</div>
+    : error && !ruta ? <div><Aviso titulo="No se pudo cargar la ruta">Revisa tu conexión.</Aviso><button type="button" onClick={() => refetch()} className="mt-3 h-12 w-full rounded-xl bg-muted text-sm font-semibold">Reintentar</button></div> : null;
 
   return (
     <div className="space-y-3 pb-4">
+      {(pendientes.length > 0 || (!enLinea && ruta)) && (
+        <button type="button" onClick={() => setHoja("cola")} className={cn("flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-4 text-left text-[13px] font-semibold", conProblema ? "bg-destructive/10 text-destructive" : "bg-muted")}>
+          <span>{conProblema ? `${conProblema} ${conProblema === 1 ? "registro necesita" : "registros necesitan"} revisión` : pendientes.length ? `${pendientes.length} por subir` : "Trabajando sin conexión"}</span>
+          {!enLinea && dataUpdatedAt > 0 && <span className="font-normal text-muted-foreground">Datos de {fmtDateTime(new Date(dataUpdatedAt).toISOString())}</span>}
+        </button>
+      )}
       {pantalla === "hoy" && (cargando ?? (
         <>
           <section className="rounded-3xl bg-[#161619] p-5 text-white">
@@ -100,6 +123,11 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
           {cobradorId && mia && !mia.jornada && (
             <button type="button" onClick={() => ir("caja")} className="flex min-h-12 w-full items-center justify-between rounded-2xl border border-primary/40 bg-primary/5 px-4 text-left text-sm font-semibold">
               Aún no abres tu caja <span className="text-primary">Abrir</span>
+            </button>
+          )}
+          {boveda === "sin_pin" && enLinea && (
+            <button type="button" onClick={() => setHoja("pin")} className="flex min-h-12 w-full items-center justify-between rounded-2xl border border-border/70 bg-card px-4 text-left text-sm font-semibold">
+              Abre tu ruta sin señal <span className="text-primary">Crear PIN</span>
             </button>
           )}
           <div className="flex gap-2">
@@ -136,10 +164,13 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
         </>
       )}
 
-      {pantalla === "caja" && <PantallaCaja ubicacion={gps.ubicacion} />}
+      {pantalla === "caja" && <PantallaCaja ubicacion={gps.ubicacion} comprobante={comprobante} verPendientes={() => setHoja("cola")} />}
+      {pantalla === "perfil" && <AjustesEquipo crearPin={() => setHoja("pin")} />}
       {pantalla === "perfil" && <Perfil cobradorId={cobradorId} empresaId={empresaId} email={email} navigate={navigate} />}
 
-      {cobro && <HojaCobro parada={cobro} cajas={cajas} cerrar={() => setCobro(null)} masOpciones={() => abrirCompleto(cobro)} />}
+      {cobro && <HojaCobro parada={cobro} cajas={cajas} cerrar={() => setCobro(null)} masOpciones={() => abrirCompleto(cobro)} comprobante={comprobante} />}
+      {hoja === "cola" && <HojaCola cerrar={() => setHoja(null)} />}
+      {hoja === "pin" && <HojaPin cerrar={() => setHoja(null)} />}
       {visita && <HojaVisita parada={visita} cerrar={() => setVisita(null)} />}
       {ver && <PrestamoQuickDrawer open onOpenChange={(o) => !o && setVer(null)} prestamoId={ver} />}
       {completo && (

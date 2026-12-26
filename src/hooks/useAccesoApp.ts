@@ -33,6 +33,11 @@ export interface SubscriptionStatus {
   } | null;
 }
 
+/** Último estado conocido: sin señal, la suscripción no se puede consultar. */
+const guardado = (empresaId: string): SubscriptionStatus | undefined => {
+  try { return JSON.parse(localStorage.getItem(`suscripcion_${empresaId}`) || "null") ?? undefined; } catch { return undefined; }
+};
+
 export function useAccesoApp() {
   const user = useAuthStore((s) => s.user);
   const isSuperAdmin = user?.email === "diego.leon@uniline.mx";
@@ -40,14 +45,17 @@ export function useAccesoApp() {
 
   const isViewingOtherEmpresa = isSuperAdmin && !!empresaId;
 
-  const { data, isLoading, refetch } = useQuery<SubscriptionStatus>({
+  const { data, isLoading, isFetching, fetchStatus, refetch } = useQuery<SubscriptionStatus>({
     queryKey: ["subscription-status", user?.id, empresaId],
     enabled: !!user && (!isSuperAdmin || isViewingOtherEmpresa),
     queryFn: async () => {
       const { data: result, error } = await supabase.functions.invoke("check-subscription");
       if (error) throw error;
+      try { localStorage.setItem(`suscripcion_${empresaId}`, JSON.stringify(result)); } catch { /* sin espacio */ }
       return result as SubscriptionStatus;
     },
+    initialData: () => guardado(empresaId),
+    initialDataUpdatedAt: 0,
     staleTime: 1000 * 60 * 5,
   });
 
@@ -93,7 +101,8 @@ export function useAccesoApp() {
   // Block access for: suspendida, cancelada, sin_suscripcion
   // trial_expirado: only block if grace period is over (dias_gracia_restantes === 0 or null)
   const trialGraceOver = estado === "trial_expirado" && (data?.dias_gracia_restantes === 0 || data?.dias_gracia_restantes === null || data?.dias_gracia_restantes === undefined);
-  const blocked = estado === "suspendida" || estado === "cancelada" || estado === "sin_suscripcion" || trialGraceOver;
+  // Un bloqueo guardado se confirma antes de aplicarse; sin señal y sin dato previo no se bloquea.
+  const blocked = !isFetching && !(fetchStatus === "paused" && !data) && (estado === "suspendida" || estado === "cancelada" || estado === "sin_suscripcion" || trialGraceOver);
 
   return {
     subscribed,

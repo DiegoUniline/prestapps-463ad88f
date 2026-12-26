@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,7 +8,10 @@ import type { Ubicacion } from "@/hooks/useUbicacion";
 import { traerMiJornada, type Jornada } from "@/lib/jornada";
 import { rpc } from "@/lib/supabaseQuery";
 import { $$, cn, errorMessage, fmtDateTime } from "@/lib/utils";
+import { useCola } from "@/lib/cola";
+import { useUIStore } from "@/stores/uiStore";
 import { Aviso } from "./piezas";
+import type { Comprobante } from "./useComprobante";
 
 function Fila({ texto, valor, fuerte, tono }: { texto: string; valor: ReactNode; fuerte?: boolean; tono?: string }) {
   return (
@@ -41,7 +44,9 @@ function Entregada({ j }: { j: Jornada }) {
   );
 }
 
-export function PantallaCaja({ ubicacion }: { ubicacion: Ubicacion | null }) {
+export function PantallaCaja({ ubicacion, comprobante, verPendientes }: { ubicacion: Ubicacion | null; comprobante: Comprobante; verPendientes: () => void }) {
+  const pendientes = useCola((s) => s.items);
+  const enLinea = useUIStore((s) => s.isOnline);
   const queryClient = useQueryClient();
   const { data, isLoading, error } = useQuery({ queryKey: ["mi-jornada"], queryFn: traerMiJornada });
   const [fondo, setFondo] = useState("");
@@ -70,7 +75,11 @@ export function PantallaCaja({ ubicacion }: { ubicacion: Ubicacion | null }) {
   if (isLoading) return <Skeleton className="h-72 w-full rounded-2xl" />;
   if (error || !data) return <Aviso titulo="No se pudo cargar tu caja">Revisa tu conexión y desliza hacia abajo para actualizar.</Aviso>;
 
-  const j = data.jornada;
+  // Lo cobrado sin señal ya está en la bolsa: cuenta en los totales aunque falte subirlo.
+  const sinSubir = pendientes.filter((p) => p.tipo === "pago").map((p) => ({ id: p.id, cliente: p.cliente, monto: Number(p.args.p_monto), metodo: String(p.args.p_metodo), hora: p.hechaEn, porSubir: true }));
+  const suma = (efectivo: boolean) => sinSubir.reduce((s, c) => s + ((c.metodo === "Efectivo") === efectivo ? c.monto : 0), 0);
+  const j = data.jornada && { ...data.jornada, efectivo: Number(data.jornada.efectivo) + suma(true), otros: Number(data.jornada.otros) + suma(false), cobros: data.jornada.cobros + sinSubir.length };
+  const cobros: { id: string; cliente: string; monto: number; metodo: string; hora: string; porSubir?: boolean }[] = [...sinSubir.reverse(), ...data.cobros];
   const gasto = Number(gastos) || 0;
   const esperado = j ? Math.round((Number(j.fondo) + Number(j.efectivo) - gasto) * 100) / 100 : 0;
   const dif = contado === "" ? null : Math.round((Number(contado) - esperado) * 100) / 100;
@@ -81,9 +90,9 @@ export function PantallaCaja({ ubicacion }: { ubicacion: Ubicacion | null }) {
         <>
           <section className="rounded-2xl border border-border/70 bg-card p-4">
             <h2 className="text-lg font-bold">Abrir caja</h2>
-            <p className="mb-4 text-[13px] text-muted-foreground">Anota el efectivo con el que sales, por ejemplo para dar cambio. Si no llevas, déjalo vacío.</p>
+            <p className="mb-4 text-[13px] text-muted-foreground">Anota el efectivo con el que sales, por ejemplo para dar cambio. Si no llevas, déjalo vacío.{!enLinea && " Necesitas conexión; mientras, puedes cobrar."}</p>
             <Monto etiqueta="Fondo inicial" value={fondo} onChange={(e) => setFondo(e.target.value)} />
-            <Boton ocupado={ocupado} disabled={ocupado} onClick={() => enviar("jornada_abrir", { p_fondo: Number(fondo) || 0 }, "Caja abierta")}>Abrir caja</Boton>
+            <Boton ocupado={ocupado} disabled={ocupado || !enLinea} onClick={() => enviar("jornada_abrir", { p_fondo: Number(fondo) || 0 }, "Caja abierta")}>Abrir caja</Boton>
           </section>
           {data.ultima && <Entregada j={data.ultima} />}
         </>
@@ -110,7 +119,12 @@ export function PantallaCaja({ ubicacion }: { ubicacion: Ubicacion | null }) {
               </>
             )}
           </div>
-          <Boton ocupado={ocupado} disabled={ocupado || dif === null || Number(contado) < 0 || (dif !== 0 && !motivo.trim()) || (gasto > 0 && !gastosNota.trim())}
+          {(pendientes.length > 0 || !enLinea) && (
+            <button type="button" onClick={verPendientes} className="mt-4 w-full rounded-xl bg-muted p-3 text-left text-[13px] font-medium">
+              {pendientes.length ? `Antes de cerrar hay que subir ${pendientes.length} ${pendientes.length === 1 ? "registro" : "registros"}. Ver` : "Necesitas conexión para cerrar la caja"}
+            </button>
+          )}
+          <Boton ocupado={ocupado} disabled={ocupado || !enLinea || pendientes.length > 0 || dif === null || Number(contado) < 0 || (dif !== 0 && !motivo.trim()) || (gasto > 0 && !gastosNota.trim())}
             onClick={() => confirm("Al cerrar ya no podrás cambiar el conteo. ¿Cerrar la caja?") && enviar("jornada_cerrar",
               { p_id: j.id, p_contado: Number(contado), p_gastos: gasto, p_gastos_nota: gastosNota || null, p_motivo: dif ? motivo : null }, "Caja cerrada. Ya puedes entregar el efectivo")}>
             Entregar y cerrar
@@ -122,12 +136,13 @@ export function PantallaCaja({ ubicacion }: { ubicacion: Ubicacion | null }) {
       )}
       <section>
         <h3 className="px-1 pb-2 text-sm font-bold">{j ? "Cobros de esta caja" : "Cobros sin caja abierta"}</h3>
-        {data.cobros.length === 0 ? <Aviso titulo="Aún no hay cobros" /> : (
+        {cobros.length === 0 ? <Aviso titulo="Aún no hay cobros" /> : (
           <ul className="divide-y divide-border/60 rounded-2xl border border-border/70 bg-card">
-            {data.cobros.map((c) => (
+            {cobros.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm">
-                <span className="min-w-0"><span className="block truncate font-medium">{c.cliente}</span><span className="text-xs text-muted-foreground">{fmtDateTime(c.hora)} · {c.metodo}</span></span>
-                <span className="kpi-num shrink-0 font-bold tabular-nums">{$$(Number(c.monto))}</span>
+                <span className="min-w-0"><span className="block truncate font-medium">{c.cliente}</span><span className="text-xs text-muted-foreground">{fmtDateTime(c.hora)} · {c.metodo}{c.porSubir && " · Por subir"}</span></span>
+                <span className="flex shrink-0 items-center gap-1"><span className="kpi-num font-bold tabular-nums">{$$(Number(c.monto))}</span>
+                  <button type="button" aria-label={`${comprobante.verbo} comprobante de ${c.cliente}`} onClick={() => void comprobante.dar({ ...c, monto: Number(c.monto), copia: true })} className="flex h-11 w-11 items-center justify-center text-muted-foreground"><Printer className="h-5 w-5" /></button></span>
               </li>
             ))}
           </ul>

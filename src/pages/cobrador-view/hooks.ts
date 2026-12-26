@@ -107,7 +107,8 @@ export function useCajasAll(empresaId: string) {
   return useQuery({
     queryKey: ["cajas-all", empresaId, "nombres"],
     queryFn: async () => {
-      const { data } = await supabase.from("cajas").select("id, nombre").eq("empresa_id", empresaId).order("nombre");
+      const { data, error } = await supabase.from("cajas").select("id, nombre").eq("empresa_id", empresaId).order("nombre");
+      if (error) throw error;
       return data || [];
     },
   });

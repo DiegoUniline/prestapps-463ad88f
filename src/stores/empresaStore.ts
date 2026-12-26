@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { supabase } from "@/integrations/supabase/client";
 import { cargarArranque } from "@/lib/arranque";
+import { sesionGuardada } from "@/lib/sesion";
 import { setCurrencySymbol } from "@/lib/utils";
 
 interface Empresa {
@@ -120,7 +121,8 @@ export const useEmpresaStore = create<EmpresaState>((set, get) => ({
       }
     };
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nueva) => {
+      const session = nueva ?? (event === "SIGNED_OUT" ? null : sesionGuardada());
       if (session?.user) {
         setTimeout(() => loadProfile(session.user.id), 0);
       } else {
@@ -128,7 +130,11 @@ export const useEmpresaStore = create<EmpresaState>((set, get) => ({
       }
     });
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    const guardada = sesionGuardada();
+    if (guardada) void loadProfile(guardada.user.id);
+
+    supabase.auth.getSession().then(({ data }) => {
+      const session = data.session ?? sesionGuardada();
       if (session?.user) loadProfile(session.user.id);
       else set({ loading: false });
     });
