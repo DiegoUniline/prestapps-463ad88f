@@ -30,7 +30,7 @@ function Encuadre({ puntos }: { puntos: [number, number][] }) {
 
 export default function PantallaMapa({ paradas, hoy, ubicacion, buscando, leer, onCobrar, onVisita, onVer }: {
   paradas: Parada[]; hoy: string; ubicacion: Ubicacion | null; buscando: boolean; leer: () => void;
-  onCobrar: (p: Parada) => void; onVisita: (p: Parada) => void; onVer: (p: Parada) => void;
+  onCobrar: (p: Parada) => void; onVisita: (p: Parada) => void; onVer: (prestamoId: string) => void;
 }) {
   const queryClient = useQueryClient();
   const [orden, setOrden] = useState<Orden>("cercania");
@@ -44,7 +44,7 @@ export default function PantallaMapa({ paradas, hoy, ubicacion, buscando, leer, 
     if (!ubicacion || !confirm(`¿Estás en el domicilio de ${p.cliente}? Se guardará este punto.`)) return;
     const { error } = await rpc("cliente_guardar_ubicacion", { p_cliente: p.clienteId, p_lat: ubicacion.lat, p_lng: ubicacion.lng });
     if (error) { toast.error(error.message); return; }
-    refrescarRutaPrestamo(queryClient, p.id);
+    (p.creditos ?? [p]).forEach((c) => refrescarRutaPrestamo(queryClient, c.id));
     toast.success("Ubicación guardada");
   };
 
@@ -72,7 +72,7 @@ export default function PantallaMapa({ paradas, hoy, ubicacion, buscando, leer, 
           </MapContainer>
         </div>
       )}
-      <TarjetaParada p={elegida} hoy={hoy} numero={n} km={km(elegida)} onCobrar={() => onCobrar(elegida)} onVisita={() => onVisita(elegida)} onVer={() => onVer(elegida)} />
+      <TarjetaParada p={elegida} hoy={hoy} numero={n} km={km(elegida)} onCobrar={() => onCobrar(elegida)} onVisita={() => onVisita(elegida)} onVer={onVer} />
       <div className="flex gap-2">
         <a href={urlMaps(elegida)} target="_blank" rel="noreferrer" className="flex h-12 flex-1 items-center justify-center rounded-xl bg-muted text-sm font-semibold">Abrir en Maps</a>
         <a href={urlWaze(elegida)} target="_blank" rel="noreferrer" className="flex h-12 flex-1 items-center justify-center rounded-xl bg-muted text-sm font-semibold">Abrir en Waze</a>

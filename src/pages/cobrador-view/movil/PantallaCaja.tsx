@@ -9,6 +9,7 @@ import { traerMiJornada, type Jornada } from "@/lib/jornada";
 import { rpc } from "@/lib/supabaseQuery";
 import { $$, cn, errorMessage, fmtDateTime } from "@/lib/utils";
 import { useCola } from "@/lib/cola";
+import type { CobroTicket } from "@/lib/ticket";
 import { useUIStore } from "@/stores/uiStore";
 import { Aviso } from "./piezas";
 import type { Comprobante } from "./useComprobante";
@@ -76,10 +77,18 @@ export function PantallaCaja({ ubicacion, comprobante, verPendientes }: { ubicac
   if (error || !data) return <Aviso titulo="No se pudo cargar tu caja">Revisa tu conexión y desliza hacia abajo para actualizar.</Aviso>;
 
   // Lo cobrado sin señal ya está en la bolsa: cuenta en los totales aunque falte subirlo.
-  const sinSubir = pendientes.filter((p) => p.tipo === "pago").map((p) => ({ id: p.id, cliente: p.cliente, monto: Number(p.args.p_monto), metodo: String(p.args.p_metodo), hora: p.hechaEn, porSubir: true }));
+  const sinSubir = pendientes.filter((p) => p.tipo === "pago").map((p) => ({ id: p.id, cliente: p.cliente, monto: Number(p.args.p_monto), metodo: String(p.args.p_metodo), hora: p.hechaEn, porSubir: true,
+    partes: (p.args.p_partes as { folio?: string; p_monto: number }[] | undefined)?.map((x) => ({ folio: x.folio, monto: x.p_monto })) }));
   const suma = (efectivo: boolean) => sinSubir.reduce((s, c) => s + ((c.metodo === "Efectivo") === efectivo ? c.monto : 0), 0);
-  const j = data.jornada && { ...data.jornada, efectivo: Number(data.jornada.efectivo) + suma(true), otros: Number(data.jornada.otros) + suma(false), cobros: data.jornada.cobros + sinSubir.length };
-  const cobros: { id: string; cliente: string; monto: number; metodo: string; hora: string; porSubir?: boolean }[] = [...sinSubir.reverse(), ...data.cobros];
+  const j = data.jornada && { ...data.jornada, efectivo: Number(data.jornada.efectivo) + suma(true), otros: Number(data.jornada.otros) + suma(false), cobros: data.jornada.cobros + sinSubir.reduce((s, c) => s + (c.partes?.length ?? 1), 0) };
+  // Los abonos de un mismo cobro se muestran juntos, como los entregó el cliente.
+  const cobros: (Pick<CobroTicket, "id" | "cliente" | "monto" | "metodo" | "hora" | "porSubir" | "partes"> & { folio?: string | null })[] = [...sinSubir.reverse()];
+  for (const c of data.cobros) {
+    const parte = { folio: c.folio, monto: Number(c.monto) };
+    const junto = c.grupo && cobros.find((x) => x.id === c.grupo);
+    if (junto) { junto.monto = Math.round((junto.monto + parte.monto) * 100) / 100; junto.partes!.push(parte); }
+    else cobros.push({ id: c.grupo || c.id, cliente: c.cliente, metodo: c.metodo, hora: c.hora, folio: c.grupo ? null : c.folio, monto: parte.monto, ...(c.grupo && { partes: [parte] }) });
+  }
   const gasto = Number(gastos) || 0;
   const esperado = j ? Math.round((Number(j.fondo) + Number(j.efectivo) - gasto) * 100) / 100 : 0;
   const dif = contado === "" ? null : Math.round((Number(contado) - esperado) * 100) / 100;
@@ -140,9 +149,9 @@ export function PantallaCaja({ ubicacion, comprobante, verPendientes }: { ubicac
           <ul className="divide-y divide-border/60 rounded-2xl border border-border/70 bg-card">
             {cobros.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm">
-                <span className="min-w-0"><span className="block truncate font-medium">{c.cliente}</span><span className="text-xs text-muted-foreground">{fmtDateTime(c.hora)} · {c.metodo}{c.porSubir && " · Por subir"}</span></span>
+                <span className="min-w-0"><span className="block truncate font-medium">{c.cliente}</span><span className="text-xs text-muted-foreground">{fmtDateTime(c.hora)} · {c.metodo}{c.partes && ` · ${c.partes.length} créditos`}{c.porSubir && " · Por subir"}</span></span>
                 <span className="flex shrink-0 items-center gap-1"><span className="kpi-num font-bold tabular-nums">{$$(Number(c.monto))}</span>
-                  <button type="button" aria-label={`${comprobante.verbo} comprobante de ${c.cliente}`} onClick={() => void comprobante.dar({ ...c, monto: Number(c.monto), copia: true })} className="flex h-11 w-11 items-center justify-center text-muted-foreground"><Printer className="h-5 w-5" /></button></span>
+                  <button type="button" aria-label={`${comprobante.verbo} comprobante de ${c.cliente}`} onClick={() => void comprobante.dar({ ...c, copia: true })} className="flex h-11 w-11 items-center justify-center text-muted-foreground"><Printer className="h-5 w-5" /></button></span>
               </li>
             ))}
           </ul>

@@ -1449,6 +1449,7 @@ export type Database = {
           fecha_pago: string | null
           gps_lat: number | null
           gps_lng: number | null
+          grupo_id: string | null
           id: string
           liquidacion: boolean
           metodo_pago: string | null
@@ -1475,6 +1476,7 @@ export type Database = {
           fecha_pago?: string | null
           gps_lat?: number | null
           gps_lng?: number | null
+          grupo_id?: string | null
           id?: string
           liquidacion?: boolean
           metodo_pago?: string | null
@@ -1501,6 +1503,7 @@ export type Database = {
           fecha_pago?: string | null
           gps_lat?: number | null
           gps_lng?: number | null
+          grupo_id?: string | null
           id?: string
           liquidacion?: boolean
           metodo_pago?: string | null

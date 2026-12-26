@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useUbicacion } from "@/hooks/useUbicacion";
 import { fechaNegocio, hoyNegocio } from "@/lib/fechaNegocio";
 import { traerMiJornada } from "@/lib/jornada";
-import { grupoDe, montoSugerido, ordenar, ponerAlDia, proyectar, rutaHoyOpts, type Parada } from "@/lib/ruta";
+import { agrupar, grupoDe, montoSugerido, ordenar, ponerAlDia, proyectar, rutaHoyOpts, type Parada } from "@/lib/ruta";
 import { useBoveda } from "@/lib/boveda";
 import { useCola } from "@/lib/cola";
 import { useUIStore } from "@/stores/uiStore";
@@ -20,6 +20,7 @@ import { cuotasPorCobrar, type CuotaPago } from "../cuotas";
 import { TabPerfil } from "../TabPerfil";
 import { AjustesEquipo } from "./AjustesEquipo";
 import { HojaCobro } from "./HojaCobro";
+import { HojaCobroVarios } from "./HojaCobroVarios";
 import { HojaCola } from "./HojaCola";
 import { HojaPin } from "./HojaPin";
 import { HojaVisita } from "./HojaVisita";
@@ -56,7 +57,7 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
   const comprobante = useComprobante();
   const paradas = useMemo(() => {
     const dia = fechaNegocio(new Date(dataUpdatedAt || Date.now()));
-    return ruta?.map((p) => proyectar(ponerAlDia(p, dia, hoy), pendientes, hoy));
+    return ruta && agrupar(ruta.map((p) => proyectar(ponerAlDia(p, dia, hoy), pendientes, hoy)));
   }, [ruta, dataUpdatedAt, pendientes, hoy]);
   const conProblema = pendientes.filter((p) => p.error).length;
   const { data: cajas = [] } = useCajasAll(empresaId);
@@ -85,7 +86,7 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
   const encontrados = useMemo(() => {
     const q = sinAcentos(texto.trim());
     const n = q.replace(/\D/g, "");
-    return (paradas ?? []).filter((p) => !q || sinAcentos(`${p.cliente} ${p.folio ?? ""} ${p.direccion ?? ""}`).includes(q) || (n.length >= 4 && !!p.telefono?.replace(/\D/g, "").includes(n)))
+    return (paradas ?? []).filter((p) => !q || sinAcentos(`${p.cliente} ${(p.creditos ?? [p]).map((c) => c.folio ?? "").join(" ")} ${p.direccion ?? ""}`).includes(q) || (n.length >= 4 && !!p.telefono?.replace(/\D/g, "").includes(n)))
       .sort((a, b) => a.cliente.localeCompare(b.cliente));
   }, [paradas, texto]);
 
@@ -97,7 +98,7 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
       toast.error("No se pudieron cargar las cuotas");
     }
   };
-  const tarjeta = (p: Parada) => <TarjetaParada key={p.id} p={p} hoy={hoy} onCobrar={() => setCobro(p)} onVisita={() => setVisita(p)} onVer={() => setVer(p.id)} />;
+  const tarjeta = (p: Parada) => <TarjetaParada key={p.id} p={p} hoy={hoy} onCobrar={() => setCobro(p)} onVisita={() => setVisita(p)} onVer={setVer} />;
 
   const cargando = !ruta && !enLinea ? <Aviso titulo="Sin conexión">No hay una ruta de las últimas 24 horas en este teléfono. Se cargará al volver la señal.</Aviso> : isLoading ? <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-36 w-full rounded-2xl" />)}</div>
     : error && !ruta ? <div><Aviso titulo="No se pudo cargar la ruta">Revisa tu conexión.</Aviso><button type="button" onClick={() => refetch()} className="mt-3 h-12 w-full rounded-xl bg-muted text-sm font-semibold">Reintentar</button></div> : null;
@@ -149,7 +150,7 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
 
       {pantalla === "mapa" && (cargando ?? (
         <Suspense fallback={<Skeleton className="h-80 w-full rounded-2xl" />}>
-          <PantallaMapa paradas={grupos.pendiente} hoy={hoy} ubicacion={gps.ubicacion} buscando={gps.buscando} leer={gps.leer} onCobrar={setCobro} onVisita={setVisita} onVer={(p) => setVer(p.id)} />
+          <PantallaMapa paradas={grupos.pendiente} hoy={hoy} ubicacion={gps.ubicacion} buscando={gps.buscando} leer={gps.leer} onCobrar={setCobro} onVisita={setVisita} onVer={setVer} />
         </Suspense>
       ))}
 
@@ -162,7 +163,7 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
           </div>
           {cargando ?? (encontrados.length ? (
             <>
-              <p className="px-1 text-xs text-muted-foreground">{encontrados.length} {encontrados.length === 1 ? "préstamo vigente" : "préstamos vigentes"}</p>
+              <p className="px-1 text-xs text-muted-foreground">{encontrados.length} {encontrados.length === 1 ? "cliente" : "clientes"}</p>
               {encontrados.slice(0, 40).map(tarjeta)}
               {encontrados.length > 40 && <p className="px-1 text-center text-xs text-muted-foreground">Se muestran 40. Escribe algo para acotar.</p>}
             </>
@@ -174,7 +175,9 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
       {pantalla === "perfil" && <AjustesEquipo crearPin={() => setHoja("pin")} />}
       {pantalla === "perfil" && <Perfil cobradorId={cobradorId} empresaId={empresaId} email={email} navigate={navigate} />}
 
-      {cobro && <HojaCobro parada={cobro} cajas={cajas} cerrar={() => setCobro(null)} masOpciones={() => abrirCompleto(cobro)} comprobante={comprobante} />}
+      {cobro && (cobro.creditos?.filter((c) => c.saldo > 0).length ?? 0) > 1 ? (
+        <HojaCobroVarios creditos={cobro.creditos!} cajas={cajas} cerrar={() => setCobro(null)} masOpciones={abrirCompleto} comprobante={comprobante} />
+      ) : cobro && <HojaCobro parada={cobro.creditos?.find((c) => c.saldo > 0) ?? cobro} cajas={cajas} cerrar={() => setCobro(null)} masOpciones={() => abrirCompleto(cobro.creditos?.find((c) => c.saldo > 0) ?? cobro)} comprobante={comprobante} />}
       {hoja === "cola" && <HojaCola cerrar={() => setHoja(null)} />}
       {hoja === "pin" && <HojaPin cerrar={() => setHoja(null)} />}
       {visita && <HojaVisita parada={visita} cerrar={() => setVisita(null)} />}

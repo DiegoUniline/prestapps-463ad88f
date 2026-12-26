@@ -34,7 +34,7 @@ import {
 import {
   LayoutDashboard, CreditCard, Users, Wallet, Route, FileText, HandCoins,
   CalendarCheck, Settings, UserCheck, ClipboardCheck, Building2, MessageSquare, Landmark,
-  Users2, Star, Receipt, Percent, MapPin, ClipboardList, BookOpen, Cog, BarChart3,
+  Users2, Gauge, Star, Receipt, Percent, MapPin, ClipboardList, BookOpen, Cog, BarChart3,
   FileInput, ShieldCheck, Bell, RefreshCw, PieChart, ScrollText, CalendarDays,
   ChevronRight, CheckCircle2, Clock, AlertTriangle, Send,
   type LucideIcon,
@@ -87,6 +87,7 @@ const modules: NavModule[] = [
     items: [
       { title: "Clientes", url: "/clientes", icon: Users, roles: ["admin", "supervisor"], permModule: "clientes" },
       { title: "CRM Cobranza", url: "/crm", icon: Users2, roles: ["admin", "supervisor"], permModule: "crm" },
+      { title: "Riesgo", url: "/riesgo", icon: Gauge, roles: ["admin", "supervisor"], permModule: "scoring" },
       { title: "Lead Scoring", url: "/scoring", icon: Star, roles: ["admin", "supervisor"], permModule: "scoring" },
       { title: "Alertas", url: "/alertas", icon: Bell, roles: ["admin", "supervisor"] },
       { title: "Mapa GPS", url: "/mapa-gps", icon: MapPin, roles: ["admin", "supervisor"], permModule: "mapa_gps" },

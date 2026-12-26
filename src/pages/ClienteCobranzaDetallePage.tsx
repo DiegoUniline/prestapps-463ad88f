@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { PagoModal } from "@/components/PagoModal";
 import { PromesaModal } from "@/components/PromesaModal";
+import { CobrarCliente } from "@/pages/cobrador-view/movil/CobrarCliente";
 import { VisitaModal } from "@/components/VisitaModal";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 
@@ -329,6 +330,7 @@ export default function ClienteCobranzaDetallePage() {
     return null;
   }, [cuentas, filtroPrestamo]);
 
+  const [cobrarTodo, setCobrarTodo] = useState(false);
   const openPagoCuenta = (cuenta: CuentaCliente) => {
     setPagoPrestamoId(cuenta.prestamoId);
     setPagoCuotas(cuenta.cuotasPendientes.map((c) => ({
@@ -506,12 +508,17 @@ export default function ClienteCobranzaDetallePage() {
                 <Button size="sm" className="h-8 text-xs" onClick={() => openPagoCuenta(cuentas[0])}>
                   <HandCoins className="h-3.5 w-3.5 mr-1" />Registrar Abono
                 </Button>
-              ) : cuentaSeleccionada ? (
-                <Button size="sm" className="h-8 text-xs" onClick={() => openPagoCuenta(cuentaSeleccionada)}>
-                  <HandCoins className="h-3.5 w-3.5 mr-1" />Abonar {cuentaSeleccionada.idPrestamo}
-                </Button>
               ) : (
-                <span className="text-[11px] text-muted-foreground italic">Selecciona una cuenta para abonar ↓</span>
+                <>
+                  {cuentaSeleccionada && (
+                    <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => openPagoCuenta(cuentaSeleccionada)}>Abonar solo a {cuentaSeleccionada.idPrestamo}</Button>
+                  )}
+                  {(cuentas?.length ?? 0) > 1 && (
+                    <Button size="sm" className="h-8 text-xs" onClick={() => setCobrarTodo(true)}>
+                      <HandCoins className="h-3.5 w-3.5 mr-1" />Cobrar sus {cuentas!.length} créditos
+                    </Button>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -790,6 +797,8 @@ export default function ClienteCobranzaDetallePage() {
           montoInicial={pagoMontoInicial}
         />
       )}
+
+      {cobrarTodo && clienteId && <CobrarCliente clienteId={clienteId} nombre={cliente.nombre_completo} cerrar={() => setCobrarTodo(false)} />}
 
       {promesaOpen && promesaCuenta && (
         <PromesaModal

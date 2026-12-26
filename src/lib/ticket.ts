@@ -20,6 +20,8 @@ export interface CobroTicket {
   proxima?: string | null;
   porSubir?: boolean;
   copia?: boolean;
+  /** Un cobro repartido entre varios créditos. */
+  partes?: { folio?: string | null; cuota?: number | null; cuotas?: number | null; monto: number; saldo?: number | null }[];
 }
 export type Linea = { t: string; estilo?: "centro" | "titulo" | "total" } | { izq: string; der: string } | "raya" | "";
 
@@ -35,12 +37,17 @@ export function lineasTicket(c: CobroTicket, d: DatosTicket): Linea[] {
     ...fila(ver("fecha_pago"), "Fecha", fmtDateTime(c.hora)),
     ...fila(ver("cliente_nombre"), "Cliente", c.cliente),
     ...fila(ver("cliente_telefono"), "Tel.", c.telefono),
-    ...fila(ver("prestamo_id"), "Préstamo", c.folio),
-    ...fila(c.cuotas, "Cuota", c.cuota && `${c.cuota} de ${c.cuotas}`),
+    ...fila(ver("prestamo_id") && !c.partes, "Préstamo", c.folio),
+    ...fila(c.cuotas && !c.partes, "Cuota", c.cuota && `${c.cuota} de ${c.cuotas}`),
     ...fila(ver("metodo_pago"), "Método", c.metodo),
     "raya",
     { t: `PAGO ${$$(c.monto)}`, estilo: "total" },
-    ...fila(ver("saldo_pendiente") && c.saldo != null, "Saldo restante", $$(c.saldo ?? 0)),
+    ...(c.partes ?? []).flatMap((p): Linea[] => [
+      { izq: [p.folio || "Crédito", p.cuotas && p.cuota && `cuota ${p.cuota} de ${p.cuotas}`].filter(Boolean).join(", "), der: $$(p.monto) },
+      ...fila(ver("saldo_pendiente") && p.saldo != null, "  Saldo", $$(p.saldo ?? 0)),
+    ]),
+    ...(c.partes ? ["raya" as const] : []),
+    ...fila(ver("saldo_pendiente") && c.saldo != null, c.partes ? "Saldo de estos créditos" : "Saldo restante", $$(c.saldo ?? 0)),
     ...fila(c.proxima, "Próximo pago", c.proxima && fmtDate(c.proxima)),
     "raya",
     ...fila(ver("cobrador"), "Cobró", d.cobrador),

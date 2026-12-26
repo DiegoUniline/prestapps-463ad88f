@@ -9,7 +9,7 @@ export function Hoja({ abierta, cerrar, titulo, detalle, children }: {
 }) {
   return (
     <Sheet open={abierta} onOpenChange={(o) => !o && cerrar()}>
-      <SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto rounded-t-3xl px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-5"
+      <SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto rounded-t-3xl px-4 sm:mx-auto sm:max-w-md pb-[calc(1rem+env(safe-area-inset-bottom))] pt-5"
         onOpenAutoFocus={(e) => e.preventDefault()}>
         <SheetHeader className="space-y-0.5 pr-8 text-left">
           <SheetTitle className="truncate text-lg">{titulo}</SheetTitle>
@@ -31,6 +31,18 @@ export function Ficha({ activa, onClick, children, className }: { activa: boolea
   );
 }
 
+export function SelectorCaja({ cajas, caja, setCaja }: { cajas: { id: string; nombre: string }[]; caja: string; setCaja: (id: string) => void }) {
+  if (cajas.length < 2) return null;
+  return (
+    <label className="mt-3 flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
+      Entra a la caja
+      <select value={caja} onChange={(e) => setCaja(e.target.value)} className="h-10 min-w-0 flex-1 rounded-xl border border-input bg-background px-2 text-sm text-foreground">
+        {cajas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+      </select>
+    </label>
+  );
+}
+
 function estado(p: Parada, hoy: string): { texto: string; clase: string } {
   if (p.cobradoHoy > 0) return { texto: `Cobrado hoy ${$$(p.cobradoHoy)}`, clase: "text-success" };
   if (p.visita) return { texto: `Visitado: ${MOTIVOS.find((m) => m.valor === p.visita!.resultado)?.texto ?? "registrado"}`, clase: "text-muted-foreground" };
@@ -45,21 +57,34 @@ function estado(p: Parada, hoy: string): { texto: string; clase: string } {
 }
 
 export function TarjetaParada({ p, hoy, km, numero, onCobrar, onVisita, onVer }: {
-  p: Parada; hoy: string; km?: number | null; numero?: number; onCobrar: () => void; onVisita: () => void; onVer: () => void;
+  p: Parada; hoy: string; km?: number | null; numero?: number; onCobrar: () => void; onVisita: () => void; onVer: (prestamoId: string) => void;
 }) {
   const e = estado(p, hoy);
   return (
     <article className="rounded-2xl border border-border/70 bg-card p-3.5">
-      <button type="button" onClick={onVer} className="flex w-full items-start justify-between gap-3 text-left">
+      <button type="button" onClick={() => onVer(p.creditos?.[0].id ?? p.id)} className="flex w-full items-start justify-between gap-3 text-left">
         <span className="min-w-0">
           <span className="block truncate text-[15px] font-bold">{numero ? `${numero}. ` : ""}{p.cliente}</span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-            {[km != null && textoDistancia(km), p.cuota && `Cuota ${p.cuota} de ${p.cuotas}`, p.direccion || p.ruta].filter(Boolean).join(" · ")}
+            {[km != null && textoDistancia(km), p.creditos ? `${p.creditos.length} créditos` : p.cuota && `Cuota ${p.cuota} de ${p.cuotas}`, p.direccion || p.ruta].filter(Boolean).join(" · ")}
           </span>
           <span className={cn("mt-1 block text-xs font-semibold", e.clase)}>{e.texto}</span>
         </span>
         <span className="kpi-num shrink-0 text-lg font-bold tabular-nums">{$$(montoSugerido(p, hoy))}</span>
       </button>
+      {p.creditos && (
+        <ul className="mt-2.5 divide-y divide-border/60 rounded-xl bg-muted/50 px-3">
+          {p.creditos.map((c) => (
+            <li key={c.id}>
+              <button type="button" onClick={() => onVer(c.id)} className="flex min-h-11 w-full items-center justify-between gap-3 py-1.5 text-left text-[13px]">
+                <span className="min-w-0"><span className="block truncate font-semibold">{c.folio}{c.cuota ? ` · Cuota ${c.cuota} de ${c.cuotas}` : ""}</span>
+                  <span className={cn("block truncate text-xs", estado(c, hoy).clase)}>{estado(c, hoy).texto}</span></span>
+                <span className="kpi-num shrink-0 font-semibold tabular-nums">{$$(montoSugerido(c, hoy))}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="mt-3 flex gap-2">
         {p.saldo > 0 && (
           <>

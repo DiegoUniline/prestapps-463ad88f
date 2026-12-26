@@ -11,7 +11,7 @@ import { isSuperAdmin } from "@/components/SuperAdminGuard";
 import {
   Menu, LayoutDashboard, ClipboardCheck, CreditCard, Users, Wallet,
   HandCoins, Bell, FileText, PieChart, CalendarCheck, Settings, UserCheck,
-  Building2, MessageSquare, Users2, Star, Receipt, Percent,
+  Building2, MessageSquare, Users2, Gauge, Star, Receipt, Percent,
   MapPin, ClipboardList, BookOpen, Cog, FileInput, ShieldCheck,
   RefreshCw, ScrollText, Route, LogOut, Moon, Sun, Landmark, type LucideIcon,
 } from "lucide-react";
@@ -48,6 +48,7 @@ const allMenuItems: { section: string; items: NavTab[] }[] = [
     items: [
       { title: "Clientes", url: "/clientes", icon: Users, roles: ["admin", "supervisor"] },
       { title: "CRM Cobranza", url: "/crm", icon: Users2, roles: ["admin", "supervisor"] },
+      { title: "Riesgo", url: "/riesgo", icon: Gauge, roles: ["admin", "supervisor"] },
       { title: "Lead Scoring", url: "/scoring", icon: Star, roles: ["admin", "supervisor"] },
       { title: "Alertas", url: "/alertas", icon: Bell, roles: ["admin", "supervisor"] },
       { title: "Mapa GPS", url: "/mapa-gps", icon: MapPin, roles: ["admin", "supervisor"] },

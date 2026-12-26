@@ -7,6 +7,8 @@ export interface ReciboDatos {
   cliente: string; dni: string | null; telefono: string | null; folio: string; fecha: string; metodo: string;
   monto: number; mora: number; interes: number; capital: number; descuento: number;
   cuotas_pagadas: number; num_cuotas: number; saldo: number;
+  /** Un cobro repartido entre varios créditos. */
+  creditos?: { folio: string; monto: number; saldo: number }[];
   proxima_fecha: string | null; proxima_monto: number | null; cobrador: string | null;
 }
 
@@ -99,8 +101,14 @@ export async function reciboPdf(d: ReciboDatos, cfg: TicketConfig = {}): Promise
   if (d.descuento > 0) fila("Descuento", $(d.descuento));
   if (ver("monto_recibido")) { y += 4; fila("Total pagado", $(d.monto), 14); }
   raya();
-  fila("Cuotas pagadas", `${d.cuotas_pagadas} de ${d.num_cuotas}`);
-  if (ver("saldo_pendiente")) fila("Saldo restante", $(d.saldo));
+  const varios = (d.creditos?.length ?? 0) > 1 ? d.creditos! : [];
+  for (const c of varios) {
+    fila(c.folio, $(c.monto));
+    if (ver("saldo_pendiente")) fila("Saldo", $(c.saldo), 10, normal);
+  }
+  if (varios.length) raya();
+  else fila("Cuotas pagadas", `${d.cuotas_pagadas} de ${d.num_cuotas}`);
+  if (ver("saldo_pendiente")) fila(varios.length ? "Saldo de estos créditos" : "Saldo restante", $(d.saldo));
   if (d.proxima_fecha) fila("Próximo vencimiento", `${d.proxima_fecha} · ${$(d.proxima_monto)}`);
   if (ver("cobrador")) fila("Cobrador", d.cobrador);
   raya();

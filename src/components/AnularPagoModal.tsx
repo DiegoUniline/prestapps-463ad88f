@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { AlertTriangle, Loader2, ShieldAlert } from "lucide-react";
 import { $$, errorMessage } from "@/lib/utils";
 import { rpc } from "@/lib/supabaseQuery";
@@ -33,11 +34,15 @@ export function AnularPagoModal({ open, onOpenChange, pago }: AnularPagoModalPro
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(false);
   const [isLastPago, setIsLastPago] = useState<boolean | null>(null);
+  /** Otros abonos vigentes registrados en el mismo cobro. */
+  const [grupo, setGrupo] = useState<{ id: string; otros: { prestamo_id: string; monto: number }[] } | null>(null);
+  const [todo, setTodo] = useState(true);
 
   // Validate that this is the last (most recent) active payment for the loan
   useEffect(() => {
     if (!open || !pago) {
       setIsLastPago(null);
+      setGrupo(null);
       return;
     }
     let cancelled = false;
@@ -54,7 +59,14 @@ export function AnularPagoModal({ open, onOpenChange, pago }: AnularPagoModalPro
           .limit(1)
           .maybeSingle();
 
+        const { data: g } = await supabase.from("pagos").select("grupo_id").eq("id", pago.id).maybeSingle();
+        const { data: otros } = g?.grupo_id
+          ? await supabase.from("pagos").select("prestamo_id, monto_recibido").eq("grupo_id", g.grupo_id).eq("anulado", false).neq("id", pago.id)
+          : { data: null };
+
         if (!cancelled) {
+          setGrupo(g?.grupo_id && otros?.length ? { id: g.grupo_id, otros: otros.map((o) => ({ prestamo_id: o.prestamo_id, monto: Number(o.monto_recibido) })) } : null);
+          setTodo(true);
           setIsLastPago(!error && data?.id === pago.id);
         }
       } catch {
@@ -67,6 +79,8 @@ export function AnularPagoModal({ open, onOpenChange, pago }: AnularPagoModalPro
   }, [open, pago?.id, pago?.prestamo_id]);
 
   if (!pago) return null;
+  const completo = todo ? grupo : null;
+  const importe = pago.monto_recibido + (completo?.otros.reduce((s, o) => s + o.monto, 0) ?? 0);
 
   const handleAnular = async () => {
     if (!motivo.trim()) {
@@ -88,8 +102,8 @@ export function AnularPagoModal({ open, onOpenChange, pago }: AnularPagoModalPro
           .select("saldo_actual, nombre")
           .eq("id", pago.caja_id)
           .single();
-        if (cajaData && Number(cajaData.saldo_actual) < pago.monto_recibido) {
-          toast.error(`Saldo insuficiente en caja "${cajaData.nombre}" (${$$(Number(cajaData.saldo_actual))}). No se puede anular un pago de ${$$(pago.monto_recibido)}`);
+        if (cajaData && Number(cajaData.saldo_actual) < importe) {
+          toast.error(`Saldo insuficiente en caja "${cajaData.nombre}" (${$$(Number(cajaData.saldo_actual))}). No se puede anular un pago de ${$$(importe)}`);
           setSaving(false);
           return;
         }
@@ -99,15 +113,13 @@ export function AnularPagoModal({ open, onOpenChange, pago }: AnularPagoModalPro
 
       // Single atomic RPC: reverses cuotas, marks pago, creates caja movement, updates cobrador
       // Untyped rpc(): generated Args declare p_user_id as optional string, but null is sent explicitly when there is no user
-      const { error: rpcErr } = await rpc("revertir_pago", {
-        p_pago_id: pago.id,
-        p_motivo: motivo.trim(),
-        p_user_id: user?.id || null,
-      });
+      const { error: rpcErr } = completo
+        ? await rpc("revertir_cobro", { p_grupo: completo.id, p_motivo: motivo.trim() })
+        : await rpc("revertir_pago", { p_pago_id: pago.id, p_motivo: motivo.trim(), p_user_id: user?.id || null });
       if (rpcErr) throw rpcErr;
 
-      invalidateFinanceQueries(queryClient, { prestamoId: pago.prestamo_id });
-      toast.success("Pago anulado correctamente");
+      invalidateFinanceQueries(queryClient, { prestamoId: [pago.prestamo_id, ...(completo?.otros.map((o) => o.prestamo_id) ?? [])] });
+      toast.success(completo ? `Cobro de ${$$(importe)} anulado` : "Pago anulado correctamente");
       onOpenChange(false);
       setMotivo("");
     } catch (err) {
@@ -161,6 +173,14 @@ export function AnularPagoModal({ open, onOpenChange, pago }: AnularPagoModalPro
                   {pago.aplicado_capital > 0 && <li>• Capital aplicado: {$$(pago.aplicado_capital)}</li>}
                 </ul>
               </div>
+
+              {grupo && (
+                <label className="flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 text-[13px]">
+                  <Checkbox checked={todo} onCheckedChange={(v) => setTodo(v === true)} className="mt-0.5" />
+                  <span><span className="font-medium">Anular el cobro completo de {$$(pago.monto_recibido + grupo.otros.reduce((s, o) => s + o.monto, 0))}</span>
+                    <span className="block text-muted-foreground">El cliente pagó {grupo.otros.length + 1} créditos en una sola operación.</span></span>
+                </label>
+              )}
 
               <div>
                 <Label className="text-[12px] uppercase tracking-wider text-muted-foreground">Motivo de anulación *</Label>

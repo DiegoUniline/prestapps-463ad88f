@@ -1,3 +1,5 @@
+import { RiesgoClienteCard } from "@/components/RiesgoClienteCard";
+import { semanasDe } from "@/lib/riesgo";
 import { useState, useMemo } from "react";
 import { invalidateFinanceQueries } from "@/lib/invalidateFinance";
 import { useNavigate } from "react-router-dom";
@@ -673,6 +675,11 @@ export default function NuevoPrestamoPage() {
         </Card>
 
         {/* RIGHT — Live preview */}
+        <div className="space-y-4">
+        {clienteId && !esInicial && tipoCuenta === "prestamo" && (
+          <RiesgoClienteCard key={clienteId} clienteId={clienteId} usarMonto={(n) => setMontoSolicitado(String(n))}
+            propuesta={{ monto, semanas: semanasDe(cuotas, frecuencia), interes: monto > 0 ? interesTotal / monto : 0 }} />
+        )}
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Vista previa de Amortización</CardTitle>
@@ -741,6 +748,7 @@ export default function NuevoPrestamoPage() {
             )}
           </CardContent>
         </Card>
+        </div>
       </div>
       {quickCreate && (
         <QuickCreateDialog

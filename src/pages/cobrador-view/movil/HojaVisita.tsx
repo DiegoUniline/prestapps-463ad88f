@@ -8,7 +8,8 @@ import { useUbicacion } from "@/hooks/useUbicacion";
 import { hoyNegocio, sumarDias } from "@/lib/fechaNegocio";
 import { comprimirImagen } from "@/lib/imagen";
 import { capturar } from "@/lib/cola";
-import { MOTIVOS, type Parada } from "@/lib/ruta";
+import { repartirPromesa } from "@/lib/reparto";
+import { montoSugerido, MOTIVOS, type Parada } from "@/lib/ruta";
 import { errorMessage } from "@/lib/utils";
 import { Ficha, Hoja } from "./piezas";
 
@@ -31,7 +32,7 @@ export function HojaVisita({ parada: p, cerrar }: { parada: Parada; cerrar: () =
   const [motivo, setMotivo] = useState("");
   const [fecha, setFecha] = useState(manana);
   const [otro, setOtro] = useState(false);
-  const [monto, setMonto] = useState(String(p.debe > 0 ? p.debe : p.cuotaMonto));
+  const [monto, setMonto] = useState(String(p.debe > 0 ? p.debe : p.creditos ? montoSugerido(p, hoy) : p.cuotaMonto));
   const [nota, setNota] = useState("");
   const [foto, setFoto] = useState<File | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -39,15 +40,21 @@ export function HojaVisita({ parada: p, cerrar }: { parada: Parada; cerrar: () =
   useEffect(() => () => { if (vista) URL.revokeObjectURL(vista); }, [vista]);
 
   const promete = motivo === "promesa_pago";
-  const listo = !!motivo && (!promete || (Number(monto) > 0 && fecha >= hoy));
+  const listo = !!motivo && (!promete || (Number(monto) > 0 && Number(monto) <= p.saldo + 0.005 && fecha >= hoy));
 
   const guardar = async () => {
     setGuardando(true);
     try {
+      // Con varios créditos la visita queda en todos; la promesa, en los que alcanza a cubrir.
+      const vigentes = p.creditos?.filter((c) => c.saldo > 0) ?? [];
+      const abonos = promete ? repartirPromesa(Number(monto), vigentes) : null;
+      const partes = vigentes.filter((c) => !abonos || abonos[c.id] > 0)
+        .map((c) => ({ p_prestamo_id: c.id, p_cuota_id: c.cuotaId, p_monto_promesa: abonos ? abonos[c.id] : null }));
       const { estado } = await capturar({
-        tipo: "visita", prestamoId: p.id, cliente: p.cliente, foto: foto ? await aBase64(await comprimirImagen(foto, 1280, 0.55)) : undefined,
+        tipo: "visita", prestamoId: partes[0]?.p_prestamo_id ?? p.id, cliente: p.cliente, foto: foto ? await aBase64(await comprimirImagen(foto, 1280, 0.55)) : undefined,
         args: {
-          p_cliente_id: p.clienteId || null, p_resultado: motivo, p_notas: nota || null, p_cuota_id: p.cuotaId,
+          ...(partes.length > 1 && { p_partes: partes }),
+          p_cliente_id: p.clienteId || null, p_resultado: motivo, p_notas: nota || null, p_cuota_id: partes.length ? partes[0].p_cuota_id : p.cuotaId,
           p_monto_promesa: promete ? Number(monto) : null, p_fecha_promesa: promete ? fecha : null,
           p_gps_lat: ubicacion?.lat ?? null, p_gps_lng: ubicacion?.lng ?? null, p_gps_precision: ubicacion?.precision ?? null,
           p_foto: foto ? `${empresaId}/${crypto.randomUUID()}.webp` : null,
@@ -64,7 +71,7 @@ export function HojaVisita({ parada: p, cerrar }: { parada: Parada; cerrar: () =
   };
 
   return (
-    <Hoja abierta cerrar={cerrar} titulo={p.cliente} detalle="¿Qué pasó en la visita?">
+    <Hoja abierta cerrar={cerrar} titulo={p.cliente} detalle={p.creditos ? `¿Qué pasó en la visita? Se anota en sus ${p.creditos.filter((c) => c.saldo > 0).length} créditos` : "¿Qué pasó en la visita?"}>
       <div className="grid grid-cols-2 gap-2">
         {MOTIVOS.map((m) => <Ficha key={m.valor} className="h-14" activa={motivo === m.valor} onClick={() => setMotivo(m.valor)}>{m.texto}</Ficha>)}
       </div>

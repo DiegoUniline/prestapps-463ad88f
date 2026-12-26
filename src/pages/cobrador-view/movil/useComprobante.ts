@@ -52,6 +52,6 @@ export function useComprobante() {
     if (impresoraLista() && ajustesImpresora().auto) void dar(c);
   }, [dar]);
 
-  return { dar, alCobrar, verbo: conBluetooth ? "Imprimir" : "Compartir" };
+  return { dar, alCobrar, texto: (c: CobroTicket) => textoTicket(lineas(c)), verbo: conBluetooth ? "Imprimir" : "Compartir" };
 }
 export type Comprobante = ReturnType<typeof useComprobante>;

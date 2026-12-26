@@ -28,7 +28,11 @@ export interface Parada {
   promesa: { fecha: string; monto: number } | null;
   visita: { resultado: string; hora: string } | null;
   cobradoHoy: number;
+  /** Solo cuando el cliente tiene varios créditos en la ruta (ver agrupar). */
+  creditos?: Parada[];
 }
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export type Grupo = "pendiente" | "promesa" | "listo" | null;
 
@@ -44,8 +48,37 @@ export function grupoDe(p: Parada, hoy: string): Grupo {
 
 /** Monto que se propone cobrar: lo prometido para hoy, lo que debe a la fecha o la cuota siguiente. */
 export function montoSugerido(p: Parada, hoy: string): number {
+  if (p.creditos) {
+    const tocan = p.creditos.filter((c) => grupoDe(c, hoy) === "pendiente");
+    return r2((tocan.length ? tocan : p.creditos.filter((c) => c.saldo > 0)).reduce((s, c) => s + montoSugerido(c, hoy), 0));
+  }
   if (p.promesa?.fecha === hoy) return Math.min(p.promesa.monto, p.saldo);
   return p.debe > 0 ? p.debe : p.cuotaMonto;
+}
+
+/** Una parada por cliente: quien tiene varios créditos se visita una sola vez. */
+export function agrupar(paradas: Parada[]): Parada[] {
+  const m = new Map<string, Parada[]>();
+  for (const p of paradas) {
+    const k = p.clienteId || p.id;
+    const l = m.get(k);
+    if (l) l.push(p); else m.set(k, [p]);
+  }
+  return [...m.values()].map((l) => {
+    if (l.length === 1) return l[0];
+    const creditos = [...l].sort((a, b) => b.atraso - a.atraso || b.debe - a.debe || a.id.localeCompare(b.id));
+    const suma = (k: "debe" | "saldo" | "mora" | "vencidas" | "cobradoHoy" | "cuotaMonto") => r2(creditos.reduce((s, c) => s + Number(c[k] || 0), 0));
+    const promesas = creditos.flatMap((c) => (c.promesa ? [c.promesa] : [])).sort((a, b) => a.fecha.localeCompare(b.fecha));
+    // Con algo que debe y no prometió, la promesa de otro crédito no lo saca de la ruta.
+    const promesa = promesas.length && creditos.every((c) => c.promesa || c.debe <= 0)
+      ? { fecha: promesas[0].fecha, monto: r2(promesas.filter((x) => x.fecha === promesas[0].fecha).reduce((s, x) => s + x.monto, 0)) } : null;
+    return {
+      ...creditos[0], creditos, promesa, id: l.map((c) => c.id).sort()[0],
+      debe: suma("debe"), saldo: suma("saldo"), mora: suma("mora"), vencidas: suma("vencidas"), cobradoHoy: suma("cobradoHoy"), cuotaMonto: suma("cuotaMonto"),
+      vence: creditos.flatMap((c) => (c.vence && c.saldo > 0 ? [c.vence] : [])).sort()[0] ?? null,
+      visita: creditos.find((c) => c.visita)?.visita ?? null,
+    };
+  });
 }
 
 export type Orden = "atraso" | "cercania" | "promesas";
@@ -118,22 +151,26 @@ export const enlaceWhatsApp = (tel: string) => {
 /** Cobro o visita que aún no llega al servidor. */
 export interface Movimiento { tipo: "pago" | "visita"; prestamoId: string; hechaEn: string; args: Record<string, unknown>; error?: string }
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
+/** Parte de un movimiento que le toca a cada crédito (un cobro o visita puede cubrir varios). */
+interface Parte { p_prestamo_id: string; p_monto?: number; p_monto_promesa?: number | null }
+const partesDe = (m: Movimiento) => m.args.p_partes as Parte[] | undefined;
+export const prestamosDe = (m: Movimiento) => partesDe(m)?.map((x) => x.p_prestamo_id) ?? [m.prestamoId];
 
 /** Cómo queda un préstamo con lo capturado en el teléfono y todavía sin subir. */
 export function proyectar(p: Parada, movimientos: Movimiento[], hoy = hoyNegocio()): Parada {
   return movimientos.reduce<Parada>((x, m) => {
-    if (m.prestamoId !== p.id) return x;
+    const args = partesDe(m) ? { ...m.args, ...partesDe(m)!.find((a) => a.p_prestamo_id === p.id) } as Record<string, unknown> : m.args;
+    if (!prestamosDe(m).includes(p.id)) return x;
     const esHoy = fechaNegocio(m.hechaEn) === hoy;
     if (m.tipo === "visita") {
-      const { p_resultado: resultado, p_fecha_promesa: fecha, p_monto_promesa: monto } = m.args;
+      const { p_resultado: resultado, p_fecha_promesa: fecha, p_monto_promesa: monto } = args;
       return {
         ...x,
         visita: esHoy ? { resultado: String(resultado), hora: m.hechaEn } : x.visita,
         promesa: resultado === "promesa_pago" && fecha ? { fecha: String(fecha), monto: Number(monto) } : x.promesa,
       };
     }
-    const monto = Number(m.args.p_monto);
+    const monto = Number(args.p_monto);
     const debe = Math.max(0, r2(x.debe - monto));
     const saldo = Math.max(0, r2(x.saldo - monto));
     return {

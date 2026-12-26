@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { useMetodosPagoActivos } from "@/hooks/useCatalogos";
 import { useUbicacion } from "@/hooks/useUbicacion";
 import { useAuthStore } from "@/stores/authStore";
 import { hoyNegocio } from "@/lib/fechaNegocio";
@@ -9,31 +8,24 @@ import { capturar } from "@/lib/cola";
 import type { CobroTicket } from "@/lib/ticket";
 import { montoSugerido, teclear, type Parada } from "@/lib/ruta";
 import { $$, cn, errorMessage } from "@/lib/utils";
-import { Ficha, Hoja } from "./piezas";
+import { Ficha, Hoja, SelectorCaja } from "./piezas";
+import { useCajaMetodo } from "./useCajaMetodo";
 import type { Comprobante } from "./useComprobante";
 
 const TECLAS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"];
-const CAJA = "cobro:caja";
-const SIN_CATALOGO = [{ id: "efectivo", nombre: "Efectivo" }];
-const guardada = () => { try { return localStorage.getItem(CAJA) || ""; } catch { return ""; } };
 
 export function HojaCobro({ parada: p, cajas, cerrar, masOpciones, comprobante }: {
   parada: Parada; cajas: { id: string; nombre: string }[]; cerrar: () => void; masOpciones: () => void; comprobante: Comprobante;
 }) {
   const user = useAuthStore((s) => s.user);
-  const { data: catalogo } = useMetodosPagoActivos();
-  const metodos = catalogo?.length ? catalogo : SIN_CATALOGO;
+  const { metodos, metodo, setMetodo, caja, setCaja, recordar } = useCajaMetodo(cajas);
   const { ubicacion } = useUbicacion();
   const hoy = hoyNegocio();
   const [texto, setTexto] = useState(() => String(Math.round(montoSugerido(p, hoy) * 100) / 100));
   // La primera tecla reemplaza el monto propuesto.
   const [tocado, setTocado] = useState(false);
-  const [elegido, setMetodo] = useState("");
-  const metodo = elegido || (metodos.find((m) => m.nombre === "Efectivo") ?? metodos[0]).nombre;
-  const [cajaElegida, setCaja] = useState(guardada);
   const [guardando, setGuardando] = useState(false);
 
-  const caja = cajas.some((c) => c.id === cajaElegida) ? cajaElegida : cajas[0]?.id || "";
   const monto = Number(texto) || 0;
   const demas = monto - p.saldo > 0.005;
 
@@ -58,7 +50,7 @@ export function HojaCobro({ parada: p, cajas, cerrar, masOpciones, comprobante }
           p_gps_lat: ubicacion?.lat ?? null, p_gps_lng: ubicacion?.lng ?? null, p_distribution: null, p_descuentos: null,
         },
       });
-      try { localStorage.setItem(CAJA, caja); } catch { /* sin almacenamiento */ }
+      recordar();
       const ticket: CobroTicket = {
         id: item.id, cliente: p.cliente, telefono: p.telefono, folio: p.folio, cuota: p.cuota, cuotas: p.cuotas, monto, metodo, hora: item.hechaEn,
         saldo: Math.max(0, Math.round((p.saldo - monto) * 100) / 100), porSubir: estado === "pendiente",
@@ -95,14 +87,7 @@ export function HojaCobro({ parada: p, cajas, cerrar, masOpciones, comprobante }
           <button key={t} type="button" aria-label={t === "⌫" ? "Borrar" : t} onClick={() => pulsar(t)} className="h-12 rounded-xl bg-muted/60 text-xl font-semibold active:bg-muted">{t}</button>
         ))}
       </div>
-      {cajas.length > 1 && (
-        <label className="mt-3 flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
-          Entra a la caja
-          <select value={caja} onChange={(e) => setCaja(e.target.value)} className="h-10 min-w-0 flex-1 rounded-xl border border-input bg-background px-2 text-sm text-foreground">
-            {cajas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-          </select>
-        </label>
-      )}
+      <SelectorCaja cajas={cajas} caja={caja} setCaja={setCaja} />
       <button type="button" disabled={guardando || monto <= 0 || demas || !caja || !metodo} onClick={confirmar}
         className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-bold text-primary-foreground disabled:opacity-50">
         {guardando && <Loader2 className="h-5 w-5 animate-spin" />}Confirmar {$$(monto)}

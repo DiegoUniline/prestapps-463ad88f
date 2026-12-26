@@ -24,7 +24,7 @@ export interface Jornada {
 export interface MiJornada {
   jornada: Jornada | null;
   ultima: Jornada | null;
-  cobros: { id: string; cliente: string; monto: number; metodo: string; hora: string }[];
+  cobros: { id: string; cliente: string; monto: number; metodo: string; hora: string; folio?: string | null; grupo?: string | null }[];
   enManoAntes: number;
   limites?: { tope: number | null; meta: number | null; enMano: number };
 }

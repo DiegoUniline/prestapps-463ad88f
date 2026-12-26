@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { borrar, cifrarJson, descifrarJson, esteEquipo, guardar, leerTodo, type Cifrado } from "@/lib/boveda";
 import { refrescarCobranzaPrestamo } from "@/lib/refrescarCobranza";
 import { invalidateFinanceQueries } from "@/lib/invalidateFinance";
-import { proyectar, type Parada } from "@/lib/ruta";
+import { prestamosDe, proyectar, type Parada } from "@/lib/ruta";
 import { rpc } from "@/lib/supabaseQuery";
 import { $$, errorMessage } from "@/lib/utils";
 import { procesarColaWhatsApp } from "@/lib/whatsappCola";
@@ -92,7 +92,7 @@ async function confirmar(p: Pendiente) {
   if (qc) {
     // La ruta en pantalla conserva el cobro mientras llega la respuesta fresca.
     for (const { queryKey, state } of qc.getQueryCache().findAll({ queryKey: ["ruta-hoy"] })) {
-      qc.setQueryData<Parada[]>(queryKey, (l) => l?.map((x) => (x.id === p.prestamoId ? proyectar(x, [p]) : x)), { updatedAt: state.dataUpdatedAt });
+      qc.setQueryData<Parada[]>(queryKey, (l) => l?.map((x) => proyectar(x, [p])), { updatedAt: state.dataUpdatedAt });
     }
   }
   poner((l) => l.filter((x) => x.id !== p.id));
@@ -100,9 +100,9 @@ async function confirmar(p: Pendiente) {
   if (!qc) return;
   if (p.tipo === "pago") {
     procesarColaWhatsApp();
-    invalidateFinanceQueries(qc, { prestamoId: p.prestamoId });
+    invalidateFinanceQueries(qc, { prestamoId: prestamosDe(p) });
   } else {
-    refrescarCobranzaPrestamo(qc, p.prestamoId);
+    prestamosDe(p).forEach((id) => refrescarCobranzaPrestamo(qc!, id));
     for (const k of ["crm-gestiones", "promesas", "cobranza-diaria"]) void qc.invalidateQueries({ queryKey: [k] });
   }
 }
@@ -137,7 +137,7 @@ export async function capturar(d: Pick<Pendiente, "tipo" | "prestamoId" | "clien
     if (!(e instanceof SinRespuesta)) {
       poner((l) => l.filter((x) => x.id !== item.id));
       await borrar("cola", item.id).catch(() => {});
-      if (qc) refrescarCobranzaPrestamo(qc, item.prestamoId);
+      if (qc) prestamosDe(item).forEach((id) => refrescarCobranzaPrestamo(qc!, id));
       throw e;
     }
     if (!enDisco) toast.warning("El teléfono no tiene espacio: no cierres la app hasta que vuelva la señal", { duration: 15000 });
@@ -198,7 +198,7 @@ export async function descartar(p: Pendiente) {
   if (!(await avisarRechazo(p, true).catch(() => false))) throw new Error("Necesitas conexión para descartarlo");
   poner((l) => l.filter((x) => x.id !== p.id));
   await borrar("cola", p.id);
-  if (qc) refrescarCobranzaPrestamo(qc, p.prestamoId);
+  if (qc) prestamosDe(p).forEach((id) => refrescarCobranzaPrestamo(qc!, id));
 }
 
 async function cargar(userId: string | null) {

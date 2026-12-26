@@ -69,6 +69,7 @@ const EmpresasPage = lazyPage(() => import("@/pages/EmpresasPage"));
 const SuperAdminBuroPage = lazyPage(() => import("@/pages/SuperAdminBuroPage"));
 const WhatsAppConfigPage = lazyPage(() => import("@/pages/WhatsAppConfigPage"));
 const CrmCobranzaPage = lazyPage(() => import("@/pages/CrmCobranzaPage"));
+const RiesgoPage = lazyPage(() => import("@/pages/RiesgoPage"));
 const LeadScoringPage = lazyPage(() => import("@/pages/LeadScoringPage"));
 const ComisionesPage = lazyPage(() => import("@/pages/ComisionesPage"));
 const MapaGPSPage = lazyPage(() => import("@/pages/MapaGPSPage"));
@@ -201,6 +202,7 @@ const App = () => (
               <Route path="/sa-buro" element={<SuperAdminGuard><LazyPage><SuperAdminBuroPage /></LazyPage></SuperAdminGuard>} />
               <Route path="/whatsapp" element={<RoleGuard allowed={["admin"]} module="whatsapp"><LazyPage><WhatsAppConfigPage /></LazyPage></RoleGuard>} />
               <Route path="/crm" element={<RoleGuard allowed={["admin", "supervisor"]} module="crm"><LazyPage><CrmCobranzaPage /></LazyPage></RoleGuard>} />
+              <Route path="/riesgo" element={<RoleGuard allowed={["admin", "supervisor"]} module="scoring"><LazyPage><RiesgoPage /></LazyPage></RoleGuard>} />
               <Route path="/scoring" element={<RoleGuard allowed={["admin", "supervisor"]} module="scoring"><LazyPage><LeadScoringPage /></LazyPage></RoleGuard>} />
               <Route path="/comisiones" element={<RoleGuard allowed={["admin"]} module="comisiones"><LazyPage><ComisionesPage /></LazyPage></RoleGuard>} />
               <Route path="/mapa-gps" element={<RoleGuard allowed={["admin", "supervisor"]} module="mapa_gps"><LazyPage><MapaGPSPage /></LazyPage></RoleGuard>} />

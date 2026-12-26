@@ -15,8 +15,9 @@ import { refrescarCobranzaPrestamo } from "@/lib/refrescarCobranza";
  */
 export function invalidateFinanceQueries(
   queryClient: QueryClient,
-  opts?: { prestamoId?: string }
+  opts?: { prestamoId?: string | string[] }
 ) {
+  const prestamos = [opts?.prestamoId ?? []].flat();
   // Cajas & kardex (all 4 keys + related)
   queryClient.invalidateQueries({ queryKey: ["cajas-all"] });
   queryClient.invalidateQueries({ queryKey: ["cajas-page"] });
@@ -53,18 +54,21 @@ export function invalidateFinanceQueries(
   queryClient.invalidateQueries({ queryKey: ["cobrador-pagos"] });
   queryClient.invalidateQueries({ queryKey: ["cobrador-resumen-semanal"] });
   queryClient.invalidateQueries({ queryKey: ["cobrador-perfil"] });
-  if (opts?.prestamoId) refrescarCobranzaPrestamo(queryClient, opts.prestamoId);
-  else {
+  prestamos.forEach((id) => refrescarCobranzaPrestamo(queryClient, id));
+  if (!prestamos.length) {
     queryClient.invalidateQueries({ queryKey: ["cobrador-cobranza"] });
     queryClient.invalidateQueries({ queryKey: ["ruta-hoy"] });
     queryClient.invalidateQueries({ queryKey: ["mi-jornada"] });
   }
   queryClient.invalidateQueries({ queryKey: ["cobranza-cuentas"] });
+  queryClient.invalidateQueries({ queryKey: ["cobranza-pagos-cliente"] });
+  queryClient.invalidateQueries({ queryKey: ["cliente-creditos"] });
+  queryClient.invalidateQueries({ queryKey: ["riesgo"] });
 
   // Per-prestamo if provided
-  if (opts?.prestamoId) {
-    queryClient.invalidateQueries({ queryKey: ["amortizacion", opts.prestamoId] });
-    queryClient.invalidateQueries({ queryKey: ["pagos", opts.prestamoId] });
-    queryClient.invalidateQueries({ queryKey: ["prestamo-detalle", opts.prestamoId] });
+  for (const id of prestamos) {
+    queryClient.invalidateQueries({ queryKey: ["amortizacion", id] });
+    queryClient.invalidateQueries({ queryKey: ["pagos", id] });
+    queryClient.invalidateQueries({ queryKey: ["prestamo-detalle", id] });
   }
 }

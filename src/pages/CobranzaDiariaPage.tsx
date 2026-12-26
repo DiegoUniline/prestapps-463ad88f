@@ -33,8 +33,8 @@ import {
 import { useNavigate } from "react-router-dom";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { PhotoLightbox } from "@/components/shared/PhotoLightbox";
-import { PagoModal } from "@/components/PagoModal";
 import { PromesaModal } from "@/components/PromesaModal";
+import { CobrarCliente } from "@/pages/cobrador-view/movil/CobrarCliente";
 import { VisitaModal } from "@/components/VisitaModal";
 
 // ── Weekly cut helpers ────────────────────────────────────────────
@@ -153,16 +153,6 @@ function useCobranzaDiaria(fecha: string, empresaId: string) {
   return useQuery(cobranzaOpts(fecha, empresaId));
 }
 
-function useCajasAll(empresaId: string) {
-  return useQuery({
-    queryKey: ["cajas-all", empresaId, "nombres"],
-    queryFn: async () => {
-      const { data } = await supabase.from("cajas").select("id, nombre").eq("empresa_id", empresaId).order("nombre");
-      return data || [];
-    },
-  });
-}
-
 // ── Status helpers ────────────────────────────────────────────────
 function getStatusIcon(item: CuotaDiaria) {
   if (item.pagada) return <CheckCircle2 className="h-4 w-4 text-success" />;
@@ -212,16 +202,9 @@ export default function CobranzaDiariaPage() {
     setExpandedGroups(new Set());
   };
 
-  // Payment modal state
-  const [pagoOpen, setPagoOpen] = useState(false);
-  const [pagoPrestamoId, setPagoPrestamoId] = useState("");
-  const [pagoCuotas, setPagoCuotas] = useState<React.ComponentProps<typeof PagoModal>["cuotasPendientes"]>([]);
-  const [pagoRutaId, setPagoRutaId] = useState<string | null>(null);
-  const [pagoCobradorId, setPagoCobradorId] = useState<string | null>(null);
-  const [pagoMontoInicial, setPagoMontoInicial] = useState<number | undefined>();
-
   // Promesa modal state
   const [promesaOpen, setPromesaOpen] = useState(false);
+  const [cobrarA, setCobrarA] = useState<{ id: string; nombre: string } | null>(null);
   const [promesaItem, setPromesaItem] = useState<CuotaDiaria | null>(null);
 
   // Visita modal state
@@ -247,7 +230,6 @@ export default function CobranzaDiariaPage() {
 
   const fechaStr = format(fecha, "yyyy-MM-dd");
   const { data: cuotas, isLoading } = useCobranzaDiaria(fechaStr, empresaId);
-  const { data: cajas } = useCajasAll(empresaId);
 
   // Extract unique rutas and cobradores
   const rutas = useMemo(() => {
@@ -309,43 +291,6 @@ export default function CobranzaDiariaPage() {
     const porcentaje = totalEsperado > 0 ? (cobrado / totalEsperado) * 100 : 0;
     return { total: filtered.length, cobradas, pendientes, porCobrar, cobrado, mora, porcentaje };
   }, [filtered]);
-
-  // Open PagoModal for a specific cuota
-  const openPago = async (item: CuotaDiaria) => {
-    // Fetch all pending cuotas for this prestamo
-    const { data } = await supabase
-      .from("amortizacion")
-      .select("id, num_cuota, saldo_mora, saldo_interes, saldo_capital, saldo_total, mora_pagada, interes_pagado, capital_pagado, status, fecha_vencimiento")
-      .eq("prestamo_id", item.prestamoId)
-      .neq("status", "Pagada")
-      .order("num_cuota");
-
-    setPagoPrestamoId(item.prestamoId);
-    setPagoCuotas((data || []).map((c) => ({
-      id: c.id,
-      num_cuota: c.num_cuota,
-      saldo_mora: Number(c.saldo_mora || 0),
-      saldo_interes: Number(c.saldo_interes || 0),
-      saldo_capital: Number(c.saldo_capital || 0),
-      saldo_total: Number(c.saldo_total || 0),
-      mora_pagada: Number(c.mora_pagada || 0),
-      interes_pagado: Number(c.interes_pagado || 0),
-      capital_pagado: Number(c.capital_pagado || 0),
-      status: c.status as string, // non-null: the .neq("status") filter excludes NULLs
-      fecha_vencimiento: c.fecha_vencimiento,
-    })));
-    setPagoRutaId(item.rutaId);
-    setPagoCobradorId(item.cobradorId);
-    setPagoMontoInicial(item.saldoTotal);
-    setPagoOpen(true);
-  };
-
-  const handlePagoClose = (open: boolean) => {
-    setPagoOpen(open);
-    if (!open) {
-      queryClient.invalidateQueries({ queryKey: ["cobranza-diaria", fechaStr] });
-    }
-  };
 
   // Date navigation
   const prevDay = () => setFecha((d) => addDays(d, -1));
@@ -525,7 +470,7 @@ export default function CobranzaDiariaPage() {
       <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
         {!cli.todasCobradas ? (
           <div className="flex items-center justify-center gap-1">
-            <Button size="sm" className="h-7 text-[11px] px-2.5" onClick={() => openEstadoCuenta(cli.clienteId, cli.clienteNombre)}>
+            <Button size="sm" className="h-7 text-[11px] px-2.5" onClick={() => setCobrarA({ id: cli.clienteId, nombre: cli.clienteNombre })}>
               <HandCoins className="h-3 w-3 mr-1" />Cobrar
             </Button>
             <Button variant="outline" size="icon" className="h-7 w-7" title="Visita" onClick={() => {
@@ -877,10 +822,7 @@ export default function CobranzaDiariaPage() {
                   <Button
                     size="sm"
                     className="h-9 text-[13px] flex-1 font-semibold gap-2"
-                    onClick={() => {
-                      const first = cli.cuotas.find((c) => !c.pagada);
-                      if (first) openPago(first);
-                    }}
+                    onClick={() => setCobrarA({ id: cli.clienteId, nombre: cli.clienteNombre })}
                   >
                     <HandCoins className="h-4 w-4" />Cobrar
                   </Button>
@@ -922,19 +864,7 @@ export default function CobranzaDiariaPage() {
         </>
       )}
 
-      {/* Payment Modal (direct from old flow, kept for backwards compat) */}
-      {pagoOpen && (
-        <PagoModal
-          open={pagoOpen}
-          onOpenChange={handlePagoClose}
-          prestamoId={pagoPrestamoId}
-          cuotasPendientes={pagoCuotas}
-          cajas={cajas || []}
-          rutaId={pagoRutaId}
-          cobradorId={pagoCobradorId}
-          montoInicial={pagoMontoInicial}
-        />
-      )}
+      {cobrarA && <CobrarCliente clienteId={cobrarA.id} nombre={cobrarA.nombre} cerrar={() => setCobrarA(null)} />}
 
       {/* Promesa Modal */}
       {promesaOpen && promesaItem && (

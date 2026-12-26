@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import type { ClienteInsert } from "@/types/cliente";
 import { $$, errorMessage } from "@/lib/utils";
 import { comprimirImagen } from "@/lib/imagen";
+import { RiesgoClienteCard } from "@/components/RiesgoClienteCard";
 import BuroCreditoSection from "@/components/BuroCreditoSection";
 
 // ── Hooks ────────────────────────────────────────────────────────
@@ -590,7 +591,10 @@ export default function ClienteDetallePage() {
         {/* ── Tab: Préstamos ───────────────────────────────── */}
         {!isNew && (
           <TabsContent value="prestamos">
-            <ClientePrestamosSection clienteId={id!} />
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+              <ClientePrestamosSection clienteId={id!} />
+              <RiesgoClienteCard clienteId={id!} />
+            </div>
           </TabsContent>
         )}
 
