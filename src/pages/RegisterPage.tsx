@@ -4,12 +4,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/utils";
-import { Eye, EyeOff, Building2, User, Mail, Lock, Phone, Sparkles } from "lucide-react";
-import logoFull from "@/assets/logo-full.png";
+import { AuthLayout } from "@/components/auth/AuthLayout";
+import { CampoContrasena } from "@/components/auth/CampoContrasena";
 
 const COUNTRY_CODES: { code: string; label: string; flag: string; digits: number[] }[] = [
   { code: "52", label: "México", flag: "🇲🇽", digits: [10] },
@@ -44,7 +43,6 @@ export default function RegisterPage() {
     lada_pais: "52",
   });
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState("");
 
@@ -152,181 +150,127 @@ export default function RegisterPage() {
   const update = (key: string, value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <div className="w-full max-w-md space-y-6">
-        <div className="text-center space-y-2">
-          <img src={logoFull} alt="PrestApp" className="mx-auto h-16 object-contain" />
-          <h1 className="text-2xl font-bold text-foreground">Crear Cuenta</h1>
-          <p className="text-muted-foreground text-sm">
-            Regístrate y obtén <span className="font-semibold text-primary">7 días gratis</span> para probar todas las funcionalidades
-          </p>
+    <AuthLayout
+      saludo="Crea tu cuenta y lleva"
+      resaltado="tu cartera de préstamos en orden"
+      descripcion="7 días gratis con acceso completo, sin tarjeta de crédito."
+      titulo="Crear cuenta"
+      subtitulo={<>Prueba gratis por <span className="font-semibold text-primary">7 días</span>, sin tarjeta.</>}
+    >
+      <form onSubmit={handleRegister} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="nombre_empresa" className="text-[13px]">Nombre de tu empresa *</Label>
+          <Input
+            id="nombre_empresa"
+            value={form.nombre_empresa}
+            onChange={(e) => update("nombre_empresa", e.target.value)}
+            placeholder="Mi Financiera S.A."
+            className="bg-card"
+            required
+          />
         </div>
 
-        <Card>
-          <CardHeader className="pb-4">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" />
-              Prueba Gratuita
-            </CardTitle>
-            <CardDescription>
-              Acceso completo durante 7 días. Sin tarjeta de crédito.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleRegister} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="nombre_empresa">Nombre de tu empresa *</Label>
-                <div className="relative">
-                  <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="nombre_empresa"
-                    value={form.nombre_empresa}
-                    onChange={(e) => update("nombre_empresa", e.target.value)}
-                    placeholder="Mi Financiera S.A."
-                    className="pl-10"
-                    required
-                  />
-                </div>
-              </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="nombre_completo" className="text-[13px]">Tu nombre completo *</Label>
+          <Input
+            id="nombre_completo"
+            value={form.nombre_completo}
+            onChange={(e) => update("nombre_completo", e.target.value)}
+            placeholder="Juan Pérez"
+            className="bg-card"
+            required
+          />
+        </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="nombre_completo">Tu nombre completo *</Label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="nombre_completo"
-                    value={form.nombre_completo}
-                    onChange={(e) => update("nombre_completo", e.target.value)}
-                    placeholder="Juan Pérez"
-                    className="pl-10"
-                    required
-                  />
-                </div>
-              </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="email" className="text-[13px]">Correo electrónico *</Label>
+          <Input
+            id="email"
+            type="email"
+            value={form.email}
+            onChange={(e) => update("email", e.target.value)}
+            placeholder="juan@miempresa.com"
+            className="bg-card"
+            required
+          />
+        </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="email">Correo electrónico *</Label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="email"
-                    type="email"
-                    value={form.email}
-                    onChange={(e) => update("email", e.target.value)}
-                    placeholder="juan@miempresa.com"
-                    className="pl-10"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label>WhatsApp (te enviaremos un código) *</Label>
-                <div className="flex gap-2">
-                  <Select value={form.lada_pais} onValueChange={(v) => update("lada_pais", v)}>
-                    <SelectTrigger className="w-[160px] shrink-0">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {COUNTRY_CODES.map((c) => (
-                        <SelectItem key={c.code} value={c.code}>
-                          <span className="flex items-center gap-1.5">
-                            <span>{c.flag}</span>
-                            <span>+{c.code}</span>
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <div className="relative flex-1">
-                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      id="telefono"
-                      value={form.telefono}
-                      onChange={(e) => update("telefono", e.target.value)}
-                      placeholder={`${expectedDigits} dígitos`}
-                      className="pl-10"
-                      inputMode="tel"
-                    />
-                  </div>
-                </div>
-                {form.telefono.trim() && !isPhoneValid && (
-                  <p className="text-xs text-destructive">
-                    {selectedCountry.flag} {selectedCountry.label} requiere {expectedDigits} dígitos (tienes {phoneDigitsOnly.length})
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="password">Contraseña *</Label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    value={form.password}
-                    onChange={(e) => update("password", e.target.value)}
-                    placeholder="Mínimo 6 caracteres"
-                    className="pl-10 pr-10"
-                    required
-                    minLength={6}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-
-              {otpSent && (
-                <div className="space-y-2 rounded-md border p-3">
-                  <Label htmlFor="otp">Código de verificación</Label>
-                  <Input
-                    id="otp"
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    placeholder="000000"
-                    inputMode="numeric"
-                    autoFocus
-                    className="text-center text-lg tracking-[0.5em]"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Lo enviamos por WhatsApp al +{form.lada_pais} {phoneDigitsOnly}.{" "}
-                    <button type="button" className="text-primary underline" onClick={() => { setOtpSent(false); setOtp(""); }}>
-                      Cambiar número / reenviar
-                    </button>
-                  </p>
-                </div>
-              )}
-
-              <Button type="submit" className="w-full gap-2" disabled={loading}>
-                {loading ? (
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary-foreground" />
-                ) : (
-                  <Sparkles className="h-4 w-4" />
-                )}
-                {loading ? (otpSent ? "Creando cuenta..." : "Enviando código...") : otpSent ? "Verificar y crear cuenta" : "Enviar código por WhatsApp"}
-              </Button>
-            </form>
-
-            <div className="mt-4 text-center text-sm text-muted-foreground">
-              ¿Ya tienes cuenta?{" "}
-              <Link to="/login" className="text-primary font-medium hover:underline">
-                Iniciar sesión
-              </Link>
+        <div className="space-y-1.5">
+          <Label htmlFor="telefono" className="text-[13px]">WhatsApp (te enviaremos un código) *</Label>
+          <div className="flex gap-2">
+            <Select value={form.lada_pais} onValueChange={(v) => update("lada_pais", v)}>
+              <SelectTrigger className="w-[116px] shrink-0 bg-card">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {COUNTRY_CODES.map((c) => (
+                  <SelectItem key={c.code} value={c.code}>
+                    <span className="flex items-center gap-1.5">
+                      <span>{c.flag}</span>
+                      <span>+{c.code}</span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="flex-1">
+              <Input
+                id="telefono"
+                value={form.telefono}
+                onChange={(e) => update("telefono", e.target.value)}
+                placeholder={`${expectedDigits} dígitos`}
+                className="bg-card"
+                inputMode="tel"
+              />
             </div>
-          </CardContent>
-        </Card>
-
-        <div className="text-center">
-          <p className="text-xs text-muted-foreground">
-            Al registrarte aceptas los términos de servicio y la política de privacidad.
-          </p>
+          </div>
+          {form.telefono.trim() && !isPhoneValid && (
+            <p className="text-xs text-destructive">
+              {selectedCountry.flag} {selectedCountry.label} requiere {expectedDigits} dígitos (tienes {phoneDigitsOnly.length})
+            </p>
+          )}
         </div>
+
+        <CampoContrasena
+          id="password" label="Contraseña *" autoComplete="new-password" placeholder="Mínimo 6 caracteres" minLength={6}
+          value={form.password} onChange={(v) => update("password", v)}
+        />
+
+        {otpSent && (
+          <div className="space-y-2 rounded-md border p-3">
+            <Label htmlFor="otp" className="text-[13px]">Código de verificación</Label>
+            <Input
+              id="otp"
+              value={otp}
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              placeholder="000000"
+              inputMode="numeric"
+              autoFocus
+              className="text-center text-lg tracking-[0.5em]"
+            />
+            <p className="text-xs text-muted-foreground">
+              Lo enviamos por WhatsApp al +{form.lada_pais} {phoneDigitsOnly}.{" "}
+              <button type="button" className="text-primary underline" onClick={() => { setOtpSent(false); setOtp(""); }}>
+                Cambiar número / reenviar
+              </button>
+            </p>
+          </div>
+        )}
+
+        <Button type="submit" className="w-full" disabled={loading}>
+          {loading ? (otpSent ? "Creando cuenta..." : "Enviando código...") : otpSent ? "Verificar y crear cuenta" : "Enviar código por WhatsApp"}
+        </Button>
+      </form>
+
+      <div className="space-y-3 text-center">
+        <p className="text-sm text-muted-foreground">
+          ¿Ya tienes cuenta?{" "}
+          <Link to="/login" className="font-semibold text-primary hover:underline">Entrar</Link>
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Al registrarte aceptas los términos de servicio y la política de privacidad.
+        </p>
       </div>
-    </div>
+    </AuthLayout>
   );
 }
