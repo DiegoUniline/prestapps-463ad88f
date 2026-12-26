@@ -1,3 +1,4 @@
+import { tarjetaFiltro } from "@/lib/tarjetaFiltro";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -49,13 +50,15 @@ export default function RiesgoPage() {
   const { data: d, isLoading, error, refetch } = useQuery({ queryKey: ["riesgo", "cartera", empresaId], queryFn: () => pedirRiesgo<RiesgoCartera>("riesgo_cartera"), staleTime: 60_000 });
   const [cobrar, setCobrar] = useState<CreditoEnRiesgo | null>(null);
   const [todos, setTodos] = useState(false);
+  const [pasados, setPasados] = useState(false);
 
   if (isLoading) return <div className="space-y-4"><Skeleton className="h-10 w-48" /><Skeleton className="h-28 w-full" /><Skeleton className="h-72 w-full" /></div>;
   if (error || !d) return <div className="py-16 text-center"><p className="text-sm font-semibold">No se pudo calcular el riesgo</p><Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>Reintentar</Button></div>;
 
   const { empresa: e, comprobacion: c } = d;
   const ocho = d.pasan.find((p) => p.dias === 8);
-  const lista = todos ? d.lista : d.lista.slice(0, 15);
+  const enLista = pasados ? d.lista.filter((x) => x.atraso > 30) : d.lista;
+  const lista = todos ? enLista : enLista.slice(0, 15);
   const cifras = [
     { t: "Por cobrar", v: $$(d.saldo), n: `${d.creditos} créditos` },
     { t: "En riesgo", v: $$(Math.round(d.enRiesgo)), n: "De pasar de 30 días de atraso en 6 meses" },
@@ -67,7 +70,7 @@ export default function RiesgoPage() {
       <PageHeader title="Riesgo" description="A quién atender primero y qué tan probable es que no te paguen a tiempo" />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {cifras.map((x) => (
-          <Card key={x.t}><CardContent className="p-4"><p className="text-xs text-muted-foreground">{x.t}</p><p className="kpi-num text-xl font-bold tabular-nums md:text-2xl">{x.v}</p><p className="text-[11px] text-muted-foreground">{x.n}</p></CardContent></Card>
+          <Card key={x.t} {...(x.t === "Ya pasó de 30 días" ? tarjetaFiltro(pasados, () => setPasados(!pasados)) : {})}><CardContent className="p-4"><p className="text-xs text-muted-foreground">{x.t}</p><p className="kpi-num text-xl font-bold tabular-nums md:text-2xl">{x.v}</p><p className="text-[11px] text-muted-foreground">{x.n}</p></CardContent></Card>
         ))}
       </div>
 
@@ -92,7 +95,7 @@ export default function RiesgoPage() {
                 ))}
               </ul>
             )}
-            {d.lista.length > lista.length && <Button variant="outline" size="sm" className="mt-3 w-full" onClick={() => setTodos(true)}>Ver los {d.lista.length}</Button>}
+            {enLista.length > lista.length && <Button variant="outline" size="sm" className="mt-3 w-full" onClick={() => setTodos(true)}>Ver los {enLista.length}</Button>}
           </CardContent>
         </Card>
 

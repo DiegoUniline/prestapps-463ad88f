@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { tarjetaFiltro } from "@/lib/tarjetaFiltro";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { rpc } from "@/lib/supabaseQuery";
 import { usePaginacion, PAGE_SIZE } from "@/hooks/usePaginacion";
@@ -51,17 +53,19 @@ export default function RenovacionPage() {
   const { empresaId } = useEmpresa();
   const navigate = useNavigate();
 
-  const [page, setPage] = usePaginacion(`${empresaId}`);
+  const [elegibles, setElegibles] = useState(false);
+  const [page, setPage] = usePaginacion(`${empresaId}|${elegibles}`);
 
   // Candidatos (progreso >= 50%) con score, elegibilidad y totales calculados en SQL; solo la página visible.
   const { data: resultado, isLoading, isFetching } = useQuery({
-    queryKey: ["renovacion-candidatos", empresaId, page],
+    queryKey: ["renovacion-candidatos", empresaId, page, elegibles],
     enabled: !!empresaId,
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const { data, error } = await rpc<RenovacionPagina>("renovacion_candidatos", {
         p_limit: PAGE_SIZE,
         p_offset: page * PAGE_SIZE,
+        ...(elegibles && { p_elegibles: true }),
       });
       if (error) throw error;
       return {
@@ -93,15 +97,15 @@ export default function RenovacionPage() {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card className="p-3">
+        <Card className="p-3" {...tarjetaFiltro(false, () => setElegibles(false))}>
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Candidatos</p>
           <p className="kpi-num text-xl font-bold">{resultado?.total ?? 0}</p>
         </Card>
-        <Card className="p-3">
+        <Card className="p-3" {...tarjetaFiltro(elegibles, () => setElegibles(!elegibles))}>
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Elegibles</p>
           <p className="kpi-num text-xl font-bold text-success">{resultado?.elegibles ?? 0}</p>
         </Card>
-        <Card className="p-3">
+        <Card className="p-3" {...tarjetaFiltro(elegibles, () => setElegibles(!elegibles))}>
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Colocación potencial</p>
           <p className="kpi-num text-xl font-bold text-primary">{$$(resultado?.colocacion ?? 0)}</p>
         </Card>
@@ -233,7 +237,7 @@ export default function RenovacionPage() {
           <PaginacionControles
             page={page}
             pageSize={PAGE_SIZE}
-            total={resultado?.total}
+            total={elegibles ? resultado?.elegibles : resultado?.total}
             onPageChange={setPage}
             isFetching={isFetching}
           />

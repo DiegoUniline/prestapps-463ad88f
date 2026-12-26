@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { filtraPor } from "@/lib/tarjetaFiltro";
 import type { QueryClient } from "@tanstack/react-query";
 import type { ContextoPrecarga } from "@/lib/precargar";
 import { useQuery, keepPreviousData, queryOptions } from "@tanstack/react-query";
@@ -11,16 +13,18 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CalendarCheck, Hash, DollarSign, AlertTriangle } from "lucide-react";
 import { cn, $$ } from "@/lib/utils";
-const paginaOpts = (empresaId: string, page: number) => queryOptions({
-  queryKey: ["promesas-all", empresaId, page],
+const paginaOpts = (empresaId: string, page: number, status = "todas") => queryOptions({
+  queryKey: ["promesas-all", empresaId, page, status],
   enabled: !!empresaId,
   placeholderData: keepPreviousData,
   queryFn: async () => {
     const [from, to] = pageRange(page);
-    const { data, error, count } = await supabase
+    let q = supabase
       .from("promesas_pago")
       .select(`id, fecha_prometida, monto_prometido, notas, status, prestamos!promesas_pago_prestamo_id_fkey ( clientes ( nombre_completo ) )`, { count: "exact" })
-      .eq("empresa_id", empresaId)
+      .eq("empresa_id", empresaId);
+    if (status !== "todas") q = q.eq("status", status as "Pendiente" | "Vencida");
+    const { data, error, count } = await q
       .order("fecha_prometida", { ascending: true })
       .order("id", { ascending: true })
       .range(from, to);
@@ -29,8 +33,8 @@ const paginaOpts = (empresaId: string, page: number) => queryOptions({
   },
 });
 
-function usePromesasPagina(empresaId: string, page: number) {
-  return useQuery(paginaOpts(empresaId, page));
+function usePromesasPagina(empresaId: string, page: number, status: string) {
+  return useQuery(paginaOpts(empresaId, page, status));
 }
 
 const resumenOpts = (empresaId: string) => queryOptions({
@@ -56,8 +60,9 @@ const statusBadge: Record<string, string> = {
 
 export default function PromesasPage() {
   const { empresaId } = useEmpresa();
-  const [page, setPage] = usePaginacion(`${empresaId}`);
-  const { data: pagina, isLoading, isFetching } = usePromesasPagina(empresaId, page);
+  const [status, setStatus] = useState("todas");
+  const [page, setPage] = usePaginacion(`${empresaId}|${status}`);
+  const { data: pagina, isLoading, isFetching } = usePromesasPagina(empresaId, page, status);
   const { data: resumen, isLoading: loadingResumen } = usePromesasResumen(empresaId);
   const promesas = pagina?.rows || [];
 
@@ -67,10 +72,10 @@ export default function PromesasPage() {
   const montoTotal = Number(resumen?.monto || 0);
 
   const kpis = [
-    { label: "Total Promesas", value: String(totalPromesas), icon: Hash, accent: "text-primary" },
-    { label: "Pendientes", value: String(pendientes), icon: CalendarCheck, accent: "text-warning" },
-    { label: "Vencidas", value: String(vencidas), icon: AlertTriangle, accent: "text-destructive" },
-    { label: "Monto Prometido", value: $$(montoTotal), icon: DollarSign, accent: "text-success" },
+    { label: "Total Promesas", value: String(totalPromesas), filtro: "todas", icon: Hash, accent: "text-primary" },
+    { label: "Pendientes", value: String(pendientes), filtro: "Pendiente", icon: CalendarCheck, accent: "text-warning" },
+    { label: "Vencidas", value: String(vencidas), filtro: "Vencida", icon: AlertTriangle, accent: "text-destructive" },
+    { label: "Monto Prometido", value: $$(montoTotal), filtro: "", icon: DollarSign, accent: "text-success" },
   ];
 
   return (
@@ -82,7 +87,7 @@ export default function PromesasPage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {kpis.map((k) => (
-          <div key={k.label} className="bg-card rounded-lg border border-border px-4 py-3 shadow-[0_1px_3px_0_hsl(0_0%_0%/0.04)]">
+          <div key={k.label} className="bg-card rounded-lg border border-border px-4 py-3 shadow-[0_1px_3px_0_hsl(0_0%_0%/0.04)]" {...(k.filtro ? filtraPor(status, k.filtro, "todas", setStatus) : {})}>
             <div className="flex items-center justify-between">
               <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{k.label}</p>
               <k.icon className={cn("h-4 w-4", k.accent)} />

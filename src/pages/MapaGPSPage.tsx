@@ -1,3 +1,4 @@
+import { filtraPor } from "@/lib/tarjetaFiltro";
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { $$, fmtDate } from "@/lib/utils";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
@@ -174,7 +175,7 @@ export default function MapaGPSPage() {
 
       {/* KPIs */}
       <div className="grid grid-cols-3 gap-3">
-        <Card className="p-3">
+        <Card className="p-3" {...filtraPor(filter, "clientes", "todos", setFilter)}>
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-blue-500" />
             <div>
@@ -183,7 +184,7 @@ export default function MapaGPSPage() {
             </div>
           </div>
         </Card>
-        <Card className="p-3">
+        <Card className="p-3" {...filtraPor(filter, "prestamos", "todos", setFilter)}>
           <div className="flex items-center gap-2">
             <CreditCard className="h-4 w-4 text-green-500" />
             <div>
@@ -192,7 +193,7 @@ export default function MapaGPSPage() {
             </div>
           </div>
         </Card>
-        <Card className="p-3">
+        <Card className="p-3" {...filtraPor(filter, "pagos", "todos", setFilter)}>
           <div className="flex items-center gap-2">
             <HandCoins className="h-4 w-4 text-red-500" />
             <div>

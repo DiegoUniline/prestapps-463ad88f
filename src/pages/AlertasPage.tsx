@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { filtraPor } from "@/lib/tarjetaFiltro";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEmpresa } from "@/contexts/EmpresaContext";
@@ -45,6 +46,7 @@ const SEVERIDAD_BADGE: Record<string, string> = {
 export default function AlertasPage() {
   const { empresaId } = useEmpresa();
   const navigate = useNavigate();
+  const [tipo, setTipo] = useState("todas");
 
   // Promesas incumplidas
   const { data: promesas, isLoading: loadingPromesas } = useQuery({
@@ -199,16 +201,16 @@ export default function AlertasPage() {
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <SummaryCard label="Promesas incumplidas" count={countByTipo("promesa_incumplida")} icon={XCircle} color="text-destructive" />
-        <SummaryCard label="Sin gestión (+7d)" count={countByTipo("sin_pago")} icon={AlertTriangle} color="text-orange-500" />
-        <SummaryCard label="Vencen mañana" count={countByTipo("vence_manana")} icon={Clock} color="text-primary" />
-        <SummaryCard label="Total alertas" count={alertas.length} icon={Bell} color="text-foreground" />
+        <SummaryCard filtro={filtraPor(tipo, "promesa_incumplida", "todas", setTipo)} label="Promesas incumplidas" count={countByTipo("promesa_incumplida")} icon={XCircle} color="text-destructive" />
+        <SummaryCard filtro={filtraPor(tipo, "sin_pago", "todas", setTipo)} label="Sin gestión (+7d)" count={countByTipo("sin_pago")} icon={AlertTriangle} color="text-orange-500" />
+        <SummaryCard filtro={filtraPor(tipo, "vence_manana", "todas", setTipo)} label="Vencen mañana" count={countByTipo("vence_manana")} icon={Clock} color="text-primary" />
+        <SummaryCard filtro={filtraPor(tipo, "todas", "todas", setTipo)} label="Total alertas" count={alertas.length} icon={Bell} color="text-foreground" />
       </div>
 
       {isLoading ? (
         <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}</div>
       ) : (
-        <Tabs defaultValue="todas">
+        <Tabs value={tipo} onValueChange={setTipo}>
           <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-4">
             <TabsTrigger value="todas">Todas ({alertas.length})</TabsTrigger>
             <TabsTrigger value="promesa_incumplida">Promesas ({countByTipo("promesa_incumplida")})</TabsTrigger>
@@ -254,9 +256,9 @@ export default function AlertasPage() {
   );
 }
 
-function SummaryCard({ label, count, icon: Icon, color }: { label: string; count: number; icon: LucideIcon; color: string }) {
+function SummaryCard({ label, count, icon: Icon, color, filtro }: { filtro: ReturnType<typeof filtraPor>; label: string; count: number; icon: LucideIcon; color: string }) {
   return (
-    <Card>
+    <Card {...filtro}>
       <CardContent className="p-3">
         <div className="flex items-center justify-between mb-1">
           <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</span>

@@ -113,7 +113,7 @@ Deno.serve(withCors(async (req) => {
           results.push({
             empresa_id: cfg.empresa_id,
             tipo: "dia_antes",
-            sent: data.sent || 0,
+            sent: data.encolados || 0,
             errors: data.errors || 0,
             total: data.total || 0,
           });
@@ -141,7 +141,7 @@ Deno.serve(withCors(async (req) => {
           results.push({
             empresa_id: cfg.empresa_id,
             tipo: "vencido",
-            sent: data.sent || 0,
+            sent: data.encolados || 0,
             errors: data.errors || 0,
             total: data.total || 0,
           });

@@ -1,3 +1,4 @@
+import { tarjetaFiltro } from "@/lib/tarjetaFiltro";
 import type { QueryClient } from "@tanstack/react-query";
 import type { ContextoPrecarga } from "@/lib/precargar";
 import { useState, useMemo } from "react";
@@ -111,6 +112,7 @@ export default function CajasPage() {
 
   const [cajasView, setCajasView] = useState<"table" | "cards">("table");
   const [tab, setTab] = useState<"activas" | "inactivas">("activas");
+  const [conMora, setConMora] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; nombre: string } | null>(null);
   const [confirmActivo, setConfirmActivo] = useState<{ id: string; nombre: string; activo: boolean } | null>(null);
 
@@ -264,7 +266,7 @@ export default function CajasPage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {kpis.map((k) => (
-          <div key={k.label} className="bg-card rounded-lg border border-border px-4 py-3 shadow-[0_1px_3px_0_hsl(0_0%_0%/0.04)]">
+          <div key={k.label} className="bg-card rounded-lg border border-border px-4 py-3 shadow-[0_1px_3px_0_hsl(0_0%_0%/0.04)]" {...(k.label.startsWith("En Mora") ? tarjetaFiltro(conMora, () => setConMora(!conMora)) : {})}>
             <div className="flex items-center justify-between">
               <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{k.label}</p>
               <k.icon className={cn("h-4 w-4", k.accent)} />
@@ -314,7 +316,7 @@ export default function CajasPage() {
                 Array.from({ length: 3 }).map((_, i) => (
                   <TableRow key={i}><TableCell colSpan={9}><Skeleton className="h-8 w-full" /></TableCell></TableRow>
                 ))
-              ) : cajasFiltradas.map((c) => {
+              ) : cajasFiltradas.filter((c) => !conMora || (byCaja[c.id]?.enMora ?? 0) > 0).map((c) => {
                 const cs = byCaja[c.id] || { activos: 0, colocado: 0, totalPagar: 0, porCobrar: 0, gananciaProyectada: 0, enMora: 0, moraTotal: 0 };
                 return (
                   <TableRow
@@ -379,7 +381,7 @@ export default function CajasPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {isLoading ? (
             Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-lg" />)
-          ) : cajasFiltradas.map((c) => {
+          ) : cajasFiltradas.filter((c) => !conMora || (byCaja[c.id]?.enMora ?? 0) > 0).map((c) => {
             const cs = byCaja[c.id] || { activos: 0, colocado: 0, totalPagar: 0, porCobrar: 0, gananciaProyectada: 0, enMora: 0, moraTotal: 0 };
             return (
               <div

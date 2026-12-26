@@ -874,14 +874,14 @@ BEGIN
   RETURN v_pre || lpad(v::text, 4, '0');
 END $function$;
 
-CREATE FUNCTION public.notif_emit_admins(p_empresa_id uuid, p_tipo text, p_titulo text, p_mensaje text, p_link text)
+CREATE FUNCTION public.notif_emit_admins(p_empresa_id uuid, p_titulo text, p_mensaje text, p_tipo text, p_link text)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $function$
 BEGIN
   INSERT INTO public.notificaciones (empresa_id, user_id, tipo, titulo, mensaje, link)
   SELECT p_empresa_id, p.id, p_tipo, p_titulo, p_mensaje, p_link
     FROM public.profiles p
    WHERE p.empresa_id = p_empresa_id
-     AND EXISTS (SELECT 1 FROM public.user_roles ur WHERE ur.user_id = p.id AND ur.role = 'admin');
+     AND EXISTS (SELECT 1 FROM public.user_roles ur WHERE ur.user_id = p.id AND ur.role IN ('admin', 'supervisor'));
 END $function$;
 
 CREATE FUNCTION public.notif_cleanup()

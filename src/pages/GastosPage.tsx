@@ -1,3 +1,4 @@
+import { filtraPor } from "@/lib/tarjetaFiltro";
 import { useState } from "react";
 import { invalidateFinanceQueries } from "@/lib/invalidateFinance";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
@@ -167,7 +168,7 @@ export default function GastosPage() {
 
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="border rounded-lg p-3 bg-card">
+        <div className="border rounded-lg p-3 bg-card" {...filtraPor(filtroCategoria, "todos", "todos", setFiltroCategoria)}>
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Total Gastos</p>
           <p className="kpi-num text-2xl font-bold mt-1">{$$(totalGastos)}</p>
         </div>
@@ -189,7 +190,7 @@ export default function GastosPage() {
       {porCategoria.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {porCategoria.map(([cat, total]) => (
-            <div key={cat} className="flex items-center gap-1.5 border rounded-md px-2.5 py-1 bg-card text-[12px]">
+            <div key={cat} className="flex items-center gap-1.5 border rounded-md px-2.5 py-1 bg-card text-[12px]" {...filtraPor(filtroCategoria, cat, "todos", setFiltroCategoria)}>
               <span className="font-medium">{cat}</span>
               <span className="text-muted-foreground">{$$(total)}</span>
             </div>

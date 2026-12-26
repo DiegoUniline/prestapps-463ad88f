@@ -1,3 +1,4 @@
+import { filtraPor } from "@/lib/tarjetaFiltro";
 import type { QueryClient } from "@tanstack/react-query";
 import type { ContextoPrecarga } from "@/lib/precargar";
 import { miniatura } from "@/lib/imagen";
@@ -261,36 +262,44 @@ export default function CobranzaDiariaPage() {
   }, [cuotas, role, roleRutaIds, roleCobradorId]);
 
   // Filter
-  const filtered = useMemo(() => {
-    return roleCuotas.filter((c) => {
+  const [filtered, sinEstado, sinRuta] = useMemo(() => {
+    const deRuta = (c: CuotaDiaria) => filtroRuta === "todas" || (c.rutaId || "sin-ruta") === filtroRuta;
+    const deEstado = (c: CuotaDiaria) => {
+      if (filtroEstado === "cobradas") return c.pagada;
+      if (filtroEstado === "pendientes") return !c.pagada;
+      if (filtroEstado === "vencidas") return !c.pagada && c.diasAtraso > 0;
+      if (filtroEstado === "prometidas") return c.status === "Prometida";
+      if (filtroEstado === "abonos") return c.pagada || c.status === "Parcial";
+      if (filtroEstado === "mora") return c.saldoMora > 0;
+      return true;
+    };
+    const base = roleCuotas.filter((c) => {
       if (!showVencidas && c.fechaVencimiento < fechaStr && !c.pagada) return false;
       if (search) {
         const q = search.toLowerCase();
         if (!c.clienteNombre.toLowerCase().includes(q) && !c.prestamoId.slice(0, 8).includes(q)) return false;
       }
-      if (filtroRuta !== "todas" && c.rutaId !== filtroRuta) return false;
       if (filtroCobrador !== "todos" && c.cobradorId !== filtroCobrador) return false;
-      if (filtroEstado === "cobradas" && !c.pagada) return false;
-      if (filtroEstado === "pendientes" && c.pagada) return false;
-      if (filtroEstado === "vencidas" && (c.pagada || c.diasAtraso === 0)) return false;
-      if (filtroEstado === "prometidas" && c.status !== "Prometida") return false;
       return true;
     });
+    // Las tarjetas siguen mostrando las demás opciones: las de estado no se filtran por estado ni las de ruta por ruta.
+    const porRuta = base.filter(deRuta);
+    return [porRuta.filter(deEstado), porRuta, base.filter(deEstado)];
   }, [roleCuotas, search, filtroRuta, filtroCobrador, filtroEstado, showVencidas, fechaStr]);
 
   // KPIs
   const kpis = useMemo(() => {
-    if (!filtered.length) return { total: 0, cobradas: 0, pendientes: 0, porCobrar: 0, cobrado: 0, mora: 0, porcentaje: 0 };
-    const cobradas = filtered.filter((c) => c.pagada).length;
-    const pendientes = filtered.filter((c) => !c.pagada).length;
-    const porCobrar = filtered.filter((c) => !c.pagada).reduce((s, c) => s + c.saldoTotal, 0);
-    const cobrado = filtered.filter((c) => c.pagada).reduce((s, c) => s + c.capitalInteres, 0) +
-      filtered.filter((c) => c.status === "Parcial").reduce((s, c) => s + c.montoPagado, 0);
-    const mora = filtered.reduce((s, c) => s + c.saldoMora, 0);
+    if (!sinEstado.length) return { total: 0, cobradas: 0, pendientes: 0, porCobrar: 0, cobrado: 0, mora: 0, porcentaje: 0 };
+    const cobradas = sinEstado.filter((c) => c.pagada).length;
+    const pendientes = sinEstado.filter((c) => !c.pagada).length;
+    const porCobrar = sinEstado.filter((c) => !c.pagada).reduce((s, c) => s + c.saldoTotal, 0);
+    const cobrado = sinEstado.filter((c) => c.pagada).reduce((s, c) => s + c.capitalInteres, 0) +
+      sinEstado.filter((c) => c.status === "Parcial").reduce((s, c) => s + c.montoPagado, 0);
+    const mora = sinEstado.reduce((s, c) => s + c.saldoMora, 0);
     const totalEsperado = porCobrar + cobrado;
     const porcentaje = totalEsperado > 0 ? (cobrado / totalEsperado) * 100 : 0;
-    return { total: filtered.length, cobradas, pendientes, porCobrar, cobrado, mora, porcentaje };
-  }, [filtered]);
+    return { total: sinEstado.length, cobradas, pendientes, porCobrar, cobrado, mora, porcentaje };
+  }, [sinEstado]);
 
   // Date navigation
   const prevDay = () => setFecha((d) => addDays(d, -1));
@@ -300,16 +309,16 @@ export default function CobranzaDiariaPage() {
 
   // Group by ruta for summary
   const byRuta = useMemo(() => {
-    const map: Record<string, { nombre: string; total: number; cobradas: number; pendientes: number; montoPendiente: number; montoCobrado: number }> = {};
-    for (const c of filtered) {
+    const map: Record<string, { id: string; nombre: string; total: number; cobradas: number; pendientes: number; montoPendiente: number; montoCobrado: number }> = {};
+    for (const c of sinRuta) {
       const key = c.rutaId || "sin-ruta";
-      if (!map[key]) map[key] = { nombre: c.ruta, total: 0, cobradas: 0, pendientes: 0, montoPendiente: 0, montoCobrado: 0 };
+      if (!map[key]) map[key] = { id: key, nombre: c.ruta, total: 0, cobradas: 0, pendientes: 0, montoPendiente: 0, montoCobrado: 0 };
       map[key].total++;
       if (c.pagada) { map[key].cobradas++; map[key].montoCobrado += c.capitalInteres; }
       else { map[key].pendientes++; map[key].montoPendiente += c.saldoTotal; }
     }
     return Object.values(map).sort((a, b) => b.montoPendiente - a.montoPendiente);
-  }, [filtered]);
+  }, [sinRuta]);
 
   // Group by client for the main view
   interface ClienteAgrupado {
@@ -543,14 +552,14 @@ export default function CobranzaDiariaPage() {
         {showKpis && (
           <div className="grid grid-cols-3 gap-2 mt-2">
             {[
-              { label: "Cobrado", value: $$(kpis.cobrado), color: "text-success" },
-              { label: "Por Cobrar", value: $$(kpis.porCobrar), color: "text-destructive" },
-              { label: "Eficiencia", value: `${kpis.porcentaje.toFixed(1)}%`, color: "text-primary" },
-              { label: "Pendientes", value: kpis.pendientes, color: "text-warning" },
-              { label: "Mora", value: $$(kpis.mora), color: "text-destructive" },
-              { label: "Cobradas", value: kpis.cobradas, color: "text-success" },
+              { label: "Cobrado", value: $$(kpis.cobrado), filtro: "abonos", color: "text-success" },
+              { label: "Por Cobrar", value: $$(kpis.porCobrar), filtro: "pendientes", color: "text-destructive" },
+              { label: "Eficiencia", value: `${kpis.porcentaje.toFixed(1)}%`, filtro: "", color: "text-primary" },
+              { label: "Pendientes", value: kpis.pendientes, filtro: "pendientes", color: "text-warning" },
+              { label: "Mora", value: $$(kpis.mora), filtro: "mora", color: "text-destructive" },
+              { label: "Cobradas", value: kpis.cobradas, filtro: "cobradas", color: "text-success" },
             ].map((kpi) => (
-              <div key={kpi.label} className="bg-card border rounded-lg p-2 text-center">
+              <div key={kpi.label} className="bg-card border rounded-lg p-2 text-center" {...(kpi.filtro ? filtraPor(filtroEstado, kpi.filtro, "todos", setFiltroEstado) : {})}>
                 <p className="text-[9px] uppercase tracking-wider text-muted-foreground font-medium">{kpi.label}</p>
                 <p className={cn("text-sm font-bold", kpi.color)}>{kpi.value}</p>
               </div>
@@ -562,15 +571,15 @@ export default function CobranzaDiariaPage() {
       {/* Desktop KPI Cards */}
       <div className="hidden md:grid grid-cols-4 lg:grid-cols-7 gap-2 md:gap-3">
         {[
-          { label: "Total Cuotas", value: kpis.total, icon: Users, color: "text-foreground" },
-          { label: "Cobradas", value: kpis.cobradas, icon: CheckCircle2, color: "text-success" },
-          { label: "Pendientes", value: kpis.pendientes, icon: Clock, color: "text-warning" },
-          { label: "Por Cobrar", value: $$(kpis.porCobrar), icon: DollarSign, color: "text-destructive" },
-          { label: "Cobrado", value: $$(kpis.cobrado), icon: HandCoins, color: "text-success" },
-          { label: "Mora", value: $$(kpis.mora), icon: AlertTriangle, color: "text-destructive" },
-          { label: "Eficiencia", value: `${kpis.porcentaje.toFixed(1)}%`, icon: TrendingUp, color: "text-primary" },
+          { label: "Total Cuotas", value: kpis.total, filtro: "todos", icon: Users, color: "text-foreground" },
+          { label: "Cobradas", value: kpis.cobradas, filtro: "cobradas", icon: CheckCircle2, color: "text-success" },
+          { label: "Pendientes", value: kpis.pendientes, filtro: "pendientes", icon: Clock, color: "text-warning" },
+          { label: "Por Cobrar", value: $$(kpis.porCobrar), filtro: "pendientes", icon: DollarSign, color: "text-destructive" },
+          { label: "Cobrado", value: $$(kpis.cobrado), filtro: "abonos", icon: HandCoins, color: "text-success" },
+          { label: "Mora", value: $$(kpis.mora), filtro: "mora", icon: AlertTriangle, color: "text-destructive" },
+          { label: "Eficiencia", value: `${kpis.porcentaje.toFixed(1)}%`, filtro: "", icon: TrendingUp, color: "text-primary" },
         ].map((kpi) => (
-          <Card key={kpi.label} className="border-border/60">
+          <Card key={kpi.label} className="border-border/60" {...(kpi.filtro ? filtraPor(filtroEstado, kpi.filtro, "todos", setFiltroEstado) : {})}>
             <CardContent className="p-2.5 md:p-3">
               <div className="flex items-center justify-between mb-0.5 md:mb-1">
                 <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">{kpi.label}</span>
@@ -613,6 +622,8 @@ export default function CobranzaDiariaPage() {
             { value: "cobradas", label: "Cobradas" },
             { value: "vencidas", label: "Vencidas" },
             { value: "prometidas", label: "Prometidas" },
+            { value: "abonos", label: "Con abono" },
+            { value: "mora", label: "Con mora" },
           ]}
           value={filtroEstado}
           onValueChange={setFiltroEstado}
@@ -645,6 +656,9 @@ export default function CobranzaDiariaPage() {
               { value: "pendientes", label: "Pendientes" },
               { value: "cobradas", label: "Cobradas" },
               { value: "vencidas", label: "Vencidas" },
+              { value: "prometidas", label: "Prometidas" },
+              { value: "abonos", label: "Con abono" },
+              { value: "mora", label: "Con mora" },
             ]}
             value={filtroEstado}
             onValueChange={setFiltroEstado}
@@ -655,12 +669,12 @@ export default function CobranzaDiariaPage() {
       </div>
 
       {/* Summary by Route */}
-      {byRuta.length > 1 && (
+      {(byRuta.length > 1 || filtroRuta !== "todas") && (
         <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-3">
           {byRuta.map((r) => {
             const pct = r.total > 0 ? (r.cobradas / r.total) * 100 : 0;
             return (
-              <Card key={r.nombre} className="border-border/60">
+              <Card key={r.id} className="border-border/60" {...filtraPor(filtroRuta, r.id, "todas", setFiltroRuta)}>
                 <CardContent className="p-3">
                   <p className="text-[12px] font-semibold truncate">{r.nombre}</p>
                   <div className="flex items-center justify-between mt-1">

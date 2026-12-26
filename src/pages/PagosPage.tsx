@@ -1,3 +1,4 @@
+import { tarjetaFiltro } from "@/lib/tarjetaFiltro";
 import type { QueryClient } from "@tanstack/react-query";
 import type { ContextoPrecarga } from "@/lib/precargar";
 import React, { useState, useMemo, useEffect, type ComponentProps } from "react";
@@ -71,6 +72,7 @@ interface PagosFiltros {
   rutas: string[];
   desde: string | null;
   hasta: string | null;
+  con_mora?: true;
   sort_key: string | null;
   sort_dir: "asc" | "desc" | null;
 }
@@ -293,17 +295,19 @@ export default function PagosPage() {
   };
 
   const debouncedSearch = useDebouncedValue(search, 300);
+  const [conMora, setConMora] = useState(false);
   const filtros = useMemo<PagosFiltros>(() => ({
     search: debouncedSearch || null,
     metodos: [...selMetodo],
     cajas: [...selCaja],
     rutas: [...selRuta],
+    ...(conMora && { con_mora: true as const }),
     // Días de negocio (México) inclusivos: el servidor filtra [desde 00:00, hasta + 1 día).
     desde: regDesde ? format(regDesde, "yyyy-MM-dd") : null,
     hasta: regHasta ? format(regHasta, "yyyy-MM-dd") : null,
     sort_key: sortKey && sortDir ? sortKey : null,
     sort_dir: sortKey && sortDir ? sortDir : null,
-  }), [debouncedSearch, selMetodo, selCaja, selRuta, regDesde, regHasta, sortKey, sortDir]);
+  }), [debouncedSearch, conMora, selMetodo, selCaja, selRuta, regDesde, regHasta, sortKey, sortDir]);
   const [page, setPage] = useState(0);
   const filtrosKey = JSON.stringify(filtros);
   useEffect(() => { setPage(0); }, [filtrosKey]);
@@ -503,7 +507,8 @@ export default function PagosPage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {kpis.map((k) => (
-          <div key={k.label} className="bg-card rounded-lg border border-border px-4 py-3 shadow-[0_1px_3px_0_hsl(0_0%_0%/0.04)]">
+          <div key={k.label} className="bg-card rounded-lg border border-border px-4 py-3 shadow-[0_1px_3px_0_hsl(0_0%_0%/0.04)]"
+            {...(k.label === "Aplicado a Mora" ? tarjetaFiltro(conMora, () => setConMora(!conMora)) : k.label === "Total Pagos" ? tarjetaFiltro(false, () => setConMora(false)) : {})}>
             <div className="flex items-center justify-between">
               <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{k.label}</p>
               <k.icon className={cn("h-4 w-4", k.accent)} />

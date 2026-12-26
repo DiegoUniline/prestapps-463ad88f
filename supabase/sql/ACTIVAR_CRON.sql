@@ -31,7 +31,7 @@ SELECT cron.schedule('billing-notifications-9am','0 15 * * *',$job$
     body := '{}'::jsonb
   ) AS request_id;
   $job$);
-SELECT cron.schedule('whatsapp-cola','*/5 * * * *',$job$
+SELECT cron.schedule('whatsapp-cola','* * * * *',$job$
     SELECT net.http_post(
       url := 'https://daxhtnqvvyfbsvyktdnk.supabase.co/functions/v1/whatsapp-sender',
       headers := jsonb_build_object(

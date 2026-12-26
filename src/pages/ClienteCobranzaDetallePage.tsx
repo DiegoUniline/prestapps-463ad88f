@@ -1,3 +1,4 @@
+import { tarjetaFiltro } from "@/lib/tarjetaFiltro";
 import { useState, useMemo, type ComponentProps } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -269,6 +270,11 @@ export default function ClienteCobranzaDetallePage() {
   // Visita modal
   const [visitaOpen, setVisitaOpen] = useState(false);
 
+  const verCuotas = (v: "pendientes" | "vencidas") => {
+    const activa = vistaActiva === "cuotas" && filtroCuota === v;
+    return tarjetaFiltro(activa, () => { setVistaActiva("cuotas"); setFiltroCuota(activa ? "todas" : v); });
+  };
+
   // ── Computed ──
   const totales = useMemo(() => {
     if (!cuentas?.length) return { saldo: 0, mora: 0, cuentas: 0, alCorriente: 0, cuotasVencidas: 0, totalAbonado: 0, totalPrestado: 0, totalAPagar: 0, liquidacion: 0, cuotasTotales: 0, cuotasPagadas: 0, proximaCuota: null as Cuota | null, proximaFecha: "", proximoMonto: 0 };
@@ -435,7 +441,7 @@ export default function ClienteCobranzaDetallePage() {
             </div>
 
             {/* Total Abonado */}
-            <div className="bg-background rounded-lg p-3 border border-success/30">
+            <div className="bg-background rounded-lg p-3 border border-success/30" {...tarjetaFiltro(vistaActiva === "pagos", () => setVistaActiva(vistaActiva === "pagos" ? "cuotas" : "pagos"))}>
               <div className="flex items-center gap-1.5 mb-1">
                 <Receipt className="h-3 w-3 text-success" />
                 <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Ha Abonado</span>
@@ -445,7 +451,7 @@ export default function ClienteCobranzaDetallePage() {
             </div>
 
             {/* Deuda Pendiente */}
-            <div className="bg-background rounded-lg p-3 border border-destructive/30">
+            <div className="bg-background rounded-lg p-3 border border-destructive/30" {...verCuotas("pendientes")}>
               <div className="flex items-center gap-1.5 mb-1">
                 <DollarSign className="h-3 w-3 text-destructive" />
                 <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Debe</span>
@@ -455,7 +461,7 @@ export default function ClienteCobranzaDetallePage() {
             </div>
 
             {/* Mora */}
-            <div className={cn("bg-background rounded-lg p-3 border", totales.mora > 0 ? "border-destructive/50 bg-destructive/5" : "")}>
+            <div className={cn("bg-background rounded-lg p-3 border", totales.mora > 0 ? "border-destructive/50 bg-destructive/5" : "")} {...verCuotas("vencidas")}>
               <div className="flex items-center gap-1.5 mb-1">
                 <AlertTriangle className="h-3 w-3 text-destructive" />
                 <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Mora</span>

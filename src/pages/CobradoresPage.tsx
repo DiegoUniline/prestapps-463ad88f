@@ -1,3 +1,4 @@
+import { filtraPor } from "@/lib/tarjetaFiltro";
 import { useState, useMemo } from "react";
 import { invalidateFinanceQueries } from "@/lib/invalidateFinance";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -100,6 +101,7 @@ export default function CobradoresPage() {
   const { data: cajas = [] } = useCajas(empresaId);
 
   const [search, setSearch] = useState("");
+  const [ver, setVer] = useState("todos");
   const [modal, setModal] = useState<ModalType>(null);
   const [saving, setSaving] = useState(false);
 
@@ -141,6 +143,8 @@ export default function CobradoresPage() {
         const q = search.toLowerCase();
         if (!c.nombre_completo.toLowerCase().includes(q)) return false;
       }
+      if (ver === "activos" && !c.activo) return false;
+      if (ver === "efectivo" && !(c.efectivo_en_mano > 0)) return false;
       return true;
     });
     if (sortKey && sortDir) {
@@ -152,7 +156,7 @@ export default function CobradoresPage() {
       });
     }
     return data;
-  }, [cobradores, search, sortKey, sortDir]);
+  }, [cobradores, search, ver, sortKey, sortDir]);
 
   // ── Prepare corte ───────────────────────────────────────────────
   const prepararCorte = async (cobrador: Cobrador) => {
@@ -215,10 +219,10 @@ export default function CobradoresPage() {
   const totalComisiones = cortes.reduce((s, c) => s + Number(c.monto_comision || 0), 0);
 
   const kpis = [
-    { label: "Usuarios Activos", value: String(totalCobradores), icon: UserCheck, accent: "text-primary" },
-    { label: "Efectivo en Calle", value: $$(totalEfectivo), icon: Wallet, accent: "text-warning" },
-    { label: "Cortes Realizados", value: String(totalCortes), icon: Scissors, accent: "text-[hsl(217,91%,60%)]" },
-    { label: "Comisiones Pagadas", value: $$(totalComisiones), icon: DollarSign, accent: "text-success" },
+    { label: "Usuarios Activos", value: String(totalCobradores), filtro: "activos", icon: UserCheck, accent: "text-primary" },
+    { label: "Efectivo en Calle", value: $$(totalEfectivo), filtro: "efectivo", icon: Wallet, accent: "text-warning" },
+    { label: "Cortes Realizados", value: String(totalCortes), filtro: "", icon: Scissors, accent: "text-[hsl(217,91%,60%)]" },
+    { label: "Comisiones Pagadas", value: $$(totalComisiones), filtro: "", icon: DollarSign, accent: "text-success" },
   ];
 
   return (
@@ -231,7 +235,7 @@ export default function CobradoresPage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {kpis.map((k) => (
-          <div key={k.label} className="bg-card rounded-lg border border-border px-4 py-3 shadow-[0_1px_3px_0_hsl(0_0%_0%/0.04)]">
+          <div key={k.label} className="bg-card rounded-lg border border-border px-4 py-3 shadow-[0_1px_3px_0_hsl(0_0%_0%/0.04)]" {...(k.filtro ? filtraPor(ver, k.filtro, "todos", setVer) : {})}>
             <div className="flex items-center justify-between">
               <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{k.label}</p>
               <k.icon className={cn("h-4 w-4", k.accent)} />

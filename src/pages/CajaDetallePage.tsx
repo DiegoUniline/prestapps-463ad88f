@@ -1,3 +1,4 @@
+import { tarjetaFiltro } from "@/lib/tarjetaFiltro";
 import { useState, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
@@ -325,7 +326,8 @@ export default function CajaDetallePage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {kpis.map(k => (
-          <Card key={k.label} className="shadow-[0_1px_3px_0_hsl(0_0%_0%/0.04)]">
+          <Card key={k.label} className="shadow-[0_1px_3px_0_hsl(0_0%_0%/0.04)]" {...(k.label === "Préstamos Activos" || k.label === "Monto Colocado" ? tarjetaFiltro(tab === "prestamos", () => setTab(tab === "prestamos" ? "resumen" : "prestamos"))
+            : k.label === "Entradas Total" || k.label === "Salidas Total" ? tarjetaFiltro(tab === "flujo", () => setTab(tab === "flujo" ? "resumen" : "flujo")) : {})}>
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div className="min-w-0 space-y-1">

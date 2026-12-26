@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { enviarPorHades, telefonoCanonico, type ResultadoWa } from "../_shared/whatsapp-hades.ts";
-import { reciboPdf, type ReciboDatos, type TicketConfig } from "../_shared/recibo.ts";
+import { clasificar, clasificarRed, MENSAJE_FALLO, type Fallo } from "../_shared/whatsapp-proxy.ts";
+import { type ReciboDatos, reciboTexto, type TicketConfig } from "../_shared/recibo-imagen.ts";
+import { cargarLogo, reciboPng } from "../_shared/recibo-png.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
@@ -77,7 +79,7 @@ interface ColaRow {
   media_nombre: string | null;
   referencia_id: string | null;
   // Solo del servidor: plantilla y variables para Hades, y datos del comprobante de pago.
-  datos: { plantilla?: string; variables?: unknown[]; recibo?: ReciboDatos } | null;
+  datos: { plantilla?: string; variables?: unknown[]; recibo?: ReciboDatos; cuotas?: string[] } | null;
 }
 
 /** WhatsApp oficial de la empresa en Hades; null = sigue con su proveedor actual. */
@@ -331,7 +333,8 @@ Deno.serve(withCors(async (req) => {
       }
 
       // Get cuotas to notify
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const fechaMx = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
+      const todayStr = fechaMx(new Date());
       const buildQuery = () => {
         let query = supabase
           .from("amortizacion")
@@ -347,10 +350,7 @@ Deno.serve(withCors(async (req) => {
           .in("status", ["Pendiente", "Parcial", "Vencida"]);
 
         if (reminder_type === "dia_antes") {
-          const tomorrow = new Date();
-          tomorrow.setDate(tomorrow.getDate() + 1);
-          const tomorrowStr = tomorrow.toISOString().slice(0, 10);
-          query = query.eq("fecha_vencimiento", tomorrowStr);
+          query = query.eq("fecha_vencimiento", fechaMx(new Date(Date.now() + 86_400_000)));
         } else {
           query = query.lt("fecha_vencimiento", todayStr);
         }
@@ -377,7 +377,7 @@ Deno.serve(withCors(async (req) => {
           .eq("empresa_id", empresa_id)
           .eq("tipo", templateTipo)
           .eq("status", "enviado")
-          .gte("created_at", todayStr)
+          .gte("created_at", `${todayStr}T00:00:00-06:00`)
           .order("id", { ascending: true })
           .range(from, from + PAGE - 1);
         if (logErr) throw logErr;
@@ -385,8 +385,10 @@ Deno.serve(withCors(async (req) => {
         if (!logs || logs.length < PAGE) break;
       }
 
-      let sent = 0, errors = 0, skipped = 0;
+      let errors = 0, skipped = 0;
+      const filas: { telefono: string; mensaje: string; referencia_id: string | null; datos: Record<string, unknown> }[] = [];
       const detalles: { cliente: string; telefono: string; cuotas_detalle: string; monto_total: string; num_cuotas: number; status: string; error?: string }[] = [];
+      const enCola = new Map<string, (typeof detalles)[number]>();
 
       // Group cuotas by client (using cliente_id from prestamo)
       const clienteMap = new Map<string, { cliente: ClienteRecordatorio | null | undefined; cuotasList: CuotaConPrestamo[] }>();
@@ -443,46 +445,42 @@ Deno.serve(withCors(async (req) => {
           continue;
         }
 
-        try {
-          const monto = `${empresaData?.moneda_simbolo || "$"}${montoTotal.toFixed(2)}`;
-          const empresaNombre = empresaData?.nombre || "tu financiera";
-          const result = await enviar(supabase, empresa_id, config, hadesEmpresa, {
-            action: "send-text",
-            phone: normalizedPhone,
-            message,
-          }, {
+        const monto = `${empresaData?.moneda_simbolo || "$"}${montoTotal.toFixed(2)}`;
+        const empresaNombre = empresaData?.nombre || "tu financiera";
+        const detalle = { cliente: cliente.nombre_completo, telefono: normalizedPhone, cuotas_detalle: cuotasNums, monto_total: montoTotal.toFixed(2), num_cuotas: cuotasList.length, status: "omitido", error: "Ya está en la cola o ya se envió hoy" };
+        detalles.push(detalle);
+        // Dos clientes con el mismo teléfono reciben un solo aviso al día, como hasta ahora.
+        if (enCola.has(normalizedPhone)) continue;
+        enCola.set(normalizedPhone, detalle);
+        filas.push({
+          telefono: normalizedPhone,
+          mensaje: message,
+          referencia_id: cuotasList[0]?.prestamo_id || null,
+          datos: {
+            cuotas: cuotasList.map((c) => c.id),
             ...(reminder_type === "dia_antes"
               ? { plantilla: "finamec_cuota_por_vencer", variables: [cliente.nombre_completo, empresaNombre, cuotasNums, monto, vars.fecha_vencimiento] }
               : { plantilla: "finamec_cuota_vencida", variables: [cliente.nombre_completo, empresaNombre, monto, cuotasNums] }),
-            clave: `finamec-${templateTipo}-${empresa_id}-${normalizedPhone}-${todayStr}`,
-          });
-
-          await supabase.from("whatsapp_log").insert({
-            empresa_id,
-            telefono: normalizedPhone,
-            tipo: templateTipo,
-            mensaje: message,
-            status: result.success ? "enviado" : "error",
-            error_detalle: result.error || null,
-            referencia_id: cuotasList[0]?.prestamo_id || null,
-            ...conMensajeId(result),
-          });
-
-          if (result.success) {
-            sent++;
-            const cuotaIds = cuotasList.map((c) => c.id);
-            await supabase.from("amortizacion").update({ avisado: true }).in("id", cuotaIds);
-          } else {
-            errors++;
-          }
-          detalles.push({ cliente: cliente.nombre_completo, telefono: normalizedPhone, cuotas_detalle: cuotasNums, monto_total: montoTotal.toFixed(2), num_cuotas: cuotasList.length, status: result.success ? "enviado" : "error", error: result.error || undefined });
-        } catch (e) {
-          errors++;
-          detalles.push({ cliente: cliente.nombre_completo, telefono: normalizedPhone, cuotas_detalle: cuotasNums, monto_total: montoTotal.toFixed(2), num_cuotas: cuotasList.length, status: "error", error: errorMessage(e) });
-        }
+          },
+        });
       }
 
-      return new Response(JSON.stringify({ success: true, sent, errors, skipped, total: clienteMap.size, detalles }), {
+      // La cola los envía con ritmo, reintenta y se pausa si WhatsApp está desconectado.
+      const encolados = new Set<string>();
+      for (let i = 0; i < filas.length; i += 500) {
+        const { data: tels, error: colaErr } = await supabase.rpc("whatsapp_cola_avisos", {
+          p_empresa: empresa_id, p_tipo: templateTipo, p_dia: todayStr, p_filas: filas.slice(i, i + 500),
+        });
+        if (colaErr) throw colaErr;
+        for (const t of (tels || []) as string[]) encolados.add(t);
+      }
+      for (const [tel, d] of enCola) {
+        if (encolados.has(tel)) { d.status = "en_cola"; delete (d as { error?: string }).error; }
+        else if (tel.length < 6 || tel.length > 32) { d.status = "error"; d.error = "Teléfono no válido"; errors++; }
+        else skipped++;
+      }
+
+      return new Response(JSON.stringify({ success: true, encolados: encolados.size, errors, skipped, total: clienteMap.size, detalles }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -501,6 +499,11 @@ Deno.serve(withCors(async (req) => {
 const QUEUE_BATCH = 50;
 // Límite de Edge Functions ~150 s; un envío puede tardar ~65 s (3 intentos × 20 s + backoff).
 const QUEUE_BUDGET_MS = 60_000;
+// Supabase corta a ~30 llamadas por minuto entre Edge Functions, y el WhatsApp por QR lo es.
+const LLAMADAS_POR_VUELTA = 24;
+const RECIBOS_POR_VUELTA = 5;
+// Separación entre mensajes de un mismo número por QR: en ráfaga se cae y WhatsApp lo bloquea.
+const ritmo = () => new Promise((r) => setTimeout(r, 800 + Math.random() * 900));
 
 async function processQueue(supabase: SupabaseClient, supabaseUrl: string, empresaId: string | null) {
   const started = Date.now();
@@ -522,14 +525,24 @@ async function processQueue(supabase: SupabaseClient, supabaseUrl: string, empre
 
   let sent = 0, retry = 0, failed = 0;
   const pendientes: string[] = [];
+  const pausadas = new Map<string, { error: string; ids: string[] }>();
+  let llamadas = 0, dibujados = 0, sinCupo = false;
 
   for (const row of (rows || []) as ColaRow[]) {
     if (Date.now() - started > QUEUE_BUDGET_MS) {
       pendientes.push(row.id);
       continue;
     }
+    if (pausadas.has(row.empresa_id)) {
+      pausadas.get(row.empresa_id)!.ids.push(row.id);
+      continue;
+    }
     try {
       const { config, lada, hades } = await getConfig(row.empresa_id);
+      if (!hades && (sinCupo || llamadas >= LLAMADAS_POR_VUELTA)) {
+        pendientes.push(row.id);
+        continue;
+      }
       if (!config || !config.activo) {
         const msg = !config ? "WhatsApp no configurado para esta empresa" : "WhatsApp está inactivo para esta empresa";
         await finishRow(supabase, supabaseUrl, row, { success: false, error: msg }, "", true);
@@ -538,20 +551,38 @@ async function processQueue(supabase: SupabaseClient, supabaseUrl: string, empre
       }
 
       const phone = normalizePhone(row.telefono || "", lada);
-      // Con Hades y sin ventana sale por plantilla, que es solo texto: no se genera el PDF.
-      const pdf = row.datos?.recibo && (!hades || await ventanaAbierta(supabase, row.empresa_id, phone))
-        ? await subirRecibo(supabase, row, row.datos.recibo) : null;
-      const payload: WaPayload = pdf
-        ? { action: "send-file", phone, ...pdf, caption: row.mensaje || "" }
+      // Con Hades y sin ventana sale por plantilla, que es solo texto: no se genera la imagen.
+      const conImagen = row.datos?.recibo && (!hades || await ventanaAbierta(supabase, row.empresa_id, phone));
+      // Dibujar gasta CPU y la función tiene un tope por vuelta.
+      if (conImagen && dibujados >= RECIBOS_POR_VUELTA) {
+        pendientes.push(row.id);
+        continue;
+      }
+      if (row.datos?.recibo) row.mensaje = reciboTexto(row.mensaje, row.datos.recibo);
+      if (conImagen) dibujados++;
+      const recibo = conImagen ? await subirRecibo(supabase, row, row.datos!.recibo!) : null;
+      const payload: WaPayload = recibo
+        ? { action: "send-image", phone, url: recibo, caption: row.mensaje || "" }
         : row.media_tipo === "image"
         ? { action: "send-image", phone, url: row.media_url, caption: row.mensaje || "" }
         : row.media_tipo === "file"
           ? { action: "send-file", phone, url: row.media_url, fileName: row.media_nombre || "documento.pdf" }
           : { action: "send-text", phone, message: row.mensaje || "" };
 
-      const result = await enviar(supabase, row.empresa_id, config, hades, payload, {
+      if (!hades && llamadas > 0) await ritmo();
+      const result: ResultadoWa & { fallo?: Fallo | null; attempts?: number } = await enviar(supabase, row.empresa_id, config, hades, payload, {
         plantilla: row.datos?.plantilla, variables: row.datos?.variables, clave: `finamec-cola-${row.id}`,
       });
+      llamadas += result.attempts ?? 0;
+      if (result.fallo === "desconectado" || result.fallo === "token") {
+        pausadas.set(row.empresa_id, { error: result.error || "WhatsApp está desconectado.", ids: [row.id] });
+        continue;
+      }
+      if (result.fallo === "limite") {
+        sinCupo = true;
+        pendientes.push(row.id);
+        continue;
+      }
       const estado = await finishRow(supabase, supabaseUrl, row, result, phone, result.permanente === true, !!hades);
       if (estado === "enviado") sent++;
       else if (estado === "error") failed++;
@@ -565,11 +596,17 @@ async function processQueue(supabase: SupabaseClient, supabaseUrl: string, empre
     }
   }
 
+  let enEspera = 0;
+  for (const [empresa, p] of pausadas) {
+    const { data, error: pausaErr } = await supabase.rpc("whatsapp_cola_pausar", { p_empresa: empresa, p_ids: p.ids, p_error: p.error });
+    if (pausaErr) console.error("[whatsapp-queue] pausar:", empresa, pausaErr.message);
+    enEspera += data ?? 0;
+  }
   if (pendientes.length) {
     await supabase.rpc("whatsapp_cola_liberar", { p_ids: pendientes });
   }
 
-  return { claimed: (rows || []).length, sent, retry, failed, released: pendientes.length };
+  return { claimed: (rows || []).length, sent, retry, failed, released: pendientes.length, enEspera };
 }
 
 async function finishRow(
@@ -589,6 +626,11 @@ async function finishRow(
   });
   if (error) throw error;
 
+  if (estado === "enviado" && row.datos?.cuotas?.length) {
+    const { error: avisoErr } = await supabase.from("amortizacion").update({ avisado: true })
+      .eq("empresa_id", row.empresa_id).in("id", row.datos.cuotas);
+    if (avisoErr) console.error("[whatsapp-queue] avisado:", avisoErr.message);
+  }
   if (estado === "enviado" || estado === "error") {
     const { error: logErr } = await supabase.from("whatsapp_log").insert({
       empresa_id: row.empresa_id,
@@ -611,7 +653,7 @@ async function finishRow(
 // Solo archivos temporales de la propia empresa en empresa-assets/temp-receipts/<empresa_id>/
 function tempPaths(supabaseUrl: string, row: ColaRow): string[] {
   const prefix = `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/empresa-assets/`;
-  if (row.datos?.recibo) return [`temp-receipts/${row.empresa_id}/${row.id}.pdf`];
+  if (row.datos?.recibo) return [`temp-receipts/${row.empresa_id}/${row.id}.png`];
   const url: string = row.media_url || "";
   if (!url.startsWith(prefix)) return [];
   const path = decodeURIComponent(url.slice(prefix.length).split("?")[0]);
@@ -661,71 +703,54 @@ async function enviar(
 
 const conMensajeId = (r: ResultadoWa) => (r.mensajeId ? { mensaje_id: r.mensajeId } : {});
 
-// Comprobante en PDF. Si no se puede generar o subir, el pago se avisa con el texto.
+// Recibo como imagen. Si no se puede generar o subir, el pago se avisa con el texto.
 // La ruta depende de la fila: un reintento manda exactamente el mismo archivo.
 async function subirRecibo(supabase: SupabaseClient, row: ColaRow, recibo: ReciboDatos) {
   try {
-    const { data: cfg } = await supabase.from("empresa_config")
-      .select("ticket_encabezado, ticket_pie, ticket_campos").eq("empresa_id", row.empresa_id).maybeSingle();
-    const path = `temp-receipts/${row.empresa_id}/${row.id}.pdf`;
+    const [{ data: cfg }, { data: emp }] = await Promise.all([
+      supabase.from("empresa_config").select("ticket_mostrar_logo, ticket_encabezado, ticket_pie, ticket_campos").eq("empresa_id", row.empresa_id).maybeSingle(),
+      supabase.from("empresas").select("logo_url").eq("id", row.empresa_id).maybeSingle(),
+    ]);
+    const logo = cfg?.ticket_mostrar_logo === false ? null : await cargarLogo(emp?.logo_url);
+    const path = `temp-receipts/${row.empresa_id}/${row.id}.png`;
     const bucket = supabase.storage.from("empresa-assets");
-    const { error } = await bucket.upload(path, await reciboPdf(recibo, (cfg ?? {}) as TicketConfig), { contentType: "application/pdf", upsert: true });
+    const { error } = await bucket.upload(path, await reciboPng(recibo, (cfg ?? {}) as TicketConfig, logo), { contentType: "image/png", upsert: true });
     if (error) throw error;
-    const nombre = `Recibo ${recibo.folio}.pdf`.replace(/[\\/:*?"<>|]/g, "-");
-    return { url: bucket.getPublicUrl(path).data.publicUrl, fileName: nombre };
+    return bucket.getPublicUrl(path).data.publicUrl;
   } catch (e) {
-    console.error("[whatsapp-queue] recibo PDF:", row.id, errorMessage(e) || e);
+    console.error("[whatsapp-queue] recibo:", row.id, errorMessage(e) || e);
     return null;
   }
 }
 
 // ── Helpers ────────────────────────────────────────
-async function sendWhatsApp(apiUrl: string, apiToken: string, payload: WaPayload) {
-  // Retry with exponential backoff. Retries on:
-  //  - Network/fetch errors (transient)
-  //  - HTTP 5xx
-  //  - HTTP 429 (rate limit)
-  //  - "Connection Closed" (WA instance momentary disconnect)
-  const MAX_ATTEMPTS = 3;
-  const BACKOFFS_MS = [0, 1500, 4000]; // attempt 1: immediate, 2: 1.5s, 3: 4s
-  let lastError: string | null = null;
-  let lastData: unknown = null;
+async function sendWhatsApp(apiUrl: string, apiToken: string, payload: WaPayload): Promise<ResultadoWa & { data: unknown; fallo: Fallo | null; attempts: number }> {
+  // Solo se reintenta aquí lo pasajero. Desconectado, sin cupo o token malo: insistir lo empeora.
+  const ESPERAS_MS = [0, 1500, 4000];
+  let error: string | null = null, data: unknown = null, fallo: Fallo = "transitorio", attempts = 0;
 
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    if (BACKOFFS_MS[attempt] > 0) {
-      await new Promise((r) => setTimeout(r, BACKOFFS_MS[attempt]));
-    }
+  for (const espera of ESPERAS_MS) {
+    if (espera) await new Promise((r) => setTimeout(r, espera));
+    attempts++;
     try {
       const res = await fetch(apiUrl, {
         method: "POST",
-        headers: {
-          "x-api-token": apiToken,
-          "Content-Type": "application/json",
-        },
+        headers: { "x-api-token": apiToken, "Content-Type": "application/json" },
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(20_000),
       });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        return { success: true, data, error: null, attempts: attempt + 1 };
-      }
-      lastData = data;
-      lastError = JSON.stringify(data);
-      const errStr = (lastError || "").toLowerCase();
-      const isTransient =
-        res.status >= 500 ||
-        res.status === 429 ||
-        errStr.includes("connection closed") ||
-        errStr.includes("timeout") ||
-        errStr.includes("econn");
-      if (!isTransient) break; // permanent error (auth, bad number, etc.) — don't retry
+      data = await res.json().catch(() => ({}));
+      const f = clasificar(res.status, data);
+      if (!f) return { success: true, data, error: null, fallo: null, attempts };
+      fallo = f;
+      error = MENSAJE_FALLO[f] ?? JSON.stringify(data);
     } catch (e) {
-      lastError = errorMessage(e) || "Network error";
-      // Network errors are always transient — keep retrying
+      error = errorMessage(e) || "Error de red";
+      fallo = clasificarRed(error);
     }
+    if (fallo !== "transitorio") break;
   }
-
-  return { success: false, data: lastData, error: lastError, attempts: MAX_ATTEMPTS };
+  return { success: false, data, error, fallo, attempts, permanente: fallo === "permanente" };
 }
 
 function replaceVariables(template: string, vars: Record<string, unknown>): string {

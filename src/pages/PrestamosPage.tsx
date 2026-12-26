@@ -1,3 +1,4 @@
+import { tarjetaFiltro } from "@/lib/tarjetaFiltro";
 import type { QueryClient } from "@tanstack/react-query";
 import type { ContextoPrecarga } from "@/lib/precargar";
 import { miniatura } from "@/lib/imagen";
@@ -469,6 +470,7 @@ export default function PrestamosPage() {
     else navigate(`/prestamos?vista=${tab}`, { replace: true });
   };
 
+  const [soloMora, setSoloMora] = useState(false);
   const [selEstado, setSelEstado] = usePersistedSet("prestamos", "selEstado");
   const [selCaja, setSelCaja] = usePersistedSet("prestamos", "selCaja");
   const [selRuta, setSelRuta] = usePersistedSet("prestamos", "selRuta");
@@ -513,11 +515,11 @@ export default function PrestamosPage() {
     return sortDir === "asc" ? <ArrowUp className="h-3 w-3 text-primary" /> : <ArrowDown className="h-3 w-3 text-primary" />;
   };
 
-  const totalActiveFilters = selEstado.size + selCaja.size + selRuta.size + (regDesde ? 1 : 0) + (regHasta ? 1 : 0);
+  const totalActiveFilters = selEstado.size + selCaja.size + selRuta.size + (regDesde ? 1 : 0) + (regHasta ? 1 : 0) + (soloMora ? 1 : 0);
   const hasFilters = totalActiveFilters > 0 || search;
 
   const clearAll = () => {
-    setSearch(""); setSelEstado(new Set()); setSelCaja(new Set()); setSelRuta(new Set());
+    setSearch(""); setSoloMora(false); setSelEstado(new Set()); setSelCaja(new Set()); setSelRuta(new Set());
     setRegDesde(undefined); setRegHasta(undefined); setSortKey(""); setSortDir("");
   };
 
@@ -546,6 +548,7 @@ export default function PrestamosPage() {
         const q = search.toLowerCase();
         if (!p.cliente.toLowerCase().includes(q) && !p.id.toLowerCase().includes(q) && !p.idPrestamo.toLowerCase().includes(q) && !p.codigoInterno.toLowerCase().includes(q)) return false;
       }
+      if (soloMora && !(p.mora > 0)) return false;
       if (selEstado.size > 0 && !selEstado.has(p.estado)) return false;
       if (selCaja.size > 0 && !selCaja.has(p.caja)) return false;
       if (selRuta.size > 0 && !selRuta.has(p.ruta)) return false;
@@ -565,7 +568,7 @@ export default function PrestamosPage() {
       });
     }
     return data;
-  }, [tabFiltered, search, selEstado, selCaja, selRuta, regDesde, regHasta, sortKey, sortDir]);
+  }, [tabFiltered, search, soloMora, selEstado, selCaja, selRuta, regDesde, regHasta, sortKey, sortDir]);
 
   // Render incremental: 100 filas por bloque ("Mostrar más")
   const [visibleCount, setVisibleCount] = useState(ROW_STEP);
@@ -664,7 +667,10 @@ export default function PrestamosPage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {kpis.map((k) => (
-          <div key={k.label} className="bg-card rounded-lg border border-border px-4 py-3 shadow-[0_1px_3px_0_hsl(0_0%_0%/0.04)]">
+          <div key={k.label} className="bg-card rounded-lg border border-border px-4 py-3 shadow-[0_1px_3px_0_hsl(0_0%_0%/0.04)]"
+            {...(k.label.startsWith("En Mora") ? tarjetaFiltro(soloMora, () => setSoloMora(!soloMora))
+              : k.label.startsWith("Saldo Atrasado") ? tarjetaFiltro(activeTab === "atrasados", () => setActiveTab(activeTab === "atrasados" ? "todos" : "atrasados"))
+              : k.label === "Total Préstamos" ? tarjetaFiltro(false, () => { setSoloMora(false); setActiveTab("todos"); }) : {})}>
             <div className="flex items-center justify-between">
               <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{k.label}</p>
               <k.icon className={cn("h-4 w-4", k.accent)} />

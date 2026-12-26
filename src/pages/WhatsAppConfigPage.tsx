@@ -26,6 +26,7 @@ import { es } from "date-fns/locale";
 import { errorMessage, fmtDateTime } from "@/lib/utils";
 import { rpc } from "@/lib/supabaseQuery";
 import { HadesConexionCard } from "@/components/HadesConexionCard";
+import { procesarColaWhatsApp } from "@/lib/whatsappCola";
 import { useHadesConfig } from "@/hooks/useHadesConfig";
 
 const TEMPLATE_TYPES = [
@@ -256,6 +257,21 @@ export default function WhatsAppConfigPage() {
     }
   };
 
+  // Mensajes que siguen en la cola y, si está detenida, por qué.
+  const { data: espera } = useQuery({
+    queryKey: ["whatsapp-espera", empresaId],
+    enabled: !!empresaId,
+    refetchInterval: (q) => (q.state.data?.total ? 15_000 : 60_000),
+    queryFn: async () => {
+      const { data, count, error } = await supabase.from("whatsapp_cola" as never)
+        .select("ultimo_error", { count: "exact" })
+        .eq("empresa_id", empresaId).in("estado", ["pendiente", "enviando"])
+        .order("ultimo_error", { ascending: false, nullsFirst: false }).limit(1);
+      if (error) throw error;
+      return { total: count ?? 0, motivo: (data as unknown as { ultimo_error: string | null }[] | null)?.[0]?.ultimo_error ?? null };
+    },
+  });
+
   const [reminderResults, setReminderResults] = useState<{
     open: boolean;
     type: string;
@@ -295,12 +311,14 @@ export default function WhatsAppConfigPage() {
       setReminderResults({
         open: true,
         type: type === "dia_antes" ? "Día antes" : "Vencidos",
-        sent: data.sent || 0,
+        sent: data.encolados || 0,
         errors: data.errors || 0,
         total: data.total || 0,
         detalles: data.detalles || [],
       });
+      if (data.encolados) procesarColaWhatsApp();
       refetchLogs();
+      queryClient.invalidateQueries({ queryKey: ["whatsapp-espera", empresaId] });
     } catch (e) {
       toast.error("Error al enviar avisos: " + (errorMessage(e) || "Intenta de nuevo"));
     } finally {
@@ -321,6 +339,16 @@ export default function WhatsAppConfigPage() {
         </h1>
         <p className="text-muted-foreground text-sm">Configura el envío automático de mensajes por WhatsApp</p>
       </div>
+
+      {!!espera?.total && (
+        <div role="status" className={`flex items-start gap-3 rounded-lg border p-3 text-sm ${espera.motivo ? "border-destructive/30 bg-destructive/5" : "bg-card"}`}>
+          {espera.motivo ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" /> : <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
+          <div>
+            <p className="font-medium">{espera.total === 1 ? "1 mensaje en espera" : `${espera.total} mensajes en espera`}</p>
+            <p className="text-xs text-muted-foreground">{espera.motivo ? `${espera.motivo.slice(0, 160)} Se reintenta solo.` : "Salen poco a poco para cuidar tu número."}</p>
+          </div>
+        </div>
+      )}
 
       <Tabs defaultValue="config" className="space-y-4">
         <TabsList className="max-w-full justify-start overflow-x-auto">
@@ -623,7 +651,7 @@ export default function WhatsAppConfigPage() {
           <DialogHeader>
             <DialogTitle className="text-base flex items-center gap-2">
               <Send className="h-4 w-4 text-primary" />
-              Resultado de Avisos — {reminderResults.type}
+              Avisos: {reminderResults.type}
             </DialogTitle>
           </DialogHeader>
 
@@ -632,7 +660,7 @@ export default function WhatsAppConfigPage() {
             <div className="rounded-lg border bg-green-50 dark:bg-green-950/30 p-3 text-center">
               <CheckCircle2 className="h-5 w-5 mx-auto mb-1 text-green-600" />
               <p className="kpi-num text-lg font-bold text-green-700 dark:text-green-400">{reminderResults.sent}</p>
-              <p className="text-[10px] text-muted-foreground">Enviados</p>
+              <p className="text-[10px] text-muted-foreground">En camino</p>
             </div>
             <div className="rounded-lg border bg-red-50 dark:bg-red-950/30 p-3 text-center">
               <XCircle className="h-5 w-5 mx-auto mb-1 text-red-500" />
@@ -676,10 +704,10 @@ export default function WhatsAppConfigPage() {
                         <TableCell className="text-xs">{d.cuotas_detalle} <span className="text-muted-foreground">({d.num_cuotas})</span></TableCell>
                         <TableCell className="text-xs font-semibold text-right">${d.monto_total}</TableCell>
                         <TableCell className="text-center">
-                          {d.status === "enviado" ? (
-                            <CheckCircle2 className="h-4 w-4 text-green-500 mx-auto" />
+                          {d.status === "en_cola" ? (
+                            <Clock className="h-4 w-4 text-green-600 mx-auto" aria-label="En camino" />
                           ) : d.status === "omitido" ? (
-                            <Ban className="h-4 w-4 text-yellow-500 mx-auto" />
+                            <span title={d.error}><Ban className="h-4 w-4 text-yellow-500 mx-auto" aria-label={d.error} /></span>
                           ) : (
                             <div className="flex flex-col items-center">
                               <XCircle className="h-4 w-4 text-destructive" />

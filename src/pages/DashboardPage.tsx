@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ContextoPrecarga } from "@/lib/precargar";
 import { useState, useMemo } from "react";
+import { filtraPor } from "@/lib/tarjetaFiltro";
 import { OnboardingChecklist } from "@/components/OnboardingChecklist";
 import { useQuery, keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -204,6 +205,7 @@ function buildDashboardStats(d: DashboardRpc, meses: { ym: string; label: string
   const cuotaStatusPie = d.pies.cuota_status.map(({ name, value }) => ({ name, value: n(value) }));
 
   const cobradorStats = d.cobradorStats.map((c) => ({
+    id: c.id,
     nombre: c.nombre || "",
     cobrado: n(c.cobrado),
     prestamos: n(c.prestamos),
@@ -272,6 +274,12 @@ function DatePick({ value, onChange, placeholder }: { value: Date | undefined; o
     </Popover>
   );
 }
+
+/** El resumen trae solo el nombre: se busca su id entre las opciones del filtro. */
+const filtraNombre = (opciones: { id: string; nombre: string | null }[] | undefined, nombre: string, actual: string, poner: (v: string) => void) => {
+  const id = opciones?.find((o) => o.nombre === nombre)?.id;
+  return id ? filtraPor(actual, id, "__all__", poner) : {};
+};
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -754,7 +762,7 @@ export default function DashboardPage() {
                 {stats.cajasData.length === 0 ? <p className="text-sm text-muted-foreground text-center py-6">Sin cajas</p> : (
                   <div className="space-y-3">
                     {stats.cajasData.map((c) => (
-                      <div key={c.nombre} className="flex items-center justify-between py-1.5 border-b border-border/50 last:border-0">
+                      <div key={c.nombre} className="flex items-center justify-between rounded-md px-2 py-1.5 border-b border-border/50 last:border-0" {...filtraNombre(data?.opciones.cajas, c.nombre, filtroCaja, setFiltroCaja)}>
                         <div className="flex items-center gap-2"><Landmark className="h-4 w-4 text-muted-foreground" /><p className="text-[13px] font-medium">{c.nombre}</p></div>
                         <p className={cn("text-[13px] font-semibold", c.saldo > 0 ? "text-success" : "text-muted-foreground")}>{$$(c.saldo)}</p>
                       </div>
@@ -780,7 +788,7 @@ export default function DashboardPage() {
                 {stats.cobradorStats.length === 0 ? <p className="text-sm text-muted-foreground text-center py-6">Sin cobradores</p> : (
                   <div className="space-y-2">
                     {stats.cobradorStats.slice(0, 8).map((c) => (
-                      <div key={c.nombre} className="flex items-center justify-between py-1.5 border-b border-border/50 last:border-0">
+                      <div key={c.id} className="flex items-center justify-between rounded-md px-2 py-1.5 border-b border-border/50 last:border-0" {...filtraPor(filtroCobrador, c.id, "__all__", setFiltroCobrador)}>
                         <div className="min-w-0 flex-1"><p className="text-[13px] font-medium truncate">{c.nombre}</p><p className="text-[11px] text-muted-foreground">{c.prestamos} prést · Ef: {$$(c.efectivo)}</p></div>
                         <div className="text-right ml-3"><p className="text-[13px] font-semibold text-success">{$$(c.cobrado)}</p><p className="text-[10px] text-muted-foreground">Mora: {$$(c.mora)}</p></div>
                       </div>
@@ -942,7 +950,7 @@ export default function DashboardPage() {
               {stats.rutaStats.length === 0 ? <p className="text-sm text-muted-foreground text-center py-6">Sin rutas</p> : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {stats.rutaStats.map((r) => (
-                    <div key={r.nombre} className="flex items-center justify-between py-2 px-3 border rounded-lg">
+                    <div key={r.nombre} className="flex items-center justify-between py-2 px-3 border rounded-lg" {...filtraNombre(data?.opciones.rutas, r.nombre, filtroRuta, setFiltroRuta)}>
                       <div><p className="text-[13px] font-medium">{r.nombre}</p><p className="text-[11px] text-muted-foreground">{r.prestamos} préstamos · Mora: {$$(r.mora)}</p></div>
                       <p className="text-[13px] font-semibold">{$$(r.saldo)}</p>
                     </div>

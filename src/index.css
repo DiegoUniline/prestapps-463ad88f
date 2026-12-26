@@ -223,6 +223,23 @@ a, img {
   min-width: 0;
 }
 
+/* Tarjetas que filtran la lista (src/lib/tarjetaFiltro.ts). */
+[data-filtro] {
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s;
+}
+[data-filtro]:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  [data-filtro]:hover { border-color: hsl(var(--primary) / .5); }
+}
+[data-filtro="activo"] {
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 0 1px hsl(var(--primary));
+}
+
 /* Montos/cifras de tarjetas KPI: una sola línea; src/lib/ajusteKpi.ts reduce la letra si no cabe. */
 .kpi-num {
   white-space: nowrap;

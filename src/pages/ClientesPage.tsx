@@ -1,3 +1,4 @@
+import { tarjetaFiltro } from "@/lib/tarjetaFiltro";
 import type { QueryClient } from "@tanstack/react-query";
 import type { ContextoPrecarga } from "@/lib/precargar";
 import { useMemo, useState } from "react";
@@ -49,9 +50,9 @@ interface EstadosCuentaPagina {
 }
 
 // Agregado y paginado en SQL (rpc estados_cuenta_listado): totales sobre todos los filtrados, filas solo de la página.
-function useEstadosCuenta(empresaId: string, search: string, page: number, enabled: boolean) {
+function useEstadosCuenta(empresaId: string, search: string, page: number, enabled: boolean, vencidos: boolean) {
   return useQuery({
-    queryKey: ["estados-cuenta", empresaId, search, page],
+    queryKey: ["estados-cuenta", empresaId, search, page, vencidos],
     enabled: !!empresaId && enabled,
     staleTime: 2 * 60 * 1000,
     placeholderData: keepPreviousData,
@@ -60,6 +61,7 @@ function useEstadosCuenta(empresaId: string, search: string, page: number, enabl
         p_search: search || null,
         p_limit: PAGE_SIZE,
         p_offset: page * PAGE_SIZE,
+        ...(vencidos && { p_vencidos: true }),
       });
       if (error) throw error;
       return {
@@ -83,16 +85,17 @@ export default function ClientesPage() {
   const [search, setSearch] = useState("");
   const [estadoFilter, setEstadoFilter] = useState("todos");
   const [searchEC, setSearchEC] = useState("");
+  const [vencidosEC, setVencidosEC] = useState(false);
   const navigate = useNavigate();
   const { empresaId } = useEmpresa();
   const debouncedSearch = useDebouncedValue(search, 300);
   const debouncedSearchEC = useDebouncedValue(searchEC, 300);
   const [page, setPage] = usePaginacion(`${empresaId}|${estadoFilter}|${debouncedSearch}`);
-  const [pageEC, setPageEC] = usePaginacion(`${empresaId}|${debouncedSearchEC}`);
+  const [pageEC, setPageEC] = usePaginacion(`${empresaId}|${debouncedSearchEC}|${vencidosEC}`);
   const { data: clientesPage, isLoading, isFetching } = useClientes({ search: debouncedSearch, estado: estadoFilter, empresaId, page });
   const clientes = clientesPage?.rows;
   const updateCliente = useUpdateCliente();
-  const { data: estadosPage, isLoading: loadingEC, isFetching: fetchingEC } = useEstadosCuenta(empresaId, debouncedSearchEC, pageEC, tab === "estados");
+  const { data: estadosPage, isLoading: loadingEC, isFetching: fetchingEC } = useEstadosCuenta(empresaId, debouncedSearchEC, pageEC, tab === "estados", vencidosEC);
   const clienteIdsPagina = useMemo(() => (clientes || []).map((c) => c.id), [clientes]);
   const { clienteIds: atendidoClienteIds, color: atendidoColor } = useAtendidos(empresaId, { clienteIds: clienteIdsPagina });
 
@@ -254,15 +257,15 @@ export default function ClientesPage() {
           <TabsContent value="estados" className="space-y-4">
             {/* KPIs */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="border rounded-lg p-3 md:p-4">
+              <div className="border rounded-lg p-3 md:p-4 bg-card" {...tarjetaFiltro(false, () => setVencidosEC(false))}>
                 <p className="text-[10px] md:text-xs text-muted-foreground uppercase tracking-wider">Deuda Total</p>
                 <p className="kpi-num text-xl md:text-2xl font-bold mt-1">{$$(totalDeuda)}</p>
               </div>
-              <div className="border rounded-lg p-3 md:p-4">
+              <div className="border rounded-lg p-3 md:p-4 bg-card" {...tarjetaFiltro(vencidosEC, () => setVencidosEC(!vencidosEC))}>
                 <p className="text-[10px] md:text-xs text-muted-foreground uppercase tracking-wider">Saldo Moroso</p>
                 <p className="kpi-num text-xl md:text-2xl font-bold mt-1 text-destructive">{$$(totalMoroso)}</p>
               </div>
-              <div className="border rounded-lg p-3 md:p-4">
+              <div className="border rounded-lg p-3 md:p-4 bg-card" {...tarjetaFiltro(vencidosEC, () => setVencidosEC(!vencidosEC))}>
                 <p className="text-[10px] md:text-xs text-muted-foreground uppercase tracking-wider">Cuotas Vencidas</p>
                 <p className="kpi-num text-xl md:text-2xl font-bold mt-1">{totalVencidas}</p>
               </div>
