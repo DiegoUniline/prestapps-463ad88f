@@ -1,6 +1,7 @@
 import { miniatura } from "@/lib/imagen";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { CobroLinkButton } from "@/components/CobroLinkButton";
 import { StripeChargeButton } from "@/components/StripeChargeButton";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -118,6 +119,7 @@ export function PrestamoHeader({
         <Button size="sm" variant="outline" className="h-8 text-[12px] md:text-[13px]" onClick={() => setLiquidarOpen(true)} disabled={isCancelado || estado === "Liquidado"}>
           <Zap className="h-3.5 w-3.5 mr-1" />Liquidar
         </Button>
+        {!isCancelado && proximaCuota && <CobroLinkButton prestamoId={prestamo.id} cuota={proximaCuota} />}
         {!isCancelado && <StripeChargeButton
           prestamoId={prestamo.id}
           clienteId={cliente?.id}

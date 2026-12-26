@@ -24,6 +24,8 @@ import {
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { errorMessage, fmtDateTime } from "@/lib/utils";
+import { HadesConexionCard } from "@/components/HadesConexionCard";
+import { useHadesConfig } from "@/hooks/useHadesConfig";
 
 const TEMPLATE_TYPES = [
   {
@@ -59,6 +61,9 @@ const TEMPLATE_TYPES = [
 export default function WhatsAppConfigPage() {
   const { empresaId } = useEmpresa();
   const queryClient = useQueryClient();
+
+  const { data: hades } = useHadesConfig();
+  const conHades = !!hades?.wa_conexion_id;
 
   // ── Config ────────────────────────────────
   const { data: config, isLoading: loadingConfig } = useQuery({
@@ -219,7 +224,7 @@ export default function WhatsAppConfigPage() {
   const sendTestMessage = async () => {
     const phone = testPhone.trim();
     if (!phone) { toast.error("Ingresa un número de teléfono"); return; }
-    if (!form.api_token) { toast.error("Configura primero el API Token"); return; }
+    if (!conHades && !form.api_token) { toast.error("Configura primero el API Token"); return; }
     setSendingTest(true);
     try {
       const { data, error } = await supabase.functions.invoke("whatsapp-sender", {
@@ -229,7 +234,7 @@ export default function WhatsAppConfigPage() {
           phone,
           message: testMessage,
           tipo: "prueba",
-          override_api_token: form.api_token,
+          ...(conHades ? {} : { override_api_token: form.api_token }),
         },
       });
       if (error) throw error;
@@ -321,14 +326,15 @@ export default function WhatsAppConfigPage() {
         </TabsList>
 
         {/* ── CONFIG TAB ── */}
-        <TabsContent value="config">
+        <TabsContent value="config" className="space-y-4">
+          <HadesConexionCard canal="whatsapp" />
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Conexión WhatsAPI</CardTitle>
-              <CardDescription>Ingresa tu API Token y configura las opciones de envío</CardDescription>
+              <CardTitle className="text-base">{conHades ? "Opciones de envío" : "Conexión WhatsAPI"}</CardTitle>
+              <CardDescription>{conHades ? "Elige qué mensajes se envían solos" : "Ingresa tu API Token y configura las opciones de envío"}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              <div className="space-y-4">
+              {!conHades && <><div className="space-y-4">
                 <div>
                   <Label>API Token</Label>
                   {config?.api_token && (
@@ -381,7 +387,7 @@ export default function WhatsAppConfigPage() {
                 </div>
               </div>
 
-              <Separator />
+              <Separator /></>}
 
               <div className="space-y-4">
                 <h3 className="font-semibold text-sm">Opciones de Envío Automático</h3>
@@ -389,7 +395,7 @@ export default function WhatsAppConfigPage() {
                   <div className="flex items-center justify-between rounded-lg border p-3">
                     <div>
                       <p className="font-medium text-sm">Enviar recibo al registrar pago</p>
-                      <p className="text-xs text-muted-foreground">Envía imagen del recibo tipo ticket automáticamente</p>
+                      <p className="text-xs text-muted-foreground">Envía el comprobante al cliente automáticamente</p>
                     </div>
                     <Switch checked={form.enviar_recibo_pago} onCheckedChange={(v) => cambiar({ enviar_recibo_pago: v })} />
                   </div>
@@ -448,7 +454,7 @@ export default function WhatsAppConfigPage() {
                     />
                   </div>
                 </div>
-                <Button onClick={sendTestMessage} disabled={sendingTest || !form.api_token} size="sm">
+                <Button onClick={sendTestMessage} disabled={sendingTest || (!conHades && !form.api_token)} size="sm">
                   {sendingTest ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Send className="h-3.5 w-3.5 mr-1.5" />}
                   Enviar mensaje de prueba
                 </Button>

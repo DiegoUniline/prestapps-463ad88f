@@ -1189,6 +1189,60 @@ export type Database = {
           },
         ]
       }
+      hades_config: {
+        Row: {
+          caja_id: string | null
+          empresa_id: string
+          perfil_id: string | null
+          plantillas: Json
+          stripe_conexion_id: string | null
+          stripe_estado: string | null
+          updated_at: string
+          wa_conexion_id: string | null
+          wa_estado: string | null
+          wa_numero: string | null
+        }
+        Insert: {
+          caja_id?: string | null
+          empresa_id: string
+          perfil_id?: string | null
+          plantillas?: Json
+          stripe_conexion_id?: string | null
+          stripe_estado?: string | null
+          updated_at?: string
+          wa_conexion_id?: string | null
+          wa_estado?: string | null
+          wa_numero?: string | null
+        }
+        Update: {
+          caja_id?: string | null
+          empresa_id?: string
+          perfil_id?: string | null
+          plantillas?: Json
+          stripe_conexion_id?: string | null
+          stripe_estado?: string | null
+          updated_at?: string
+          wa_conexion_id?: string | null
+          wa_estado?: string | null
+          wa_numero?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hades_config_caja_id_fkey"
+            columns: ["caja_id"]
+            isOneToOne: false
+            referencedRelation: "cajas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hades_config_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: true
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       intentos_cobro: {
         Row: {
           creado_en: string | null

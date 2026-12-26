@@ -1,5 +1,7 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Building2, Receipt, FileText, CreditCard, CalendarCheck, Send, ShieldAlert } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { HadesConexionCard } from "@/components/HadesConexionCard";
 import { StripeConnectTab } from "@/components/StripeConnectTab";
 import { PurgeDataSection } from "@/components/PurgeDataSection";
 import { DatosGeneralesTab } from "@/pages/configuracion-empresa/DatosGeneralesTab";
@@ -9,6 +11,7 @@ import { CorteSemanalTab } from "@/pages/configuracion-empresa/CorteSemanalTab";
 import { SimuladorTab } from "@/pages/configuracion-empresa/SimuladorTab";
 
 export default function ConfiguracionEmpresaPage() {
+  const [params] = useSearchParams();
   return (
     <div className="space-y-6">
       <div>
@@ -16,7 +19,7 @@ export default function ConfiguracionEmpresaPage() {
         <p className="text-muted-foreground text-sm mt-1">Logo, datos, tickets, contratos, corte semanal, simulador y pagos con tarjeta</p>
       </div>
 
-      <Tabs defaultValue="datos" className="space-y-4">
+      <Tabs defaultValue={params.get("tab") === "stripe" ? "stripe" : "datos"} className="space-y-4">
         <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="datos" className="gap-1.5">
             <Building2 className="h-4 w-4" /> Datos Generales
@@ -56,7 +59,8 @@ export default function ConfiguracionEmpresaPage() {
         <TabsContent value="corte">
           <CorteSemanalTab />
         </TabsContent>
-        <TabsContent value="stripe">
+        <TabsContent value="stripe" className="space-y-6">
+          <HadesConexionCard canal="stripe" />
           <StripeConnectTab />
         </TabsContent>
         <TabsContent value="peligro">
