@@ -75,6 +75,17 @@ SELECT tests.eq((SELECT count(*) FROM public.pagos WHERE created_at = now() AND 
 SELECT tests.eq((SELECT count(*) FROM public.crm_gestiones WHERE created_at = now()), 1::bigint, 'dos envíos, una visita');
 SELECT tests.eq((SELECT bool_and(cobrador_id = tests.id('cob_a')) FROM public.pagos WHERE registrado_por = tests.id('cob_a') AND created_at = now()), true, 'el cobrador siempre cobra a su nombre');
 
+-- ── Pagar todo liquida el préstamo ──
+SAVEPOINT liq;
+SELECT tests.as_user(tests.id('cob_a'));
+SELECT tests.eq((public.ejecutar_operacion('00000000-0000-0000-0000-0000000000e9', 'pago', jsonb_build_object(
+    'p_prestamo_id', '00000000-0000-0000-0000-0000000000b1', 'p_caja_id', tests.id('caja_a1'), 'p_monto', 100, 'p_metodo', 'Efectivo',
+    'p_fecha_pago', (now() AT TIME ZONE 'America/Mexico_City')::date,
+    'p_distribution', '[{"cuotaId":"00000000-0000-0000-0000-0000000000c1","capital":100}]'::jsonb)))->>'liquidado', 'true', 'pagar todo el saldo devuelve liquidado');
+SELECT tests.as_postgres();
+SELECT tests.eq((SELECT estado::text FROM public.prestamos WHERE id = '00000000-0000-0000-0000-0000000000b1'), 'Liquidado', 'pagar todo el saldo deja el préstamo Liquidado');
+ROLLBACK TO liq;
+
 -- ── Efectivo en mano ──
 SELECT tests.eq((SELECT efectivo_en_mano FROM public.profiles WHERE id = tests.id('cob_a')), 510::numeric, 'suma el pago en efectivo y no la transferencia');
 SELECT tests.as_user(tests.id('admin_a'));

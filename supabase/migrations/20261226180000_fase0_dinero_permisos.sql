@@ -210,7 +210,7 @@ DECLARE
 BEGIN
   -- 5a. Quitar los ajustes sueltos de efectivo_en_mano: ahora lo lleva el trigger de pagos.
   FOR r IN SELECT * FROM (VALUES
-      ('registrar_pago',  $x$\n  IF p_cobrador_id IS NOT NULL THEN\s+UPDATE profiles SET efectivo_en_mano.*?END IF;\n$x$),
+      ('registrar_pago',  $x$\n  IF p_cobrador_id IS NOT NULL THEN\s+UPDATE profiles SET efectivo_en_mano[^;]*;\s+END IF;\n$x$),
       ('revertir_pago',   $x$\n  -- Si ya se liquidó en un corte[^\n]*\n  IF pg\.cobrador_id IS NOT NULL.*?END IF;\n$x$),
       ('editar_pago',     $x$\n  -- efectivo_en_mano atómico.*?(?=\n  IF v_monto_changed THEN\s+PERFORM public\.rebuild_amortizacion)$x$),
       ('liquidar_ruta',   $x$\n    PERFORM public\._integ_ajustar_efectivo\([^;]*;$x$)) v(fn, patron)
@@ -220,6 +220,10 @@ BEGIN
     v_new := regexp_replace(v_def, r.patron, E'\n');
     IF v_new ~ 'UPDATE profiles SET efectivo_en_mano|_integ_ajustar_efectivo' THEN
       RAISE EXCEPTION 'No se pudo ajustar % (efectivo_en_mano)', r.fn;
+    END IF;
+    -- El recorte es de unas líneas; si quita más, se llevó otra lógica.
+    IF length(v_def) - length(v_new) > 700 OR (r.fn = 'registrar_pago' AND v_new !~ 'estado = ''Liquidado''') THEN
+      RAISE EXCEPTION 'El ajuste de % quitó más de lo esperado', r.fn;
     END IF;
     EXECUTE v_new;
   END LOOP;
