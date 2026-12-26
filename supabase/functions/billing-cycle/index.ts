@@ -293,11 +293,18 @@ serve(withCors(async (req) => {
       if (subErr) throw subErr;
       logStep("Active suscripciones found", { count: activeSubs?.length || 0 });
 
+      // Asistente de WhatsApp: se suma a la factura de las empresas que lo tienen contratado.
+      const { data: asistentes, error: iaErr } = await supabase.from("wa_ia").select("empresa_id, precio").eq("contratada", true);
+      if (iaErr) throw iaErr;
+      const precioIa = new Map((asistentes || []).map((a) => [a.empresa_id, Number(a.precio)]));
+
       for (const sub of activeSubs || []) {
         try {
           const plan = sub.planes;
           const extraUsers = Math.max(0, sub.num_usuarios - (plan?.usuarios_incluidos || 1));
-          const subtotal = sub.precio_base + (extraUsers * sub.precio_usuario_extra);
+          // En las que cobra Stripe el monto lo pone la suscripción de Stripe: ahí se agrega como otro producto.
+          const asistente = sub.stripe_subscription_id ? 0 : precioIa.get(sub.empresa_id) ?? 0;
+          const subtotal = sub.precio_base + (extraUsers * sub.precio_usuario_extra) + asistente;
           const descuento = sub.descuento_porcentaje || 0;
           const total = subtotal * (1 - descuento / 100);
 

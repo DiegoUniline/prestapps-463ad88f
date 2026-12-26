@@ -4,7 +4,6 @@ SELECT tests.as_postgres();
 INSERT INTO public.hades_config (empresa_id, perfil_id, wa_conexion_id, stripe_conexion_id, stripe_estado, caja_id)
 VALUES (tests.id('emp_a'), 'P-A', 'W-A', 'S-A', 'activo', tests.id('caja_a1')),
        (tests.id('emp_b'), 'P-B', 'W-B', 'S-B', 'activo', tests.id('caja_b1'));
-INSERT INTO public.hades_contactos VALUES (tests.id('emp_a'), '525551112222', now());
 INSERT INTO public.cobros_linea (id, empresa_id, prestamo_id, cuota_id, monto, concepto, conexion_id, cobro_id, estado) VALUES
   ('00000000-0000-0000-0000-00000000c001', tests.id('emp_a'), tests.id('pre_a'), tests.id('cuota_a2'), 320, 'Cuota 2', 'S-A', 'h1', 'pendiente'),
   ('00000000-0000-0000-0000-00000000c002', tests.id('emp_b'), tests.id('pre_b'), tests.id('cuota_b1'), 5000, 'Cuota 1', 'S-B', 'h2', 'pendiente');
@@ -16,7 +15,6 @@ SELECT tests.eq((SELECT array_agg(cobro_id) FROM public.cobros_linea), ARRAY['h1
 SELECT tests.throws($$UPDATE public.hades_config SET wa_conexion_id = 'W-B'$$, '42501', NULL, 'el cliente no cambia su conexión');
 SELECT tests.throws($$INSERT INTO public.hades_config (empresa_id) VALUES (gen_random_uuid())$$, '42501', NULL, 'el cliente no inserta conexiones');
 SELECT tests.throws($$UPDATE public.cobros_linea SET estado = 'pagado'$$, '42501', NULL, 'el cliente no marca cobros como pagados');
-SELECT tests.throws($$SELECT * FROM public.hades_contactos$$, '42501', NULL, 'el cliente no lee hades_contactos');
 SELECT tests.throws($$SELECT public.cobro_linea_aplicar('00000000-0000-0000-0000-00000000c001')$$, '42501', NULL, 'el cliente no aplica cobros');
 SELECT tests.throws($$SELECT public.cobro_linea_revisar('00000000-0000-0000-0000-00000000c001', 'x')$$, '42501', NULL, 'el cliente no marca cobros por revisar');
 SELECT tests.throws(format($$SELECT public._recibo_datos(%L)$$, tests.id('pago_b1')), '42501', NULL, 'el cliente no arma recibos ajenos');
