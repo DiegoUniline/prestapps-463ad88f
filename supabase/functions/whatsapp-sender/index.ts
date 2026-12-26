@@ -1,4 +1,6 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { enviarPorHades, telefonoCanonico, type ResultadoWa } from "../_shared/whatsapp-hades.ts";
+import { reciboPdf, type ReciboDatos, type TicketConfig } from "../_shared/recibo.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
@@ -74,6 +76,14 @@ interface ColaRow {
   media_tipo: string | null;
   media_nombre: string | null;
   referencia_id: string | null;
+  // Solo del servidor: plantilla y variables para Hades, y datos del comprobante de pago.
+  datos: { plantilla?: string; variables?: unknown[]; recibo?: ReciboDatos } | null;
+}
+
+/** WhatsApp oficial de la empresa en Hades; null = sigue con su proveedor actual. */
+interface HadesEmpresa {
+  wa_conexion_id: string;
+  plantillas: Record<string, string>;
 }
 
 interface ClienteRecordatorio {
@@ -197,7 +207,7 @@ Deno.serve(withCors(async (req) => {
     // Get empresa lada_pais for phone normalization
     const { data: empresaData } = await supabase
       .from("empresas")
-      .select("lada_pais")
+      .select("lada_pais, nombre, moneda_simbolo")
       .eq("id", empresa_id)
       .single();
     const ladaPais = empresaData?.lada_pais || "52";
@@ -208,13 +218,15 @@ Deno.serve(withCors(async (req) => {
       });
     }
 
+    const hadesEmpresa = await cargarHades(supabase, empresa_id);
+
     // ── send-text ────────────────────────────────
     if (action === "send-text") {
       const { message, tipo, referencia_id } = body;
       const phone = normalizePhone(body.phone || "", ladaPais);
       const tokenToUse = body.override_api_token || config.api_token;
 
-      const result = await sendWhatsApp(config.api_url, tokenToUse, {
+      const result = await enviar(supabase, empresa_id, { ...config, api_token: tokenToUse }, hadesEmpresa, {
         action: "send-text",
         phone,
         message,
@@ -229,6 +241,7 @@ Deno.serve(withCors(async (req) => {
         status: result.success ? "enviado" : "error",
         error_detalle: result.error || null,
         referencia_id: referencia_id || null,
+        ...conMensajeId(result),
       });
 
       return new Response(JSON.stringify(result), {
@@ -241,7 +254,7 @@ Deno.serve(withCors(async (req) => {
       const { url, caption, tipo, referencia_id } = body;
       const phone = normalizePhone(body.phone || "", ladaPais);
 
-      const result = await sendWhatsApp(config.api_url, config.api_token, {
+      const result = await enviar(supabase, empresa_id, config, hadesEmpresa, {
         action: "send-image",
         phone,
         url,
@@ -257,6 +270,7 @@ Deno.serve(withCors(async (req) => {
         status: result.success ? "enviado" : "error",
         error_detalle: result.error || null,
         referencia_id: referencia_id || null,
+        ...conMensajeId(result),
       });
 
       return new Response(JSON.stringify(result), {
@@ -269,7 +283,7 @@ Deno.serve(withCors(async (req) => {
       const { url, fileName, tipo, referencia_id } = body;
       const phone = normalizePhone(body.phone || "", ladaPais);
 
-      const result = await sendWhatsApp(config.api_url, config.api_token, {
+      const result = await enviar(supabase, empresa_id, config, hadesEmpresa, {
         action: "send-file",
         phone,
         url,
@@ -284,6 +298,7 @@ Deno.serve(withCors(async (req) => {
         status: result.success ? "enviado" : "error",
         error_detalle: result.error || null,
         referencia_id: referencia_id || null,
+        ...conMensajeId(result),
       });
 
       return new Response(JSON.stringify(result), {
@@ -429,10 +444,17 @@ Deno.serve(withCors(async (req) => {
         }
 
         try {
-          const result = await sendWhatsApp(config.api_url, config.api_token, {
+          const monto = `${empresaData?.moneda_simbolo || "$"}${montoTotal.toFixed(2)}`;
+          const empresaNombre = empresaData?.nombre || "tu financiera";
+          const result = await enviar(supabase, empresa_id, config, hadesEmpresa, {
             action: "send-text",
             phone: normalizedPhone,
             message,
+          }, {
+            ...(reminder_type === "dia_antes"
+              ? { plantilla: "finamec_cuota_por_vencer", variables: [cliente.nombre_completo, empresaNombre, cuotasNums, monto, vars.fecha_vencimiento] }
+              : { plantilla: "finamec_cuota_vencida", variables: [cliente.nombre_completo, empresaNombre, monto, cuotasNums] }),
+            clave: `finamec-${templateTipo}-${empresa_id}-${normalizedPhone}-${todayStr}`,
           });
 
           await supabase.from("whatsapp_log").insert({
@@ -443,6 +465,7 @@ Deno.serve(withCors(async (req) => {
             status: result.success ? "enviado" : "error",
             error_detalle: result.error || null,
             referencia_id: cuotasList[0]?.prestamo_id || null,
+            ...conMensajeId(result),
           });
 
           if (result.success) {
@@ -484,14 +507,15 @@ async function processQueue(supabase: SupabaseClient, supabaseUrl: string, empre
   const { data: rows, error } = await supabase.rpc("whatsapp_cola_claim", { p_limit: QUEUE_BATCH, p_empresa: empresaId });
   if (error) throw error;
 
-  const configs = new Map<string, { config: WhatsappConfigRow | null; lada: string }>();
+  const configs = new Map<string, { config: WhatsappConfigRow | null; lada: string; hades: HadesEmpresa | null }>();
   const getConfig = async (empresa: string) => {
     if (!configs.has(empresa)) {
-      const [{ data: config }, { data: emp }] = await Promise.all([
+      const [{ data: config }, { data: emp }, hades] = await Promise.all([
         supabase.from("whatsapp_config").select("*").eq("empresa_id", empresa).maybeSingle(),
         supabase.from("empresas").select("lada_pais").eq("id", empresa).maybeSingle(),
+        cargarHades(supabase, empresa),
       ]);
-      configs.set(empresa, { config, lada: emp?.lada_pais || "52" });
+      configs.set(empresa, { config, lada: emp?.lada_pais || "52", hades });
     }
     return configs.get(empresa)!;
   };
@@ -505,7 +529,7 @@ async function processQueue(supabase: SupabaseClient, supabaseUrl: string, empre
       continue;
     }
     try {
-      const { config, lada } = await getConfig(row.empresa_id);
+      const { config, lada, hades } = await getConfig(row.empresa_id);
       if (!config || !config.activo) {
         const msg = !config ? "WhatsApp no configurado para esta empresa" : "WhatsApp está inactivo para esta empresa";
         await finishRow(supabase, supabaseUrl, row, { success: false, error: msg }, "", true);
@@ -514,14 +538,21 @@ async function processQueue(supabase: SupabaseClient, supabaseUrl: string, empre
       }
 
       const phone = normalizePhone(row.telefono || "", lada);
-      const payload: WaPayload = row.media_tipo === "image"
+      // Con Hades y sin ventana sale por plantilla, que es solo texto: no se genera el PDF.
+      const pdf = row.datos?.recibo && (!hades || await ventanaAbierta(supabase, row.empresa_id, phone))
+        ? await subirRecibo(supabase, row, row.datos.recibo) : null;
+      const payload: WaPayload = pdf
+        ? { action: "send-file", phone, ...pdf, caption: row.mensaje || "" }
+        : row.media_tipo === "image"
         ? { action: "send-image", phone, url: row.media_url, caption: row.mensaje || "" }
         : row.media_tipo === "file"
           ? { action: "send-file", phone, url: row.media_url, fileName: row.media_nombre || "documento.pdf" }
           : { action: "send-text", phone, message: row.mensaje || "" };
 
-      const result = await sendWhatsApp(config.api_url, config.api_token, payload);
-      const estado = await finishRow(supabase, supabaseUrl, row, result, phone, false);
+      const result = await enviar(supabase, row.empresa_id, config, hades, payload, {
+        plantilla: row.datos?.plantilla, variables: row.datos?.variables, clave: `finamec-cola-${row.id}`,
+      });
+      const estado = await finishRow(supabase, supabaseUrl, row, result, phone, result.permanente === true, !!hades);
       if (estado === "enviado") sent++;
       else if (estado === "error") failed++;
       else retry++;
@@ -545,9 +576,10 @@ async function finishRow(
   supabase: SupabaseClient,
   supabaseUrl: string,
   row: ColaRow,
-  result: { success: boolean; error?: string | null },
+  result: ResultadoWa,
   phone: string,
   permanente: boolean,
+  conservarArchivo = false,
 ): Promise<string | null> {
   const { data: estado, error } = await supabase.rpc("whatsapp_cola_resultado", {
     p_id: row.id,
@@ -567,9 +599,11 @@ async function finishRow(
       status: estado,
       error_detalle: estado === "error" ? (result.error || null) : null,
       referencia_id: row.referencia_id || null,
+      ...conMensajeId(result),
     });
     if (logErr) console.error("[whatsapp-queue] log error:", logErr.message);
-    await cleanupStorage(supabase, tempPaths(supabaseUrl, row));
+    // Con Hades, Meta descarga el archivo después de aceptar el mensaje: lo borra limpieza-storage.
+    if (!conservarArchivo) await cleanupStorage(supabase, tempPaths(supabaseUrl, row));
   }
   return estado ?? null;
 }
@@ -577,11 +611,72 @@ async function finishRow(
 // Solo archivos temporales de la propia empresa en empresa-assets/temp-receipts/<empresa_id>/
 function tempPaths(supabaseUrl: string, row: ColaRow): string[] {
   const prefix = `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/empresa-assets/`;
+  if (row.datos?.recibo) return [`temp-receipts/${row.empresa_id}/${row.id}.pdf`];
   const url: string = row.media_url || "";
   if (!url.startsWith(prefix)) return [];
   const path = decodeURIComponent(url.slice(prefix.length).split("?")[0]);
   if (!path.startsWith(`temp-receipts/${row.empresa_id}/`) || path.includes("..")) return [];
   return [path];
+}
+
+// ── Proveedor de la empresa ────────────────────────
+async function cargarHades(supabase: SupabaseClient, empresaId: string): Promise<HadesEmpresa | null> {
+  const { data, error } = await supabase.from("hades_config")
+    .select("wa_conexion_id, plantillas").eq("empresa_id", empresaId).maybeSingle();
+  if (error) throw error;
+  return data?.wa_conexion_id ? (data as HadesEmpresa) : null;
+}
+
+/** ¿El cliente escribió en las últimas 24 h? (con margen, por si se cierra mientras viaja el mensaje) */
+async function ventanaAbierta(supabase: SupabaseClient, empresaId: string, telefono: string): Promise<boolean> {
+  const { data } = await supabase.from("hades_contactos").select("ultimo_entrante")
+    .eq("empresa_id", empresaId).eq("telefono", telefonoCanonico(telefono)).maybeSingle();
+  return !!data && Date.now() - Date.parse(data.ultimo_entrante) < (24 * 60 - 10) * 60_000;
+}
+
+async function enviar(
+  supabase: SupabaseClient,
+  empresaId: string,
+  config: WhatsappConfigRow,
+  hades: HadesEmpresa | null,
+  payload: WaPayload,
+  extra: { plantilla?: string; variables?: unknown[]; clave?: string } = {},
+): Promise<ResultadoWa> {
+  if (!hades) {
+    const { caption, ...resto } = payload; // el proveedor actual solo acepta pie en imágenes
+    return sendWhatsApp(config.api_url, config.api_token, payload.action === "send-image" ? payload : resto);
+  }
+  const telefono = String(payload.phone);
+  const abierta = await ventanaAbierta(supabase, empresaId, telefono);
+  return enviarPorHades(hades.wa_conexion_id, {
+    telefono,
+    texto: String(payload.message ?? payload.caption ?? ""),
+    mediaUrl: payload.url as string | undefined,
+    mediaTipo: payload.action === "send-image" ? "image" : payload.action === "send-file" ? "file" : null,
+    mediaNombre: payload.fileName as string | undefined,
+    plantilla: extra.plantilla,
+    variables: extra.variables,
+  }, abierta, hades.plantillas ?? {}, extra.clave ?? `finamec-directo-${crypto.randomUUID()}`);
+}
+
+const conMensajeId = (r: ResultadoWa) => (r.mensajeId ? { mensaje_id: r.mensajeId } : {});
+
+// Comprobante en PDF. Si no se puede generar o subir, el pago se avisa con el texto.
+// La ruta depende de la fila: un reintento manda exactamente el mismo archivo.
+async function subirRecibo(supabase: SupabaseClient, row: ColaRow, recibo: ReciboDatos) {
+  try {
+    const { data: cfg } = await supabase.from("empresa_config")
+      .select("ticket_encabezado, ticket_pie, ticket_campos").eq("empresa_id", row.empresa_id).maybeSingle();
+    const path = `temp-receipts/${row.empresa_id}/${row.id}.pdf`;
+    const bucket = supabase.storage.from("empresa-assets");
+    const { error } = await bucket.upload(path, await reciboPdf(recibo, (cfg ?? {}) as TicketConfig), { contentType: "application/pdf", upsert: true });
+    if (error) throw error;
+    const nombre = `Recibo ${recibo.folio}.pdf`.replace(/[\\/:*?"<>|]/g, "-");
+    return { url: bucket.getPublicUrl(path).data.publicUrl, fileName: nombre };
+  } catch (e) {
+    console.error("[whatsapp-queue] recibo PDF:", row.id, errorMessage(e) || e);
+    return null;
+  }
 }
 
 // ── Helpers ────────────────────────────────────────

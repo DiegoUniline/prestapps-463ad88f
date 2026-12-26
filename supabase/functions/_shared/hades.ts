@@ -1,0 +1,106 @@
+// Cliente de la API de Hades (https://hades.mx/desarrolladores). Solo servidor.
+//   HADES_API_KEY         llave hk_live_… de la cuenta de FINAMEC en Hades
+//   HADES_WEBHOOK_SECRET  secreto de firma del webhook (varios separados por coma)
+//   HADES_BASE_URL        opcional
+// Respuestas: { data } o { error: { codigo, mensaje } }.
+
+export class HadesError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly codigo: string | null,
+    /** Vale la pena reintentar la misma solicitud más tarde. */
+    readonly transitorio: boolean,
+    readonly esperaSeg = 0,
+  ) {
+    super(message);
+    this.name = "HadesError";
+  }
+}
+
+export const hadesConfigurado = () => !!Deno.env.get("HADES_API_KEY");
+
+const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const ESPERAS_MS = [1500, 4000];
+
+interface Opciones {
+  metodo?: "GET" | "POST" | "DELETE";
+  cuerpo?: unknown;
+  query?: Record<string, string>;
+  /** La misma clave en cada reintento: Hades ejecuta la solicitud una sola vez (dura 30 días). */
+  clave?: string;
+}
+
+async function intento<T>(ruta: string, o: Opciones): Promise<T> {
+  const llave = Deno.env.get("HADES_API_KEY");
+  if (!llave) throw new HadesError("Hades no está configurado en el servidor", 500, "sin_llave", false);
+  const url = new URL((Deno.env.get("HADES_BASE_URL") || "https://api.hades.mx/v1").replace(/\/+$/, "") + ruta);
+  for (const [k, v] of Object.entries(o.query ?? {})) url.searchParams.set(k, v);
+  let res: Response;
+  let texto: string;
+  try {
+    res = await fetch(url, {
+      method: o.metodo ?? (o.cuerpo === undefined ? "GET" : "POST"),
+      headers: {
+        Authorization: `Bearer ${llave}`,
+        ...(o.cuerpo !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(o.clave ? { "Idempotency-Key": o.clave } : {}),
+      },
+      body: o.cuerpo !== undefined ? JSON.stringify(o.cuerpo) : undefined,
+      signal: AbortSignal.timeout(20_000),
+    });
+    texto = await res.text();
+  } catch {
+    throw new HadesError("No hubo respuesta de Hades", 0, "red", true);
+  }
+  let j: { data?: T; error?: { codigo?: string; mensaje?: string } } = {};
+  try {
+    j = JSON.parse(texto) ?? {};
+  } catch { /* respuesta que no es JSON: se trata como error abajo */ }
+  if (res.ok && !j.error && j.data !== undefined) return j.data;
+  const codigo = j.error?.codigo ?? null;
+  // 402: a la cuenta de Hades le falta un pago; se resuelve sin tocar el mensaje.
+  const transitorio = res.ok || res.status >= 500 || [402, 408, 429].includes(res.status) || codigo === "en_proceso";
+  throw new HadesError(j.error?.mensaje || `Hades respondió ${res.status}`, res.status, codigo, transitorio,
+    Number(res.headers.get("Retry-After")) || 0);
+}
+
+/** Reintenta fallas pasajeras solo cuando repetir es seguro (consultas o con clave). */
+export async function hades<T>(ruta: string, o: Opciones = {}): Promise<T> {
+  const repetible = !!o.clave || (o.metodo ?? (o.cuerpo === undefined ? "GET" : "POST")) === "GET";
+  for (let i = 0; ; i++) {
+    try {
+      return await intento<T>(ruta, o);
+    } catch (e) {
+      const seguir = repetible && i < ESPERAS_MS.length && e instanceof HadesError && e.transitorio
+        && e.status !== 402 && e.esperaSeg <= 5;
+      if (!seguir) throw e;
+      await pausa(Math.max(ESPERAS_MS[i], e.esperaSeg * 1000));
+    }
+  }
+}
+
+/** Las listas llegan como arreglo o dentro de una propiedad con el nombre del recurso. */
+export async function hadesLista<T>(ruta: string, query: Record<string, string>): Promise<T[]> {
+  const d = await hades<T[] | Record<string, T[]>>(ruta, { query });
+  return Array.isArray(d) ? d : d[ruta.slice(1)] ?? [];
+}
+
+// ── Firma de los avisos: Hades-Firma: t=<unix>,v1=<hex HMAC-SHA256 de "t.cuerpo"> ──
+export async function firmaValida(
+  cuerpo: string,
+  encabezado: string | null,
+  secretos = (Deno.env.get("HADES_WEBHOOK_SECRET") || "").split(",").map((s) => s.trim()).filter(Boolean),
+  ahoraSeg = Date.now() / 1000,
+): Promise<boolean> {
+  const partes = Object.fromEntries((encabezado ?? "").split(",").map((x) => x.trim().split("=")));
+  const { t, v1 } = partes as { t?: string; v1?: string };
+  if (!t || !v1 || !/^\d+$/.test(t) || !/^[0-9a-f]{64}$/i.test(v1) || Math.abs(ahoraSeg - Number(t)) >= 300) return false;
+  const firma = Uint8Array.from(v1.match(/../g)!, (h) => parseInt(h, 16));
+  const enc = new TextEncoder();
+  for (const s of secretos) {
+    const llave = await crypto.subtle.importKey("raw", enc.encode(s), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+    if (await crypto.subtle.verify("HMAC", llave, firma, enc.encode(`${t}.${cuerpo}`))) return true;
+  }
+  return false;
+}

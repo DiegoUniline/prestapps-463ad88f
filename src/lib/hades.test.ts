@@ -1,0 +1,78 @@
+import { createHmac } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Código de las Edge Functions (Deno): la ruta va en una variable para que tsc no lo revise con los tipos del navegador.
+const base = "../../supabase/functions/_shared/";
+const { firmaValida, hades } = await import(/* @vite-ignore */ `${base}hades.ts`);
+const { cuerpoMensaje, telefonoCanonico, PLANTILLAS, plantillaAlta } = await import(/* @vite-ignore */ `${base}whatsapp-hades.ts`);
+
+const T = 1_800_000_000;
+const firma = (cuerpo: string, secreto: string, t = T) =>
+  `t=${t},v1=${createHmac("sha256", secreto).update(`${t}.${cuerpo}`).digest("hex")}`;
+
+describe("firma de los avisos de Hades", () => {
+  it("acepta la firma correcta, también con el secreto nuevo durante una rotación", async () => {
+    expect(await firmaValida("{}", firma("{}", "b"), ["a", "b"], T + 10)).toBe(true);
+  });
+  it("rechaza cuerpo cambiado, secreto distinto, aviso viejo y encabezado inválido", async () => {
+    expect(await firmaValida("{ }", firma("{}", "a"), ["a"], T)).toBe(false);
+    expect(await firmaValida("{}", firma("{}", "x"), ["a"], T)).toBe(false);
+    expect(await firmaValida("{}", firma("{}", "a"), ["a"], T + 301)).toBe(false);
+    expect(await firmaValida("{}", null, ["a"], T)).toBe(false);
+    expect(await firmaValida("{}", firma("{}", ""), [], T)).toBe(false);
+  });
+});
+
+describe("mensaje de WhatsApp por Hades", () => {
+  const m = { telefono: "525551112222", texto: "Hola", plantilla: "finamec_recibo_pago", variables: ["Ana\nLópez", ""] };
+  it("con ventana abierta manda texto o archivo", () => {
+    expect(cuerpoMensaje("C", m, true, {})).toEqual({ conexion_id: "C", para: "525551112222", texto: "Hola" });
+    expect(cuerpoMensaje("C", { ...m, mediaUrl: "https://x/a.pdf", mediaTipo: "file", mediaNombre: "a.pdf" }, true, {}).documento)
+      .toEqual({ url: "https://x/a.pdf", nombre: "a.pdf" });
+  });
+  it("sin ventana usa la plantilla aprobada, con variables que Meta acepta", () => {
+    const c = cuerpoMensaje("C", m, false, { finamec_recibo_pago: "APPROVED" });
+    expect(c.mensaje.template.components[0].parameters.map((p: { text: string }) => p.text)).toEqual(["Ana López", "-"]);
+  });
+  it("sin ventana ni plantilla: error definitivo; plantilla en revisión: se reintenta", () => {
+    expect(() => cuerpoMensaje("C", { telefono: "1", texto: "x" }, false, {})).toThrow(expect.objectContaining({ transitorio: false }));
+    expect(() => cuerpoMensaje("C", m, false, { finamec_recibo_pago: "PENDING" })).toThrow(expect.objectContaining({ transitorio: true }));
+  });
+  it("cada plantilla trae un ejemplo por variable", () => {
+    for (const nombre of Object.keys(PLANTILLAS)) {
+      const { text, example } = plantillaAlta(nombre).components[0];
+      expect(new Set(text.match(/\{\{\d+\}\}/g)).size).toBe(example.body_text[0].length);
+    }
+  });
+  it("unifica los celulares de México", () => {
+    expect(telefonoCanonico("+521 55 5111 2222")).toBe("525551112222");
+  });
+});
+
+describe("cliente de Hades", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("AbortSignal", { timeout: () => undefined }); // jsdom no lo trae
+    vi.stubGlobal("Deno", { env: { get: (k: string) => (k === "HADES_API_KEY" ? "hk_live_x" : undefined) } });
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+  const respuesta = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+
+  it("reintenta fallas pasajeras con la misma clave", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(respuesta(502, { error: { codigo: "meta", mensaje: "x" } }))
+      .mockResolvedValueOnce(respuesta(200, { data: { ok: 1 } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const [r] = await Promise.all([hades("/mensajes", { cuerpo: {}, clave: "k1" }), vi.runAllTimersAsync()]);
+    expect(r).toEqual({ ok: 1 });
+    expect(fetchMock.mock.calls.map((c) => c[1].headers["Idempotency-Key"])).toEqual(["k1", "k1"]);
+  });
+  it("no repite lo definitivo ni un POST sin clave", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => respuesta(400, { error: { codigo: "datos_invalidos", mensaje: "Falta para" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(hades("/mensajes", { cuerpo: {}, clave: "k" })).rejects.toMatchObject({ message: "Falta para", transitorio: false });
+    fetchMock.mockImplementation(async () => respuesta(502, {}));
+    await expect(hades("/perfiles", { cuerpo: {} })).rejects.toMatchObject({ transitorio: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});

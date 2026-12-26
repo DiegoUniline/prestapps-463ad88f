@@ -151,6 +151,20 @@ Deno.serve(withCors(async (req) => {
       }
     }
 
+    // Cobros en línea: aplica los pagados cuyo aviso no llegó y cancela links que ya no corresponden.
+    // Va antes de la cola para que sus comprobantes salgan en esta misma vuelta.
+    let cobros: unknown = null;
+    try {
+      const res = await fetch(`${supabaseUrl}/functions/v1/hades-cobro`, {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${serviceRoleKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "conciliar" }),
+      });
+      cobros = await res.json().catch(() => ({ status: res.status }));
+    } catch (e) {
+      console.error("Conciliar cobros:", e);
+    }
+
     // Cola de WhatsApp (recibos, documentos): procesa lo pendiente de todas las empresas
     let queue: unknown = null;
     try {
@@ -169,9 +183,9 @@ Deno.serve(withCors(async (req) => {
       queue = { error: msg || String(e) };
     }
 
-    console.log("WhatsApp cron results:", JSON.stringify(results), "queue:", JSON.stringify(queue));
+    console.log("WhatsApp cron results:", JSON.stringify(results), "cobros:", JSON.stringify(cobros), "queue:", JSON.stringify(queue));
 
-    return new Response(JSON.stringify({ success: true, results, queue }), {
+    return new Response(JSON.stringify({ success: true, results, cobros, queue }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {

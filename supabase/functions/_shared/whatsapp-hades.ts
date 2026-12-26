@@ -1,0 +1,95 @@
+// Arma los mensajes de WhatsApp que salen por Hades y las plantillas que Meta debe aprobar.
+// Texto libre y archivos solo se permiten si el cliente escribió en las últimas 24 horas; fuera de
+// eso WhatsApp exige una plantilla aprobada.
+import { hades, HadesError } from "./hades.ts";
+
+const EJ = { cliente: "Ana López", empresa: "Mi Empresa", folio: "PRE-0001", monto: "$500.00" };
+
+/** Textos fijos: cambiar uno exige otro nombre para que Meta lo revise como plantilla nueva. */
+export const PLANTILLAS: Record<string, { texto: string; ejemplo: string[] }> = {
+  finamec_recibo_pago: {
+    texto: "Hola {{1}}, {{2}} recibió tu pago de {{3}}.\n\nFolio: {{4}}\nMétodo: {{5}}\nSaldo restante: {{6}}\nPróximo vencimiento: {{7}}\n\nGracias por tu pago.",
+    ejemplo: [EJ.cliente, EJ.empresa, EJ.monto, EJ.folio, "Efectivo", "$1,500.00", "15/01/2027"],
+  },
+  finamec_cuota_por_vencer: {
+    texto: "Hola {{1}}, {{2}} te recuerda que tu cuota {{3}} por {{4}} vence el {{5}}.\n\nSi ya la pagaste, no hagas caso de este mensaje.",
+    ejemplo: [EJ.cliente, EJ.empresa, "#3 de 12", EJ.monto, "15/01/2027"],
+  },
+  finamec_cuota_vencida: {
+    texto: "Hola {{1}}, {{2}} te informa que tienes un saldo vencido de {{3}} en las cuotas {{4}}.\n\nPonte en contacto con nosotros para ponerte al corriente. Si ya pagaste, no hagas caso de este mensaje.",
+    ejemplo: [EJ.cliente, EJ.empresa, EJ.monto, "#3, #4"],
+  },
+  finamec_link_pago: {
+    texto: "Hola {{1}}, ya puedes pagar {{2}} de tu crédito {{3}} con {{4}} en este enlace seguro:\n{{5}}\n\nTu pago se registra solo y te enviamos el comprobante.",
+    ejemplo: [EJ.cliente, EJ.monto, EJ.folio, EJ.empresa, "https://api.hades.mx/v1/pagar/ejemplo"],
+  },
+};
+
+export const plantillaAlta = (nombre: string) => ({
+  name: nombre,
+  language: "es_MX",
+  category: "UTILITY",
+  components: [{ type: "BODY", text: PLANTILLAS[nombre].texto, example: { body_text: [PLANTILLAS[nombre].ejemplo] } }],
+});
+
+export interface MensajeWa {
+  telefono: string;
+  texto: string;
+  mediaUrl?: string | null;
+  mediaTipo?: string | null;
+  mediaNombre?: string | null;
+  plantilla?: string | null;
+  variables?: unknown[] | null;
+}
+
+// Meta rechaza variables vacías, con saltos de línea o con más de 4 espacios seguidos.
+const variable = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim() || "-";
+
+export function cuerpoMensaje(conexionId: string, m: MensajeWa, ventanaAbierta: boolean, estados: Record<string, string>) {
+  const base = { conexion_id: conexionId, para: m.telefono };
+  if (ventanaAbierta) {
+    if (m.mediaUrl && m.mediaTipo === "image") return { ...base, imagen: m.mediaUrl, texto: m.texto };
+    if (m.mediaUrl) return { ...base, documento: { url: m.mediaUrl, nombre: m.mediaNombre || "documento.pdf" }, texto: m.texto };
+    return { ...base, texto: m.texto };
+  }
+  if (!m.plantilla || !m.variables?.length) {
+    throw new HadesError("El cliente no te ha escrito en las últimas 24 horas y WhatsApp no permite este mensaje", 409, "sin_ventana", false);
+  }
+  if (estados[m.plantilla]?.toUpperCase() !== "APPROVED") {
+    throw new HadesError("Meta aún no aprueba la plantilla de este mensaje", 409, "plantilla_pendiente", true);
+  }
+  return {
+    ...base,
+    mensaje: {
+      type: "template",
+      template: {
+        name: m.plantilla,
+        language: { code: "es_MX" },
+        components: [{ type: "body", parameters: m.variables.map((v) => ({ type: "text", text: variable(v) })) }],
+      },
+    },
+  };
+}
+
+export interface ResultadoWa {
+  success: boolean;
+  error: string | null;
+  /** El error no se arregla reintentando. */
+  permanente?: boolean;
+  mensajeId?: string | null;
+}
+
+export async function enviarPorHades(
+  conexionId: string, m: MensajeWa, ventanaAbierta: boolean, estados: Record<string, string>, clave: string,
+): Promise<ResultadoWa> {
+  try {
+    const d = await hades<{ mensaje_id?: string }>("/mensajes", { cuerpo: cuerpoMensaje(conexionId, m, ventanaAbierta, estados), clave });
+    return { success: true, error: null, mensajeId: d.mensaje_id ?? null };
+  } catch (e) {
+    if (!(e instanceof HadesError)) throw e;
+    return { success: false, error: e.message, permanente: !e.transitorio };
+  }
+}
+
+/** Mismo formato para lo que se envía y lo que llega: 521… de México pasa a 52…. */
+export const telefonoCanonico = (t: string) => t.replace(/\D/g, "").replace(/^521(\d{10})$/, "52$1");
