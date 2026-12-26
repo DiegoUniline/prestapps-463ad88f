@@ -44,8 +44,8 @@ SELECT tests.throws(format($$UPDATE public.cajas SET saldo_actual = 999999 WHERE
                     '42501', '%solo cambia con movimientos%', 'cliente no puede escribir cajas.saldo_actual');
 SELECT tests.lives(format($$UPDATE public.cajas SET nombre = nombre WHERE id = %L$$, tests.id('caja_a1')),
                    'cliente sí puede renombrar caja');
-SELECT tests.lives(format($$INSERT INTO public.movimientos_caja (caja_id, empresa_id, tipo, monto, concepto) VALUES (%L, %L, 'entrada', 10, 'Depósito')$$,
+SELECT tests.throws(format($$INSERT INTO public.movimientos_caja (caja_id, empresa_id, tipo, monto, concepto) VALUES (%L, %L, 'entrada', 10, 'Depósito')$$,
                           tests.id('caja_a1'), tests.id('emp_a')),
-                   'insertar movimiento como cliente sigue actualizando saldo por trigger');
+                    '42501', NULL, 'nadie inserta movimientos de caja directo, ni el admin');
 
 ROLLBACK;

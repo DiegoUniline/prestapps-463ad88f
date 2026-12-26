@@ -43,11 +43,13 @@ SELECT tests.eq((SELECT cobrador_id::text || ':' || metodo_pago FROM public.pago
                 tests.id('sup_a') || ':Transferencia', 'cobrador reasignado, método conservado si viene vacío');
 SELECT tests.eq((SELECT efectivo_en_mano FROM public.profiles WHERE id = tests.id('cob_a')) || ':' ||
                 (SELECT efectivo_en_mano FROM public.profiles WHERE id = tests.id('sup_a')),
-                '450.00:100.00', 'efectivo_en_mano movido del cobrador anterior al nuevo');
+                '450.00:0', 'un pago por transferencia no cuenta como efectivo en mano de nadie');
 ROLLBACK;
 
 -- ── registrar_pago_completo ──
 BEGIN;
+-- Con permiso de editar pagos se acepta una fecha distinta de hoy (sin él, ver 33_fase0).
+INSERT INTO public.role_permissions (empresa_id, role, module, action, allowed) VALUES (tests.id('emp_a'), 'cobrador', 'pagos', 'editar', true);
 SELECT tests.as_user(tests.id('cob_a'));
 SELECT tests.throws(format($$SELECT public.registrar_pago_completo(%L, NULL, %L, %L, %L, NULL, 300, 'Efectivo', '2026-10-12', NULL, NULL,
                                                                    %L::jsonb, %L::jsonb)$$,

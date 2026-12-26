@@ -3,7 +3,8 @@ import { invalidateFinanceQueries } from "@/lib/invalidateFinance";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { useGeoLocation } from "@/hooks/useGeoLocation";
 import { supabase } from "@/integrations/supabase/client";
-import { rpcRegistrarPagoCompleto } from "@/lib/rpcIntegridad";
+import { esOperacionYaGuardada, rpcRegistrarPagoCompleto } from "@/lib/rpcIntegridad";
+import { useCan } from "@/hooks/usePermisos";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { useMetodosPagoActivos } from "@/hooks/useCatalogos";
 import { useAuthStore } from "@/stores/authStore";
@@ -69,6 +70,8 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
 
   // Only admin can override the cobrador assignment
   const isAdmin = role === "admin";
+  // Sin permiso de editar pagos, el servidor registra siempre la fecha de hoy
+  const puedeCambiarFecha = useCan("pagos", "editar");
   const { data: cobradores = [] } = useQuery({
     queryKey: ["profiles-cobradores", empresaId],
     queryFn: async () => {
@@ -172,7 +175,7 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
 
   const canSubmit = montoNum > 0 && cajaId && distribution.length > 0 && !descuentoExcedido && sobrante <= 0.01 && !saving;
 
-  const sendWhatsAppReceipt = async (dist: PaymentDistribution[], monto: number, metodoPago: string, descuentoMonto: number) => {
+  const sendWhatsAppReceipt = async (pagoId: string, dist: PaymentDistribution[], monto: number, metodoPago: string, descuentoMonto: number) => {
     try {
       const { data: waConfig } = await supabase.from("whatsapp_config")
         .select("activo, enviar_recibo_pago")
@@ -206,9 +209,12 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
       const saldoRestante = (remainingCuotas || []).reduce((s, c) => s + (c.saldo_total || 0), 0);
       const proxima = remainingCuotas?.[0];
 
-      const totalMora = dist.reduce((s, d) => s + d.mora, 0);
-      const totalInteres = dist.reduce((s, d) => s + d.interes, 0);
-      const totalCapital = dist.reduce((s, d) => s + d.capital, 0);
+      // Lo aplicado se toma del pago guardado: en un reenvío la pantalla ya pudo recalcular la distribución
+      const { data: pago } = await supabase.from("pagos")
+        .select("aplicado_mora, aplicado_interes, aplicado_capital").eq("id", pagoId).single();
+      const totalMora = Number(pago?.aplicado_mora || 0);
+      const totalInteres = Number(pago?.aplicado_interes || 0);
+      const totalCapital = Number(pago?.aplicado_capital || 0);
       const folio = prestamo?.id_prestamo || `PRE-${prestamoId.slice(0, 8)}`;
 
       const { sendReceiptAsImage } = await import("@/lib/whatsappReceipt");
@@ -257,13 +263,11 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
       }));
 
       // Una sola transacción: descuento de mora + pago + amortización + caja + cobrador + estado
-      await rpcRegistrarPagoCompleto({
+      const res = await rpcRegistrarPagoCompleto({
         prestamoId,
-        empresaId,
         cajaId,
         cobradorId: effectiveCobradorId,
         rutaId: rutaId || null,
-        registradoPor: user?.id || null,
         monto: montoNum,
         metodo,
         fechaPago: fechaPagoStr,
@@ -278,10 +282,12 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
       // Invalidate all finance-related queries
       invalidateFinanceQueries(queryClient, { prestamoId });
 
-      toast.success(`Pago de ${$$(montoNum)} registrado correctamente`);
+      toast.success(res.repetida
+        ? `El pago de ${$$(montoNum)} ya estaba registrado; no se duplicó`
+        : `Pago de ${$$(montoNum)} registrado correctamente`);
 
       // Send WhatsApp receipt in background (don't block UI)
-      sendWhatsAppReceipt(distribution, montoNum, metodo, descuentoNum).catch((e) =>
+      sendWhatsAppReceipt(res.pago_id, distribution, montoNum, metodo, descuentoNum).catch((e) =>
         console.warn("WhatsApp receipt background error:", e)
       );
 
@@ -291,8 +297,10 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
       setFechaPago(new Date());
     } catch (err) {
       const msg = errorMessage(err) || String(err);
-      if (msg.includes("Load failed") || msg.includes("Failed to fetch") || msg.includes("NetworkError")) {
-        toast.error("Error de conexión. Verifica tu internet e intenta de nuevo.");
+      if (esOperacionYaGuardada(err)) {
+        invalidateFinanceQueries(queryClient, { prestamoId });
+        toast.error(msg);
+        onOpenChange(false);
       } else {
         toast.error("Error al registrar pago: " + msg);
       }
@@ -421,35 +429,37 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
                 className="mt-1 h-9 text-[13px] bg-muted"
               />
             </div>
-            <div className="col-span-2">
-              <Label className="text-[12px] uppercase tracking-wider text-muted-foreground">Fecha de Pago</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn(
-                      "mt-1 w-full h-9 justify-start text-left text-[13px] font-normal",
-                      !fechaPago && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-3.5 w-3.5" />
-                    {fechaPago ? format(fechaPago, "dd/MM/yyyy") : "Seleccionar fecha"}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={fechaPago}
-                    onSelect={(d) => d && setFechaPago(d)}
-                    initialFocus
-                    className={cn("p-3 pointer-events-auto")}
-                  />
-                </PopoverContent>
-              </Popover>
-              <p className="text-[10px] text-muted-foreground mt-1">
-                Fecha en que se realizó el pago. El sistema registra automáticamente cuándo y quién lo capturó.
-              </p>
-            </div>
+            {puedeCambiarFecha && (
+              <div className="col-span-2">
+                <Label className="text-[12px] uppercase tracking-wider text-muted-foreground">Fecha de Pago</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className={cn(
+                        "mt-1 w-full h-9 justify-start text-left text-[13px] font-normal",
+                        !fechaPago && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-3.5 w-3.5" />
+                      {fechaPago ? format(fechaPago, "dd/MM/yyyy") : "Seleccionar fecha"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={fechaPago}
+                      onSelect={(d) => d && setFechaPago(d)}
+                      initialFocus
+                      className={cn("p-3 pointer-events-auto")}
+                    />
+                  </PopoverContent>
+                </Popover>
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  Fecha en que se realizó el pago. El sistema registra automáticamente cuándo y quién lo capturó.
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Payment summary: Monto a Pagar vs Monto Pagado */}

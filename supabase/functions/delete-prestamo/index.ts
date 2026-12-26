@@ -68,24 +68,7 @@ Deno.serve(withCors(async (req) => {
       throw new Error("El préstamo no pertenece a tu empresa");
     }
 
-    // Reverse efectivo_en_mano for each active payment's cobrador
-    const { data: pagos } = await admin
-      .from("pagos")
-      .select("cobrador_id, monto_recibido, anulado")
-      .eq("prestamo_id", prestamoId);
-    const reversos: Record<string, number> = {};
-    for (const p of pagos || []) {
-      if (p.anulado) continue;
-      if (!p.cobrador_id) continue;
-      reversos[p.cobrador_id] = (reversos[p.cobrador_id] || 0) + Number(p.monto_recibido || 0);
-    }
-    for (const [cobradorId, monto] of Object.entries(reversos)) {
-      const { data: prof } = await admin
-        .from("profiles").select("efectivo_en_mano").eq("id", cobradorId).single();
-      const nuevo = Math.max(0, Number(prof?.efectivo_en_mano || 0) - monto);
-      await admin.from("profiles").update({ efectivo_en_mano: nuevo }).eq("id", cobradorId);
-    }
-
+    // El efectivo en mano del cobrador lo ajusta el trigger de la tabla pagos.
     // Delete children (order matters). movimientos_caja trigger will recalc caja saldo.
     await admin.from("stripe_charges_log").delete().eq("prestamo_id", prestamoId);
     await admin.from("crm_gestiones").delete().eq("prestamo_id", prestamoId);

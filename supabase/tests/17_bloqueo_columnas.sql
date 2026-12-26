@@ -29,10 +29,11 @@ SELECT tests.throws(format($$INSERT INTO public.pagos (prestamo_id, empresa_id, 
 SELECT tests.throws(format('DELETE FROM public.pagos WHERE id = %L', tests.id('pago_a1')),
                     '42501', NULL, 'authenticated no puede borrar pagos');
 
--- prestamos: ruta_id, cobrador_id, cobro_automatico_stripe.
-SELECT tests.eq(tests.rowcount(format('UPDATE public.prestamos SET ruta_id = %L, cobrador_id = %L, cobro_automatico_stripe = true WHERE id = %L',
-                                      tests.id('ruta_a'), tests.id('sup_a'), tests.id('pre_a'))), 1::bigint,
-                'authenticated puede reasignar ruta/cobrador y cobro automático');
+-- prestamos: solo cobro_automatico_stripe.
+SELECT tests.eq(tests.rowcount(format('UPDATE public.prestamos SET cobro_automatico_stripe = true WHERE id = %L', tests.id('pre_a'))), 1::bigint,
+                'authenticated puede activar el cobro automático');
+SELECT tests.throws(format('UPDATE public.prestamos SET cobrador_id = %L WHERE id = %L', tests.id('sup_a'), tests.id('pre_a')),
+                    '42501', NULL, 'reasignar solo con reasignar_prestamo, no con UPDATE directo');
 SELECT tests.throws(format('UPDATE public.prestamos SET monto_solicitado = 1 WHERE id = %L', tests.id('pre_a')),
                     '42501', NULL, 'authenticated no puede cambiar prestamos.monto_solicitado');
 SELECT tests.throws(format($$UPDATE public.prestamos SET estado = 'Liquidado' WHERE id = %L$$, tests.id('pre_a')),

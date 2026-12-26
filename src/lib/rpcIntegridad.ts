@@ -1,4 +1,5 @@
 import { rpc } from "@/lib/supabaseQuery";
+import { useAuthStore } from "@/stores/authStore";
 
 /**
  * Wrappers de las RPC transaccionales (supabase/migrations/20261012150000_rpc_integridad.sql).
@@ -7,8 +8,51 @@ import { rpc } from "@/lib/supabaseQuery";
  */
 async function callRpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await rpc<T>(fn, args);
-  if (error) throw new Error(error.message || "Error en el servidor");
+  if (error) throw Object.assign(new Error(error.message || "Error en el servidor"), { code: (error as { code?: string }).code });
   return data as T;
+}
+
+/** El servidor no confirmó: la operación pudo guardarse o no. Un rechazo real trae código de Postgres. */
+function esErrorSinConfirmar(err: unknown): boolean {
+  return !/^([0-9A-Z]{5}|PGRST[1-9]\d+)$/.test(String((err as { code?: unknown })?.code ?? ""));
+}
+
+/** El intento anterior sí se guardó, con otros datos. */
+export function esOperacionYaGuardada(err: unknown): boolean {
+  return (err as { code?: unknown })?.code === "FN409";
+}
+
+type ArgsOperacion = { p_prestamo_id: string } & Record<string, unknown>;
+
+/**
+ * Operación que se aplica una sola vez aunque se reenvíe (RPC ejecutar_operacion). El id se guarda en el
+ * dispositivo hasta que el servidor responde: cerrar la ventana o recargar no crea un segundo cobro.
+ */
+async function operacion<T>(tipo: "pago" | "liquidacion" | "visita" | "promesa", args: ArgsOperacion) {
+  const clave = `op:${useAuthStore.getState().user?.id}:${tipo}:${args.p_prestamo_id}`;
+  let id = "";
+  try {
+    id = localStorage.getItem(clave) || crypto.randomUUID();
+    localStorage.setItem(clave, id);
+  } catch {
+    id = id || crypto.randomUUID(); // sin almacenamiento solo se pierde la protección entre recargas
+  }
+  const cerrar = () => {
+    try { localStorage.removeItem(clave); } catch { /* sin almacenamiento */ }
+  };
+  try {
+    const res = await callRpc<T & { repetida?: boolean }>("ejecutar_operacion", { p_id: id, p_tipo: tipo, p_args: args });
+    cerrar();
+    return res;
+  } catch (err) {
+    if (esErrorSinConfirmar(err)) throw new Error("No hubo respuesta del servidor. Vuelve a confirmar: no se duplicará.");
+    cerrar();
+    throw err;
+  }
+}
+
+export function rpcReasignarPrestamo(prestamoId: string, rutaId: string | null, cobradorId: string | null) {
+  return callRpc<void>("reasignar_prestamo", { p_prestamo_id: prestamoId, p_ruta_id: rutaId, p_cobrador_id: cobradorId });
 }
 
 export function rpcTransferirCaja(origenId: string, destinoId: string, monto: number, concepto?: string | null) {
@@ -117,11 +161,9 @@ export function rpcSiguienteIdCliente() {
 
 export interface RegistrarPagoArgs {
   prestamoId: string;
-  empresaId: string;
   cajaId: string;
   cobradorId: string | null;
   rutaId: string | null;
-  registradoPor: string | null;
   monto: number;
   metodo: string;
   fechaPago: string;
@@ -132,13 +174,11 @@ export interface RegistrarPagoArgs {
 }
 
 export function rpcRegistrarPagoCompleto(a: RegistrarPagoArgs) {
-  return callRpc<unknown>("registrar_pago_completo", {
+  return operacion<{ pago_id: string; liquidado: boolean }>("pago", {
     p_prestamo_id: a.prestamoId,
-    p_empresa_id: a.empresaId,
     p_caja_id: a.cajaId,
     p_cobrador_id: a.cobradorId,
     p_ruta_id: a.rutaId,
-    p_registrado_por: a.registradoPor,
     p_monto: a.monto,
     p_metodo: a.metodo,
     p_fecha_pago: a.fechaPago,
@@ -163,7 +203,7 @@ export function rpcLiquidarPrestamo(a: {
   montoEsperado: number;
   nota: string;
 }) {
-  return callRpc<{ prestamo_id: string; monto: number; condonado: number; cuotas: number }>("liquidar_prestamo", {
+  return operacion<{ prestamo_id: string; monto: number; condonado: number; cuotas: number }>("liquidacion", {
     p_prestamo_id: a.prestamoId,
     p_caja_id: a.cajaId,
     p_modo: a.modo,
@@ -180,7 +220,7 @@ export function rpcLiquidarPrestamo(a: {
 }
 
 export function rpcRegistrarPromesaPago(prestamoId: string, cuotaId: string | null, monto: number, fecha: string, notas?: string | null) {
-  return callRpc<{ promesa_id: string }>("registrar_promesa_pago", {
+  return operacion<{ promesa_id: string }>("promesa", {
     p_prestamo_id: prestamoId,
     p_cuota_id: cuotaId,
     p_monto: monto,
@@ -198,7 +238,7 @@ export function rpcRegistrarVisita(a: {
   montoPromesa?: number | null;
   fechaPromesa?: string | null;
 }) {
-  return callRpc<{ gestion_id: string; promesa_id: string | null }>("registrar_visita", {
+  return operacion<{ gestion_id: string; promesa_id: string | null }>("visita", {
     p_prestamo_id: a.prestamoId,
     p_cliente_id: a.clienteId,
     p_resultado: a.resultado,
