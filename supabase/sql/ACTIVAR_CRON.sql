@@ -56,8 +56,10 @@ SELECT cron.schedule('limpieza-diaria','30 9 * * *',$job$
       timeout_milliseconds := 120000
     );
   $job$);
--- Mora por día y estados (Activo/Vencido) todos los días a las 00:10 de México, con o sin WhatsApp.
+-- Solo empresas vigentes. Mora por día y estados (Activo/Vencido) todos los días a las 00:10 de México, con o sin WhatsApp.
 SELECT cron.schedule('mora-diaria','10 6 * * *',$job$
-    SELECT count(public.recalcular_mora_empresa(id)) FROM public.empresas;
-    SELECT public.actualizar_estados_prestamos(NULL);
+    SELECT count(public.recalcular_mora_empresa(e.id)), count(public.actualizar_estados_prestamos(e.id))
+      FROM public.empresas e
+     WHERE EXISTS (SELECT 1 FROM public.suscripciones s
+                    WHERE s.empresa_id = e.id AND s.estado NOT IN ('cancelada', 'suspendida'));
   $job$);
