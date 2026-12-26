@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { CheckCircle2, Download, KeyRound, Loader2, Plus, Save, Upload, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { $$ } from "@/lib/utils";
+import { guardarArchivo } from "@/lib/archivos";
 
 interface BuroConfig {
   api_url: string;
@@ -92,12 +93,7 @@ export default function SuperAdminBuroPage() {
   };
 
   const descargarCert = (pem: string) => {
-    const url = URL.createObjectURL(new Blob([pem], { type: "application/x-pem-file" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "prestaapp_circulo_cert.pem";
-    a.click();
-    URL.revokeObjectURL(url);
+    void guardarArchivo(new Blob([pem], { type: "application/x-pem-file" }), "prestaapp_circulo_cert.pem");
   };
 
   const subirCdc = async (file: File) => {

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import AppErrorBoundary from "@/components/AppErrorBoundary";
@@ -15,6 +15,8 @@ import RoleGuard from "@/components/RoleGuard";
 import SuperAdminGuard from "@/components/SuperAdminGuard";
 import AppLayout from "@/components/AppLayout";
 import { iniciarCola } from "@/lib/cola";
+import { prepararAvisos } from "@/lib/avisos";
+import { escucharSw, pantallaNueva } from "@/lib/pwa";
 import { iniciarPrecarga } from "@/lib/precargar";
 import { iniciarSinConexion } from "@/lib/sinConexion";
 import { useEmpresaSwitchReset } from "@/hooks/useEmpresaSwitchReset";
@@ -70,6 +72,7 @@ const SuperAdminBuroPage = lazyPage(() => import("@/pages/SuperAdminBuroPage"));
 const WhatsAppConfigPage = lazyPage(() => import("@/pages/WhatsAppConfigPage"));
 const CrmCobranzaPage = lazyPage(() => import("@/pages/CrmCobranzaPage"));
 const RiesgoPage = lazyPage(() => import("@/pages/RiesgoPage"));
+const ScoringClientePage = lazyPage(() => import("@/pages/ScoringClientePage"));
 const LeadScoringPage = lazyPage(() => import("@/pages/LeadScoringPage"));
 const ComisionesPage = lazyPage(() => import("@/pages/ComisionesPage"));
 const MapaGPSPage = lazyPage(() => import("@/pages/MapaGPSPage"));
@@ -154,6 +157,22 @@ function StoreInitializer() {
   return null;
 }
 
+/** Une el service worker con las pantallas: un aviso tocado abre la suya. */
+function PuentePwa() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const userId = useAuthStore((s) => s.user?.id);
+  useEffect(() => escucharSw(navigate), [navigate]);
+  useEffect(pantallaNueva, [pathname]);
+  // Después de lo urgente de la apertura.
+  useEffect(() => {
+    if (!userId) return;
+    const t = setTimeout(() => void prepararAvisos(userId), 2500);
+    return () => clearTimeout(t);
+  }, [userId]);
+  return null;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <AppErrorBoundary>
@@ -163,6 +182,7 @@ const App = () => (
         <OfflineBanner />
         <Sonner />
         <BrowserRouter>
+          <PuentePwa />
           <Routes>
             <Route path="/" element={<LazyPage><LandingPage /></LazyPage>} />
             <Route path="/landing" element={<LazyPage><LandingPage /></LazyPage>} />
@@ -203,6 +223,7 @@ const App = () => (
               <Route path="/whatsapp" element={<RoleGuard allowed={["admin"]} module="whatsapp"><LazyPage><WhatsAppConfigPage /></LazyPage></RoleGuard>} />
               <Route path="/crm" element={<RoleGuard allowed={["admin", "supervisor"]} module="crm"><LazyPage><CrmCobranzaPage /></LazyPage></RoleGuard>} />
               <Route path="/riesgo" element={<RoleGuard allowed={["admin", "supervisor"]} module="scoring"><LazyPage><RiesgoPage /></LazyPage></RoleGuard>} />
+              <Route path="/scoring/:id" element={<RoleGuard allowed={["admin", "supervisor"]} module="scoring"><LazyPage><ScoringClientePage /></LazyPage></RoleGuard>} />
               <Route path="/scoring" element={<RoleGuard allowed={["admin", "supervisor"]} module="scoring"><LazyPage><LeadScoringPage /></LazyPage></RoleGuard>} />
               <Route path="/comisiones" element={<RoleGuard allowed={["admin"]} module="comisiones"><LazyPage><ComisionesPage /></LazyPage></RoleGuard>} />
               <Route path="/mapa-gps" element={<RoleGuard allowed={["admin", "supervisor"]} module="mapa_gps"><LazyPage><MapaGPSPage /></LazyPage></RoleGuard>} />

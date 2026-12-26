@@ -1,56 +1,19 @@
-import React, { useState, useEffect } from "react";
-import { RefreshCw, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { aplicarActualizacion, usePwa } from "@/lib/pwa";
 
-export const UpdateBanner = React.memo(function UpdateBanner() {
-  const [show, setShow] = useState(false);
-
-  useEffect(() => {
-    const handler = () => setShow(true);
-    window.addEventListener("app:sw-update-available", handler);
-    return () => window.removeEventListener("app:sw-update-available", handler);
-  }, []);
-
-  if (!show) return null;
-
-  const handleUpdate = async () => {
-    try {
-      const reg = await navigator.serviceWorker?.getRegistration();
-      if (reg?.waiting) {
-        reg.waiting.postMessage({ type: "SKIP_WAITING" });
-        // Reload once the new SW takes over
-        navigator.serviceWorker.addEventListener("controllerchange", () => {
-          window.location.reload();
-        });
-      } else {
-        window.location.reload();
-      }
-    } catch {
-      window.location.reload();
-    }
-  };
-
+/** Versión nueva lista. Nunca recarga sola mientras alguien captura. */
+export function UpdateBanner() {
+  const nueva = usePwa((s) => s.nueva);
+  const [despues, setDespues] = useState(false);
+  const [cargando, setCargando] = useState(false);
+  if (!nueva || despues) return null;
   return (
-    <div className="fixed top-0 inset-x-0 z-[100] animate-in slide-in-from-top duration-300 bg-primary text-primary-foreground shadow-lg">
-      <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-        <div className="flex items-center gap-2 font-medium">
-          <RefreshCw className="h-4 w-4 animate-spin" />
-          Nueva versión disponible
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            className="h-7 text-xs font-semibold"
-            onClick={handleUpdate}
-          >
-            Actualizar
-          </Button>
-          <button onClick={() => setShow(false)} className="opacity-70 hover:opacity-100">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+    <div role="status" className="fixed inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-[100] mx-auto flex max-w-md items-center gap-1 rounded-2xl bg-foreground py-2 pl-4 pr-2 text-background shadow-xl animate-in slide-in-from-top">
+      <p className="flex-1 text-sm font-semibold">Hay una versión nueva</p>
+      <button type="button" onClick={() => setDespues(true)} className="h-10 rounded-xl px-3 text-sm font-semibold opacity-70">Después</button>
+      <button type="button" disabled={cargando} onClick={() => { setCargando(true); aplicarActualizacion(); }} className="h-10 rounded-xl bg-primary px-3.5 text-sm font-bold text-primary-foreground">
+        {cargando ? "Actualizando" : "Actualizar"}
+      </button>
     </div>
   );
-});
+}

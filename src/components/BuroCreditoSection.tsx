@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { $$ } from "@/lib/utils";
 import BuroReporteDialog from "@/components/BuroReporteDialog";
+import { abrirEnlace } from "@/lib/archivos";
 
 interface BuroConsulta {
   id: string;
@@ -143,7 +144,7 @@ export default function BuroCreditoSection({ clienteId, tipoPersona }: { cliente
   const verAutorizacion = async (path: string) => {
     const { data, error } = await supabase.storage.from("buro-autorizaciones").createSignedUrl(path, 120);
     if (error || !data) { toast.error("No se pudo abrir el archivo"); return; }
-    window.open(data.signedUrl, "_blank");
+    abrirEnlace(data.signedUrl);
   };
 
   return (

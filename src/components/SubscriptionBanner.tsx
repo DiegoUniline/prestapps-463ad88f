@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { $$, cn, errorMessage } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { abrirEnlace } from "@/lib/archivos";
 
 export function SubscriptionBanner() {
   const { estado, showBanner, data, diasGraciaRestantes, diasTrialRestantes, facturaPendiente } = useAccesoApp();
@@ -31,7 +32,7 @@ export function SubscriptionBanner() {
       if (error) throw error;
       if (!checkoutData?.url) throw new Error("No se pudo generar el enlace de pago");
 
-      window.open(checkoutData.url, "_blank");
+      abrirEnlace(checkoutData.url);
     } catch (err) {
       toast.error(errorMessage(err) || "No se pudo abrir Stripe, intenta de nuevo.");
     } finally {

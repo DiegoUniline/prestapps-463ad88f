@@ -19,5 +19,9 @@ export const MARCA = {
     icono180: "/marca/icon-180.png?v=1",
     icono192: "/marca/icon-192.png?v=1",
     icono512: "/marca/icon-512.png?v=1",
+    /** Con margen para el recorte redondo de Android. */
+    iconoAdaptable: "/marca/icon-adaptable-512.png?v=1",
+    /** Silueta blanca para la barra de avisos. */
+    insignia: "/marca/insignia-96.png?v=1",
   },
 } as const;

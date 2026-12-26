@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { CuotaCobrador, PagoHistorial } from "./types";
 import type { ResumenSemanal } from "./hooks";
+import { abrirEnlace } from "@/lib/archivos";
 
 // ── Status helpers ──────────────────────────────────────────────
 function getStatusInfo(item: CuotaCobrador) {
@@ -129,11 +130,11 @@ export function CuotaCard({
                 {item.clienteTelefono && (
                   <>
                     <Button variant="outline" size="icon" className="h-8 w-8"
-                      onClick={() => window.open(`tel:${item.clienteTelefono}`, "_blank")}>
+                      onClick={() => abrirEnlace(`tel:${item.clienteTelefono}`)}>
                       <Phone className="h-3.5 w-3.5" />
                     </Button>
                     <Button variant="outline" size="icon" className="h-8 w-8 text-green-600"
-                      onClick={() => window.open(`https://wa.me/${item.clienteTelefono?.replace(/\D/g, "")}`, "_blank")}>
+                      onClick={() => abrirEnlace(`https://wa.me/${item.clienteTelefono?.replace(/\D/g, "")}`)}>
                       <MessageSquare className="h-3.5 w-3.5" />
                     </Button>
                   </>
@@ -213,7 +214,7 @@ export function CuotaCard({
             )}
             {item.clienteDireccion && (
               <Button variant="outline" size="sm" className="h-8 text-[11px]"
-                onClick={() => window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.clienteDireccion!)}`, "_blank")}>
+                onClick={() => abrirEnlace(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.clienteDireccion!)}`)}>
                 <MapPin className="h-3 w-3 mr-1" /> Mapa
               </Button>
             )}
@@ -372,15 +373,15 @@ export function PrestamoGroupCard({
             <span className="truncate">Registrar pago</span>
           </Button>
           <Button variant="outline" size="icon" className="h-11 w-11 rounded-xl" disabled={!grupo.clienteTelefono}
-            onClick={() => grupo.clienteTelefono && window.open(`tel:${grupo.clienteTelefono}`, "_blank")} aria-label="Llamar al cliente">
+            onClick={() => grupo.clienteTelefono && abrirEnlace(`tel:${grupo.clienteTelefono}`)} aria-label="Llamar al cliente">
             <Phone className="h-4 w-4" />
           </Button>
           <Button variant="outline" size="icon" className="h-11 w-11 rounded-xl text-success" disabled={!grupo.clienteTelefono}
-            onClick={() => grupo.clienteTelefono && window.open(`https://wa.me/${grupo.clienteTelefono.replace(/\D/g, "")}`, "_blank")} aria-label="Enviar WhatsApp">
+            onClick={() => grupo.clienteTelefono && abrirEnlace(`https://wa.me/${grupo.clienteTelefono.replace(/\D/g, "")}`)} aria-label="Enviar WhatsApp">
             <MessageSquare className="h-4 w-4" />
           </Button>
           <Button variant="outline" size="icon" className="h-11 w-11 rounded-xl text-primary" disabled={!grupo.clienteDireccion}
-            onClick={() => grupo.clienteDireccion && window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(grupo.clienteDireccion)}`, "_blank")} aria-label="Abrir navegación">
+            onClick={() => grupo.clienteDireccion && abrirEnlace(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(grupo.clienteDireccion)}`)} aria-label="Abrir navegación">
             <Navigation className="h-4 w-4" />
           </Button>
         </div>

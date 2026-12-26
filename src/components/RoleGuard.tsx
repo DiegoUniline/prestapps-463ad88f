@@ -30,9 +30,9 @@ export default function RoleGuard({ children, allowed = [], module, action = "ve
   }
 
   if (!hasAccess) {
-    // Redirige a "/" (HomeRouter) que elige el primer módulo permitido
-    // — evita loops infinitos cuando /dashboard también está denegado.
-    return <Navigate to="/" replace />;
+    // Redirige a /dashboard (HomeRouter) que elige el primer módulo permitido
+    // (HomeRouter no pasa por este guardia: no hay ciclo).
+    return <Navigate to="/dashboard" replace />;
   }
 
   return <>{children}</>;

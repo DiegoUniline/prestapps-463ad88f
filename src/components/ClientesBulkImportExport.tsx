@@ -10,6 +10,7 @@ import type { Enums } from "@/integrations/supabase/types";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { guardarArchivo } from "@/lib/archivos";
 
 const CSV_COLUMNS = [
   { key: "nombre_completo", label: "nombre_completo", required: true },
@@ -143,12 +144,7 @@ export default function ClientesBulkImportExport() {
     ].map(escapeCSV).join(",");
     const csv = header + "\n" + example + "\n";
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "plantilla_clientes.csv";
-    a.click();
-    URL.revokeObjectURL(url);
+    void guardarArchivo(blob, "plantilla_clientes.csv");
     toast.success("Plantilla descargada");
   };
 
@@ -170,12 +166,7 @@ export default function ClientesBulkImportExport() {
     );
     const csv = [header, ...rows].join("\n");
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `clientes_export_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void guardarArchivo(blob, `clientes_export_${new Date().toISOString().slice(0, 10)}.csv`);
     toast.success(`${data.length} clientes exportados`);
   };
 

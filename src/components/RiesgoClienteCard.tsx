@@ -23,10 +23,14 @@ function Control({ texto, valor, ...p }: { texto: string; valor: string; value: 
  * Cuánto prestarle a un cliente. Con `propuesta` evalúa lo que se está capturando; sin ella deja probar montos y plazos.
  * Solo aconseja: no impide prestar.
  */
-export function RiesgoClienteCard({ clienteId, propuesta, usarMonto }: { clienteId: string; propuesta?: Propuesta; usarMonto?: (n: number) => void }) {
+export function RiesgoClienteCard({ clienteId, propuesta, usarMonto, probar }: {
+  clienteId: string; propuesta?: Propuesta; usarMonto?: (n: number) => void;
+  /** Solo para probar montos y plazos: las razones ya están en la pantalla. */
+  probar?: RiesgoCliente;
+}) {
   const puede = useCan("scoring", "ver");
   const { data: r, isLoading, error } = useQuery({
-    queryKey: ["riesgo", "cliente", clienteId], enabled: puede && !!clienteId, staleTime: 60_000,
+    queryKey: ["riesgo", "cliente", clienteId], enabled: puede && !!clienteId && !probar, initialData: probar, staleTime: 60_000,
     queryFn: () => pedirRiesgo<RiesgoCliente>("riesgo_cliente", { p_cliente: clienteId }),
   });
   const [prueba, setPrueba] = useState<{ monto?: number; semanas?: number }>({});
@@ -66,7 +70,7 @@ export function RiesgoClienteCard({ clienteId, propuesta, usarMonto }: { cliente
 
   return (
     <Card>
-      <CardHeader className="pb-3"><CardTitle className="text-base">¿Cuánto prestarle?</CardTitle></CardHeader>
+      <CardHeader className="pb-3"><CardTitle className="text-base">{probar ? "Prueba otro monto o plazo" : "¿Cuánto prestarle?"}</CardTitle></CardHeader>
       <CardContent className="space-y-4">
         <div className={cn("rounded-2xl p-4", e.veredicto === "ok" ? "bg-success/10" : "bg-destructive/10")}>
           <p className="text-base font-bold">{consejo.titulo}</p>
@@ -97,13 +101,13 @@ export function RiesgoClienteCard({ clienteId, propuesta, usarMonto }: { cliente
           ))}
         </dl>
 
-        <div>
+        {!probar && <div>
           <p className="mb-1 text-[13px] font-semibold">Por qué</p>
           <ul className="space-y-1 text-[13px]">
             {razones.map((z) => <li key={z.texto} className="flex justify-between gap-3"><span>{z.texto}</span>{z.bien != null && <span className={cn("shrink-0 font-medium", z.bien ? "text-success" : "text-destructive")}>{z.bien ? "A favor" : "En contra"}</span>}</li>)}
           </ul>
-        </div>
-        {cuando.length > 0 && <div><p className="mb-1 text-[13px] font-semibold">Cuándo más</p>{cuando.map((t) => <p key={t} className="text-[13px]">{t}</p>)}</div>}
+        </div>}
+        {!probar && cuando.length > 0 && <div><p className="mb-1 text-[13px] font-semibold">Cuándo más</p>{cuando.map((t) => <p key={t} className="text-[13px]">{t}</p>)}</div>}
       </CardContent>
     </Card>
   );

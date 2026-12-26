@@ -31,42 +31,47 @@ export default defineConfig(() => ({
       transformIndexHtml: { order: "pre" as const, handler: (html: string) => html.replace(/%MARCA_(\w+?)%/g, (_, k: string) => marcaHtml[k]) },
     },
     VitePWA({
-      registerType: "autoUpdate",
-      includeAssets: ["favicon.ico", "marca/*"],
-      workbox: {
-        skipWaiting: true,
-        clientsClaim: true,
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
-        // Supabase REST/RPC/Functions/Auth responses (financial data) are never cached by the SW.
-        // Only public storage objects (logos, static assets) are cached.
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/daxhtnqvvyfbsvyktdnk\.supabase\.co\/storage\/v1\/object\/public\/.*/i,
-            handler: "CacheFirst",
-            options: {
-              cacheName: "supabase-storage-public-cache",
-              expiration: { maxEntries: 1000, maxAgeSeconds: 60 * 60 * 24 * 60 },
-              cacheableResponse: { statuses: [200] },
-            },
-          },
-        ],
-        cleanupOutdatedCaches: true,
-        
+      // src/sw.ts: archivos guardados, avisos y versiones. La app decide cuándo activar la nueva.
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.ts",
+      registerType: "prompt",
+      includeAssets: ["favicon.ico"],
+      includeManifestIcons: false,
+      injectManifest: {
+        globPatterns: ["**/*.{js,css,html,woff2}", "favicon.ico", "marca/*.{svg,png}"],
+        dontCacheBustURLsMatching: /^assets\//,
       },
       manifest: {
+        id: "/",
         name: MARCA.nombre,
         short_name: MARCA.nombre,
-        description: MARCA.eslogan,
+        description: MARCA.descripcion,
+        lang: "es-MX",
+        dir: "ltr",
+        categories: ["finance", "business"],
         theme_color: MARCA.colorPrincipal,
-        background_color: "#F0F0F0",
+        background_color: "#F6F7F9",
         display: "standalone",
-        orientation: "portrait-primary",
-        start_url: "/",
+        orientation: "any",
+        // /dashboard lleva a cada quien a su pantalla según su rol; "/" es la página de venta.
+        start_url: "/dashboard",
         scope: "/",
         icons: [
           { src: MARCA.recursos.icono192, sizes: "192x192", type: "image/png", purpose: "any" },
           { src: MARCA.recursos.icono512, sizes: "512x512", type: "image/png", purpose: "any" },
-          { src: MARCA.recursos.icono512, sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: MARCA.recursos.iconoAdaptable, sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: MARCA.recursos.insignia, sizes: "96x96", type: "image/png", purpose: "monochrome" },
+        ],
+        shortcuts: [
+          { name: "Mi cobranza", url: "/mi-cobranza", icons: [{ src: MARCA.recursos.icono192, sizes: "192x192" }] },
+          { name: "Buscar cliente", url: "/mi-cobranza?view=buscar", icons: [{ src: MARCA.recursos.icono192, sizes: "192x192" }] },
+          { name: "Nuevo préstamo", url: "/prestamos/nuevo", icons: [{ src: MARCA.recursos.icono192, sizes: "192x192" }] },
+        ],
+        screenshots: [
+          { src: "/marca/capturas/ruta.webp", sizes: "824x1678", type: "image/webp", form_factor: "narrow", label: "Tu ruta del día" },
+          { src: "/marca/capturas/cobro.webp", sizes: "824x1678", type: "image/webp", form_factor: "narrow", label: "Cobro a varios créditos" },
+          { src: "/marca/capturas/riesgo.webp", sizes: "1280x800", type: "image/webp", form_factor: "wide", label: "Riesgo de la cartera" },
         ],
       },
     }),

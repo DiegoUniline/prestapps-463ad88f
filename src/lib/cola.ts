@@ -43,6 +43,14 @@ export function esRechazo(codigo: unknown): boolean {
 }
 
 let qc: QueryClient | null = null;
+/** Pide al sistema avisar cuando vuelva la señal, aunque la app se cierre (solo Android). */
+async function avisarAlConectar() {
+  try {
+    const r = (await navigator.serviceWorker?.getRegistration()) as (ServiceWorkerRegistration & { sync?: { register(t: string): Promise<void> } }) | undefined;
+    await r?.sync?.register("cola");
+  } catch { /* sin soporte: se sube al abrir la app */ }
+}
+
 const enVuelo = new Set<string>();
 const poner = (f: (l: Pendiente[]) => Pendiente[]) => useCola.setState((s) => ({ items: f(s.items) }));
 
@@ -141,6 +149,7 @@ export async function capturar(d: Pick<Pendiente, "tipo" | "prestamoId" | "clien
       throw e;
     }
     if (!enDisco) toast.warning("El teléfono no tiene espacio: no cierres la app hasta que vuelva la señal", { duration: 15000 });
+    else void avisarAlConectar();
     return { item, estado: "pendiente" };
   } finally {
     enVuelo.delete(item.id);

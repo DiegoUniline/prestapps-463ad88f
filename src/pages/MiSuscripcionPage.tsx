@@ -23,6 +23,7 @@ import { $$, cn, errorMessage } from "@/lib/utils";
 import { format, differenceInDays, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { encolarWhatsApp } from "@/lib/whatsappCola";
+import { abrirEnlace } from "@/lib/archivos";
 
 const ESTADO_BADGE: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; color: string }> = {
   activa: { label: "Activa", variant: "default", color: "text-emerald-600" },
@@ -192,7 +193,7 @@ export default function MiSuscripcionPage() {
       });
       if (error) throw error;
       if (data?.url) {
-        window.open(data.url, "_blank");
+        abrirEnlace(data.url);
       } else {
         throw new Error("No checkout URL returned");
       }
@@ -209,7 +210,7 @@ export default function MiSuscripcionPage() {
       const { data, error } = await supabase.functions.invoke("customer-portal");
       if (error) throw error;
       if (data?.url) {
-        window.open(data.url, "_blank");
+        abrirEnlace(data.url);
       }
     } catch (err) {
       toast.error(errorMessage(err) || "Error al abrir portal");
@@ -867,7 +868,7 @@ export default function MiSuscripcionPage() {
                     });
                     if (checkoutErr) throw checkoutErr;
                     if (checkoutData?.url) {
-                      window.open(checkoutData.url, "_blank");
+                      abrirEnlace(checkoutData.url);
                     }
                   } catch (err) {
                     toast.error(errorMessage(err) || "Error al seleccionar plan");

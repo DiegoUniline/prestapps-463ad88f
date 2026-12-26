@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn, $$ } from "@/lib/utils";
+import { abrirEnlace } from "@/lib/archivos";
 import "leaflet/dist/leaflet.css";
 
 export type RouteStop = {
@@ -178,7 +179,7 @@ export function MiRutaMap({
             </div>
             <div className="mt-4 grid grid-cols-[1fr_auto_auto] gap-2">
               <Button className="h-11" onClick={() => onCollect(nextStop)}><HandCoins className="mr-2 h-4 w-4" />Cobrar</Button>
-              <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => window.open(navigationUrl(nextStop), "_blank")}><Navigation className="h-4 w-4" /></Button>
+              <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => abrirEnlace(navigationUrl(nextStop))}><Navigation className="h-4 w-4" /></Button>
               <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => onVisit(nextStop)}><MapPin className="h-4 w-4" /></Button>
             </div>
           </CardContent>
@@ -212,7 +213,7 @@ export function MiRutaMap({
                       <p className="mt-2 text-base font-bold">{$$(stop.saldoTotal)}</p>
                       <div className="mt-2 flex gap-1.5">
                         <button className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-white" onClick={() => onCollect(stop)}>Cobrar</button>
-                        <button className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold" onClick={() => window.open(navigationUrl(stop), "_blank")}>Navegar</button>
+                        <button className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold" onClick={() => abrirEnlace(navigationUrl(stop))}>Navegar</button>
                       </div>
                     </div>
                   </Popup>
@@ -252,9 +253,9 @@ export function MiRutaMap({
                   <p className={cn("text-[9px]", stop.diasAtrasoMax > 0 ? "font-semibold text-destructive" : "text-muted-foreground")}>{stop.diasAtrasoMax > 0 ? `${stop.diasAtrasoMax} días tarde` : "Pendiente"}</p>
                 </div>
                 <div className="flex shrink-0 gap-1">
-                  {stop.clienteTelefono && <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => window.open(`tel:${stop.clienteTelefono}`, "_blank")}><Phone className="h-3.5 w-3.5" /></Button>}
-                  {stop.clienteTelefono && <Button variant="ghost" size="icon" className="h-8 w-8 text-success" onClick={() => window.open(`https://wa.me/${stop.clienteTelefono?.replace(/\D/g, "")}`, "_blank")}><MessageSquare className="h-3.5 w-3.5" /></Button>}
-                  <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => window.open(navigationUrl(stop), "_blank")}><Navigation className="h-3.5 w-3.5" /></Button>
+                  {stop.clienteTelefono && <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => abrirEnlace(`tel:${stop.clienteTelefono}`)}><Phone className="h-3.5 w-3.5" /></Button>}
+                  {stop.clienteTelefono && <Button variant="ghost" size="icon" className="h-8 w-8 text-success" onClick={() => abrirEnlace(`https://wa.me/${stop.clienteTelefono?.replace(/\D/g, "")}`)}><MessageSquare className="h-3.5 w-3.5" /></Button>}
+                  <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => abrirEnlace(navigationUrl(stop))}><Navigation className="h-3.5 w-3.5" /></Button>
                 </div>
               </CardContent>
             </Card>

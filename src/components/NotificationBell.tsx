@@ -7,6 +7,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { supabase } from "@/integrations/supabase/client";
 import { tomarAvisos } from "@/lib/arranque";
+import { AvisosEquipo } from "@/components/AvisosEquipo";
+import { ponerInsignia } from "@/lib/avisos";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
@@ -60,8 +62,12 @@ export function NotificationBell() {
       void load();
     };
     document.addEventListener("visibilitychange", alVolver);
-    return () => document.removeEventListener("visibilitychange", alVolver);
+    const alLlegar = () => { ultima = Date.now(); void load(); };
+    window.addEventListener("app:avisos", alLlegar);
+    return () => { document.removeEventListener("visibilitychange", alVolver); window.removeEventListener("app:avisos", alLlegar); };
   }, [user?.id]);
+
+  useEffect(() => ponerInsignia(unread), [unread]);
 
   const markAllRead = async () => {
     if (!user || unread === 0) return;
@@ -87,7 +93,7 @@ export function NotificationBell() {
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) void load(); }}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-8 w-8 relative">
+        <Button variant="ghost" size="icon" className="h-8 w-8 relative" aria-label={unread ? `Notificaciones: ${unread} sin leer` : "Notificaciones"}>
           <Bell className="h-4 w-4" />
           {unread > 0 && (
             <Badge
@@ -136,6 +142,7 @@ export function NotificationBell() {
             </div>
           )}
         </ScrollArea>
+        <AvisosEquipo />
       </PopoverContent>
     </Popover>
   );

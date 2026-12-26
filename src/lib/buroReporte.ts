@@ -1,6 +1,7 @@
 import type { jsPDF } from "jspdf";
 import { format } from "date-fns";
 import { $$, fmtDateTime } from "@/lib/utils";
+import { guardarPdf } from "@/lib/archivos";
 
 // Reporte completo de Círculo de Crédito (PM y PF) a partir de buro_consultas.respuesta.
 // La respuesta se recorre de forma genérica para no depender de cada campo del API:
@@ -212,5 +213,5 @@ export async function generarReporteBuroPdf(c: ConsultaReporte, respuesta: unkno
     doc.text(`Página ${i} de ${pages}`, W - 14, H - 8, { align: "right" });
   }
 
-  doc.save(`buro_${c.rfc}_${format(new Date(c.created_at), "yyyyMMdd_HHmm")}.pdf`);
+  void guardarPdf(doc, `buro_${c.rfc}_${format(new Date(c.created_at), "yyyyMMdd_HHmm")}.pdf`);
 }

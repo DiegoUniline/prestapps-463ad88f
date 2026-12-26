@@ -176,6 +176,28 @@
   }
 }
 
+/* Comportamiento de app */
+html {
+  overscroll-behavior-y: contain; /* sin recarga nativa al jalar: la app sincroniza por su cuenta */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+button, a, label, summary, [role="button"], [role="tab"] {
+  touch-action: manipulation;
+}
+button, nav, [role="tab"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+a, img {
+  -webkit-touch-callout: none;
+}
+/* El iPhone acerca la pantalla al tocar un campo con letra menor a 16px. */
+@media (pointer: coarse) {
+  :where(input, select, textarea) { font-size: 16px; }
+  :is(input, select, textarea):is(.text-xs, .text-sm, .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[13px\], .md\:text-sm) { font-size: 16px; }
+}
+
 .safe-area-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }

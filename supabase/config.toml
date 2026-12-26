@@ -62,3 +62,6 @@ verify_jwt = false
 
 [functions.hades-cobro]
 verify_jwt = false
+
+[functions.push-avisos]
+verify_jwt = false

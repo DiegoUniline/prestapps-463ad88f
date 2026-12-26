@@ -2,7 +2,7 @@ import { RiesgoClienteCard } from "@/components/RiesgoClienteCard";
 import { semanasDe } from "@/lib/riesgo";
 import { useState, useMemo } from "react";
 import { invalidateFinanceQueries } from "@/lib/invalidateFinance";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useGeoLocation } from "@/hooks/useGeoLocation";
 import { supabase } from "@/integrations/supabase/client";
@@ -76,8 +76,10 @@ export default function NuevoPrestamoPage() {
   const { data: planesCuotas = [] } = usePlanesCuotasActivos();
   const geo = useGeoLocation();
 
-  const [clienteId, setClienteId] = useState("");
-  const [montoSolicitado, setMontoSolicitado] = useState("");
+  // Desde Renovaciones y Scoring llega el cliente y el monto sugerido.
+  const [params] = useSearchParams();
+  const [clienteId, setClienteId] = useState(params.get("clienteId") ?? "");
+  const [montoSolicitado, setMontoSolicitado] = useState(params.get("monto") ?? "");
   const [tasaInteres, setTasaInteres] = useState("");
   const [numCuotas, setNumCuotas] = useState("");
   const [frecuencia, setFrecuencia] = useState<string>("semanal");

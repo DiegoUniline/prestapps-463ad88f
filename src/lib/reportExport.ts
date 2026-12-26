@@ -3,6 +3,7 @@ import autoTable from "jspdf-autotable";
 import { format } from "date-fns";
 import { MARCA } from "@/config/marca";
 import { $$, fmtDate } from "@/lib/utils";
+import { guardarArchivo, guardarPdf } from "@/lib/archivos";
 interface ExportColumn {
   header: string;
   key: string;
@@ -85,7 +86,7 @@ export function exportToPDF(opts: ExportOptions) {
     },
   });
 
-  doc.save(`${opts.title.replace(/\s+/g, "_")}_${format(new Date(), "yyyyMMdd")}.pdf`);
+  void guardarPdf(doc, `${opts.title.replace(/\s+/g, "_")}_${format(new Date(), "yyyyMMdd")}.pdf`);
 }
 
 export function exportToCSV(opts: ExportOptions) {
@@ -110,10 +111,5 @@ export function exportToCSV(opts: ExportOptions) {
   const bom = "\uFEFF";
   const csv = bom + [header, ...rows].join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${opts.title.replace(/\s+/g, "_")}_${format(new Date(), "yyyyMMdd")}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  void guardarArchivo(blob, `${opts.title.replace(/\s+/g, "_")}_${format(new Date(), "yyyyMMdd")}.csv`);
 }

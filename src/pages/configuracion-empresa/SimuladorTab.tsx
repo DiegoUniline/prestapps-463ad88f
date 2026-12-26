@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Receipt, FileText, Send, FileDown, Phone, MessageSquare } from "lucide-react";
 import { useEmpresaConfig } from "@/hooks/useEmpresaConfig";
 import { errorMessage } from "@/lib/utils";
+import { guardarPdf } from "@/lib/archivos";
 
 // ── Tab: Simulador ──
 export function SimuladorTab() {
@@ -165,7 +166,7 @@ export function SimuladorTab() {
         };
       });
       const doc = await generarContrato(prestamoData, mockCuotas);
-      doc.save("contrato-prueba.pdf");
+      void guardarPdf(doc, "contrato-prueba.pdf");
       toast.success("Contrato descargado");
     } catch (e) {
       toast.error(errorMessage(e) || "Error al generar contrato");
@@ -214,7 +215,7 @@ export function SimuladorTab() {
         },
       ];
       const doc = await generarReciboPagos(prestamoData, mockPagos);
-      doc.save("recibo-prueba.pdf");
+      void guardarPdf(doc, "recibo-prueba.pdf");
       toast.success("Recibo descargado");
     } catch (e) {
       toast.error(errorMessage(e) || "Error al generar recibo");

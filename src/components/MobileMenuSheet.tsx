@@ -9,12 +9,16 @@ import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/stores/authStore";
 import { isSuperAdmin } from "@/components/SuperAdminGuard";
 import {
+  Download,
   Menu, LayoutDashboard, ClipboardCheck, CreditCard, Users, Wallet,
   HandCoins, Bell, FileText, PieChart, CalendarCheck, Settings, UserCheck,
   Building2, MessageSquare, Users2, Gauge, Star, Receipt, Percent,
   MapPin, ClipboardList, BookOpen, Cog, FileInput, ShieldCheck,
   RefreshCw, ScrollText, Route, LogOut, Moon, Sun, Landmark, type LucideIcon,
 } from "lucide-react";
+import { toast } from "sonner";
+import { useInstalar } from "@/hooks/useInstalar";
+import { aplicarActualizacion, buscarActualizacion } from "@/lib/pwa";
 
 interface NavTab {
   title: string;
@@ -88,12 +92,21 @@ const allMenuItems: { section: string; items: NavTab[] }[] = [
   },
 ];
 
+async function actualizar() {
+  if (!navigator.onLine) { toast.info("Sin conexión. Busca la actualización cuando vuelva la señal"); return; }
+  const aviso = toast.loading("Buscando actualización");
+  const hay = await buscarActualizacion();
+  toast.dismiss(aviso);
+  if (hay) aplicarActualizacion(); else toast.success("Ya tienes la versión más reciente");
+}
+
 export function MobileMenuSheet({ role }: { role: string }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const { signOut } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const instalar = useInstalar();
 
   const superAdmin = isSuperAdmin(useAuthStore((s) => s.user?.email));
 
@@ -146,7 +159,6 @@ export function MobileMenuSheet({ role }: { role: string }) {
               </div>
             ))}
 
-            {/* Sync / force update button */}
             <div className="border-t pt-4 mt-2">
               <button
                 onClick={toggleTheme}
@@ -155,28 +167,17 @@ export function MobileMenuSheet({ role }: { role: string }) {
                 {theme === "light" ? <Moon className="h-4 w-4 shrink-0" /> : <Sun className="h-4 w-4 shrink-0" />}
                 <span>{theme === "light" ? "Modo oscuro" : "Modo claro"}</span>
               </button>
+              {instalar && (
+                <button
+                  onClick={() => { setOpen(false); instalar(); }}
+                  className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors"
+                >
+                  <Download className="h-4 w-4 shrink-0" />
+                  <span>Instalar app</span>
+                </button>
+              )}
               <button
-                onClick={async () => {
-                  setOpen(false);
-                  try {
-                    const reg = await navigator.serviceWorker?.getRegistration();
-                    if (reg?.waiting) {
-                      reg.waiting.postMessage({ type: "SKIP_WAITING" });
-                      navigator.serviceWorker.addEventListener("controllerchange", () => {
-                        window.location.reload();
-                      });
-                      return;
-                    }
-                  } catch (error) {
-                    console.warn("No se pudo activar la actualización pendiente", error);
-                  }
-                  // Fallback: clear caches and hard reload
-                  if ("caches" in window) {
-                    const names = await caches.keys();
-                    await Promise.all(names.map((n) => caches.delete(n)));
-                  }
-                  window.location.reload();
-                }}
+                onClick={() => { setOpen(false); void actualizar(); }}
                 className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors"
               >
                 <RefreshCw className="h-4 w-4 shrink-0" />

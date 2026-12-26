@@ -9,6 +9,7 @@ import type { ComponentProps } from "react";
 import { dash, type PagoRow, type DocType, type PdfPrestamo, type PdfPagos } from "./utils";
 import { MetodoDot } from "./ui";
 import { useCan } from "@/hooks/usePermisos";
+import { guardarPdf } from "@/lib/archivos";
 
 
 interface TabPagosProps {
@@ -78,7 +79,7 @@ export function TabPagos({
                     {!isAnulado && (
                       <div className="flex items-center gap-1">
                         <button title="Ver" onClick={() => setDocPreview({ open: true, type: "pagos" })} className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-primary hover:bg-primary/10"><Eye className="h-3.5 w-3.5" /></button>
-                        <button title="Descargar" onClick={async () => { try { const doc = await generarReciboPagos(pdfPrestamo, [pdfPagos[i]]); doc.save(`recibo-pago-${i + 1}-${shortId}.pdf`); } catch (err) { toast.error("Error: " + errorMessage(err)); } }} className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-primary hover:bg-primary/10"><Download className="h-3.5 w-3.5" /></button>
+                        <button title="Descargar" onClick={async () => { try { const doc = await generarReciboPagos(pdfPrestamo, [pdfPagos[i]]); void guardarPdf(doc, `recibo-pago-${i + 1}-${shortId}.pdf`); } catch (err) { toast.error("Error: " + errorMessage(err)); } }} className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-primary hover:bg-primary/10"><Download className="h-3.5 w-3.5" /></button>
                         {!isCancelado && canAnularPago && (
                           <button title="Anular" onClick={() => { setSelectedPago({ id: pg.id, prestamo_id: pg.prestamo_id, cuota_id: pg.cuota_id, monto_recibido: Number(pg.monto_recibido), aplicado_mora: Number(pg.aplicado_mora || 0), aplicado_interes: Number(pg.aplicado_interes || 0), aplicado_capital: Number(pg.aplicado_capital || 0), caja_id: pg.caja_id, cobrador_id: pg.cobrador_id }); setAnularPagoOpen(true); }} className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10"><Ban className="h-3.5 w-3.5" /></button>
                         )}
@@ -163,7 +164,7 @@ export function TabPagos({
                             >
                               <Send className="h-3.5 w-3.5" />
                             </button>
-                            <button title="Descargar" onClick={async () => { try { const doc = await generarReciboPagos(pdfPrestamo, [pdfPagos[i]]); doc.save(`recibo-pago-${i + 1}-${shortId}.pdf`); } catch (err) { toast.error("Error: " + errorMessage(err)); } }} className="h-6 w-6 inline-flex items-center justify-center rounded text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors">
+                            <button title="Descargar" onClick={async () => { try { const doc = await generarReciboPagos(pdfPrestamo, [pdfPagos[i]]); void guardarPdf(doc, `recibo-pago-${i + 1}-${shortId}.pdf`); } catch (err) { toast.error("Error: " + errorMessage(err)); } }} className="h-6 w-6 inline-flex items-center justify-center rounded text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors">
                               <Download className="h-3.5 w-3.5" />
                             </button>
                             {!isCancelado && canAnularPago && (

@@ -5,13 +5,14 @@ import { useEmpresa } from "@/contexts/EmpresaContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import { isSuperAdmin } from "@/components/SuperAdminGuard";
-import { Moon, Sun, Building2, LogOut } from "lucide-react";
+import { Moon, Sun, Building2, Download, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { MobileMenuSheet } from "@/components/MobileMenuSheet";
+import { useInstalar } from "@/hooks/useInstalar";
 import { NotificationBell } from "@/components/NotificationBell";
 
 export function TopBar() {
@@ -19,6 +20,7 @@ export function TopBar() {
   const { empresaId, empresas, setEmpresaId } = useEmpresa();
   const { user, signOut } = useAuth();
   const { role } = useCurrentUserRole();
+  const instalar = useInstalar();
 
   const initials = user?.email?.slice(0, 2).toUpperCase() || "??";
   const roleLabel: Record<string, string> = { admin: "Admin", supervisor: "Supervisor", cobrador: "Cobrador" };
@@ -49,6 +51,7 @@ export function TopBar() {
             </Select>
           </div>
         )}
+        {instalar && <Button variant="ghost" size="sm" className="hidden h-8 gap-1.5 md:inline-flex" onClick={instalar}><Download className="h-4 w-4" />Instalar</Button>}
         <NotificationBell />
         <Button variant="ghost" size="icon" className="hidden h-8 w-8 md:inline-flex" onClick={toggleTheme}>
           {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}

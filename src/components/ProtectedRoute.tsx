@@ -1,6 +1,7 @@
 import { useAuthStore } from "@/stores/authStore";
 import { useEmpresaStore } from "@/stores/empresaStore";
 import { useBoveda } from "@/lib/boveda";
+import { Arranque } from "@/components/shared/Arranque";
 import { PantallaPin } from "@/components/PantallaPin";
 import { Navigate } from "react-router-dom";
 
@@ -14,11 +15,7 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
 
   // Espera a conocer la empresa: si no, cada pantalla consulta dos veces (empresa por defecto y la real).
   if (loading || (user && (empresaLista !== user.id || boveda === "cargando"))) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-      </div>
-    );
+    return <Arranque />;
   }
 
   if (!user) {

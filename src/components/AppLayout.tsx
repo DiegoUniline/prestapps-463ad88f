@@ -3,6 +3,7 @@ import { AppSidebar } from "@/components/AppSidebar";
 import { TopBar } from "@/components/TopBar";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { PullToRefresh } from "@/components/PullToRefresh";
+import { GuiaInstalar, TarjetaInstalar } from "@/components/InstalarApp";
 import { SubscriptionBanner } from "@/components/SubscriptionBanner";
 import { Outlet, Navigate, useLocation } from "react-router-dom";
 import { useAccesoApp } from "@/hooks/useAccesoApp";
@@ -27,6 +28,7 @@ export default function AppLayout() {
           <SubscriptionBanner />
           <PullToRefresh>
             <main className="px-3 py-4 pb-24 sm:p-4 md:p-6 md:pb-6">
+              <TarjetaInstalar />
               <div className="min-w-0">
                 <Outlet />
               </div>
@@ -34,6 +36,7 @@ export default function AppLayout() {
           </PullToRefresh>
         </div>
         <MobileBottomNav />
+        <GuiaInstalar />
       </div>
     </SidebarProvider>
   );

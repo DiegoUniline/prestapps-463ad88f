@@ -1,20 +1,13 @@
 import { createRoot } from "react-dom/client";
-import { registerSW } from "virtual:pwa-register";
 import App from "./App.tsx";
 import { installErrorReporter } from "./lib/errorReporter";
 import { instalarAjusteKpi } from "./lib/ajusteKpi";
+import { iniciarPwa } from "./lib/pwa";
 import "./index.css";
 
 installErrorReporter();
 instalarAjusteKpi();
 
-// Register service worker only in production to avoid dev preview cache/runtime conflicts
-if (import.meta.env.PROD) {
-  registerSW({
-    onNeedRefresh() {
-      window.dispatchEvent(new Event("app:sw-update-available"));
-    },
-  });
-}
+iniciarPwa();
 
 createRoot(document.getElementById("root")!).render(<App />);

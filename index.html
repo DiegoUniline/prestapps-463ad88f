@@ -2,16 +2,17 @@
 <html lang="es-MX">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-    <meta http-equiv="Pragma" content="no-cache" />
-    <meta http-equiv="Expires" content="0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>%MARCA_NOMBRE% — %MARCA_ESLOGAN%</title>
     <link rel="icon" type="image/svg+xml" href="%MARCA_FAVICON%">
     <link rel="alternate icon" href="%MARCA_FAVICON_ICO%" sizes="64x64 32x32">
     <link rel="apple-touch-icon" href="%MARCA_ICONO_180%" />
     <meta name="theme-color" content="%MARCA_COLOR%">
     <meta name="application-name" content="%MARCA_NOMBRE%">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="format-detection" content="telephone=no">
     <meta name="apple-mobile-web-app-title" content="%MARCA_NOMBRE%">
     <meta name="description" content="%MARCA_DESCRIPCION%">
     <meta name="author" content="Uniline — Innovación en la Nube" />
@@ -27,10 +28,37 @@
   <meta name="twitter:title" content="%MARCA_NOMBRE% — %MARCA_ESLOGAN%">
   <meta property="og:description" content="%MARCA_DESCRIPCION%">
   <meta name="twitter:description" content="%MARCA_DESCRIPCION%">
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/marca/arranque/750x1334.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/marca/arranque/1242x2208.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/marca/arranque/1125x2436.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/marca/arranque/828x1792.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/marca/arranque/1242x2688.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/marca/arranque/1170x2532.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/marca/arranque/1284x2778.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/marca/arranque/1179x2556.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/marca/arranque/1290x2796.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/marca/arranque/1206x2622.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/marca/arranque/1320x2868.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/marca/arranque/1260x2736.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/marca/arranque/1536x2048.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/marca/arranque/1620x2160.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/marca/arranque/1640x2360.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/marca/arranque/1668x2388.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/marca/arranque/2048x2732.png" />
+    <script>
+      // Antes de pintar: evita el destello claro en modo oscuro.
+      try { if (localStorage.getItem("prestapp-theme") === "dark") document.documentElement.classList.add("dark"); } catch (e) {}
+    </script>
+    <style>
+      body { margin: 0; background: #f6f7f9; }
+      .dark body { background: #0d0e12; }
+      .arranque { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; }
+      .arranque img { border-radius: 20px; }
+    </style>
 </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="arranque" role="status" aria-label="Abriendo"><img src="/marca/icon-192.png?v=1" alt="" width="88" height="88" /></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

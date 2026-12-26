@@ -8,6 +8,7 @@ import { sendDocumentViaWhatsApp } from "@/lib/whatsappDocument";
 import { WhatsAppPreviewModal } from "@/components/WhatsAppPreviewModal";
 import type { jsPDF } from "jspdf";
 import { errorMessage } from "@/lib/utils";
+import { guardarPdf } from "@/lib/archivos";
 
 interface DocumentPreviewModalProps {
   open: boolean;
@@ -82,7 +83,7 @@ export function DocumentPreviewModal({
 
   const handleDownload = () => {
     if (!docRef) return;
-    docRef.save(fileName);
+    void guardarPdf(docRef, fileName);
   };
 
   const handleWhatsAppClick = () => {
