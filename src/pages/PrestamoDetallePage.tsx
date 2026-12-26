@@ -258,11 +258,9 @@ export default function PrestamoDetallePage() {
         fotoLightbox={fotoLightbox}
         setFotoLightbox={setFotoLightbox}
         handlePdf={handlePdf}
-        id={id}
         isCancelado={isCancelado}
         proximaCuota={proximaCuota}
         role={role}
-        saldoPendiente={saldoPendiente}
         setCancelarOpen={setCancelarOpen}
         setEditarOpen={setEditarOpen}
         setEliminarOpen={setEliminarOpen}
@@ -287,9 +285,7 @@ export default function PrestamoDetallePage() {
             cobradoresAll={cobradoresAll}
             cuotasVencidas={cuotasVencidas}
             diasMora={diasMora}
-            empresaId={empresaId}
             estado={estado}
-            id={id}
             isCancelado={isCancelado}
             proximaCuota={proximaCuota}
             setReasignarOpen={setReasignarOpen}

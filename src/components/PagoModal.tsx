@@ -100,6 +100,10 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
   if (metodosPago.length > 0 && !metodo) {
     setMetodo(metodosPago[0].nombre);
   }
+  // Las cajas pueden llegar después de abrir la pantalla
+  if (cajas.length > 0 && !cajaId) {
+    setCajaId(cajas[0].id);
+  }
 
   // Sync selectedCobradorId: prefer prop, fallback to current user
   if (open && !initialized) {
@@ -175,79 +179,6 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
 
   const canSubmit = montoNum > 0 && cajaId && distribution.length > 0 && !descuentoExcedido && sobrante <= 0.01 && !saving;
 
-  const sendWhatsAppReceipt = async (pagoId: string, dist: PaymentDistribution[], monto: number, metodoPago: string, descuentoMonto: number) => {
-    try {
-      const { data: waConfig } = await supabase.from("whatsapp_config")
-        .select("activo, enviar_recibo_pago")
-        .eq("empresa_id", empresaId)
-        .maybeSingle();
-
-      if (!waConfig?.activo || !waConfig?.enviar_recibo_pago) return;
-
-      const { data: prestamo } = await supabase
-        .from("prestamos")
-        .select("id, id_prestamo, num_cuotas, monto_solicitado, clientes!inner(nombre_completo, telefono)")
-        .eq("id", prestamoId)
-        .single();
-
-      const cliente = prestamo?.clientes;
-      if (!cliente?.telefono) return;
-
-      const { data: empresa } = await supabase
-        .from("empresas")
-        .select("nombre, telefono, direccion, logo_url")
-        .eq("id", empresaId)
-        .single();
-
-      const { data: remainingCuotas } = await supabase
-        .from("amortizacion")
-        .select("saldo_total, num_cuota, fecha_vencimiento")
-        .eq("prestamo_id", prestamoId)
-        .neq("status", "Pagada")
-        .order("num_cuota");
-
-      const saldoRestante = (remainingCuotas || []).reduce((s, c) => s + (c.saldo_total || 0), 0);
-      const proxima = remainingCuotas?.[0];
-
-      // Lo aplicado se toma del pago guardado: en un reenvío la pantalla ya pudo recalcular la distribución
-      const { data: pago } = await supabase.from("pagos")
-        .select("aplicado_mora, aplicado_interes, aplicado_capital").eq("id", pagoId).single();
-      const totalMora = Number(pago?.aplicado_mora || 0);
-      const totalInteres = Number(pago?.aplicado_interes || 0);
-      const totalCapital = Number(pago?.aplicado_capital || 0);
-      const folio = prestamo?.id_prestamo || `PRE-${prestamoId.slice(0, 8)}`;
-
-      const { sendReceiptAsImage } = await import("@/lib/whatsappReceipt");
-      await sendReceiptAsImage(
-        empresaId,
-        cliente.telefono,
-        {
-          pago: {
-            folio,
-            monto_recibido: monto,
-            aplicado_mora: totalMora,
-            aplicado_interes: totalInteres,
-            aplicado_capital: totalCapital,
-            metodo_pago: metodoPago,
-            descuento: descuentoMonto,
-            cuota_num: dist[0]?.cuota || "",
-            saldo_restante: saldoRestante,
-            proxima_cuota: proxima?.fecha_vencimiento || "",
-            monto_proxima: proxima?.saldo_total || 0,
-          },
-          empresa: empresa || { nombre: "Empresa" },
-          cliente: { nombre: cliente.nombre_completo },
-          prestamo: { folio: `PRE-${prestamoId.slice(0, 8)}`, num_cuotas: prestamo?.num_cuotas || 0 },
-        },
-        `✅ Recibo de pago ${folio} por $${monto.toFixed(2)}. Gracias por su pago.`,
-        false,
-        prestamoId,
-      );
-    } catch (e) {
-      console.error("WhatsApp receipt error:", e);
-    }
-  };
-
   const handleSubmit = async () => {
     setSaving(true);
     try {
@@ -285,11 +216,6 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
       toast.success(res.repetida
         ? `El pago de ${$$(montoNum)} ya estaba registrado; no se duplicó`
         : `Pago de ${$$(montoNum)} registrado correctamente`);
-
-      // Send WhatsApp receipt in background (don't block UI)
-      sendWhatsAppReceipt(res.pago_id, distribution, montoNum, metodo, descuentoNum).catch((e) =>
-        console.warn("WhatsApp receipt background error:", e)
-      );
 
       onOpenChange(false);
       setMontoRecibido("");

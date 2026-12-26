@@ -1,10 +1,8 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Route } from "lucide-react";
 import { cn, $$, fmtDate, fmtDateTime } from "@/lib/utils";
 import { estadoBadge, dashStr, type PrestamoDetalle, type CuotaAmort, type PagoRow } from "./utils";
 import { SidebarField } from "./ui";
-import { StripeAutoChargeToggle } from "./StripeAutoChargeToggle";
 
 interface PrestamoSidebarProps {
   prestamo: PrestamoDetalle;
@@ -14,9 +12,7 @@ interface PrestamoSidebarProps {
   cobradoresAll: { id: string; nombre: string }[];
   cuotasVencidas: number;
   diasMora: number;
-  empresaId: string;
   estado: string;
-  id: string | undefined;
   isCancelado: boolean;
   proximaCuota: CuotaAmort | undefined;
   setReasignarOpen: (open: boolean) => void;
@@ -24,10 +20,9 @@ interface PrestamoSidebarProps {
 }
 
 export function PrestamoSidebar({
-  prestamo, cliente, caja, ruta, cobradoresAll, cuotasVencidas, diasMora, empresaId, estado, id,
+  prestamo, cliente, caja, ruta, cobradoresAll, cuotasVencidas, diasMora, estado,
   isCancelado, proximaCuota, setReasignarOpen, ultimoPago,
 }: PrestamoSidebarProps) {
-  const queryClient = useQueryClient();
   return (
     <div className="space-y-4 md:space-y-5">
       {/* Datos del Préstamo */}
@@ -111,17 +106,6 @@ export function PrestamoSidebar({
           )}
         </div>
       </div>
-
-      <div className="border-t border-[hsl(220,14%,91%)]" />
-
-      {/* Cobro Automático Stripe */}
-      <StripeAutoChargeToggle
-        prestamoId={prestamo.id}
-        enabled={prestamo.cobro_automatico_stripe ?? false}
-        disabled={estado === "Liquidado" || estado === "Cancelado" || estado === "Reestructurado"}
-        onToggled={() => queryClient.invalidateQueries({ queryKey: ["prestamo-detalle", id] })}
-        empresaId={empresaId}
-      />
     </div>
   );
 }

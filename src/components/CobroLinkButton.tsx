@@ -1,23 +1,25 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useHadesConfig } from "@/hooks/useHadesConfig";
 import { useCan } from "@/hooks/usePermisos";
 import { llamarFuncion } from "@/lib/funciones";
+import { invalidateFinanceQueries } from "@/lib/invalidateFinance";
 import { $$ } from "@/lib/utils";
 
 interface Resultado { link: string; monto: number; enviado: boolean }
 
 /** Crea el link de pago de la cuota y lo manda al cliente por WhatsApp. */
 export function CobroLinkButton({ prestamoId, cuota }: { prestamoId: string; cuota: { id: string; num_cuota: number } }) {
+  const queryClient = useQueryClient();
   const { data: cfg } = useHadesConfig();
   const puedeCobrar = useCan("pagos", "agregar");
 
   const crear = useMutation({
     mutationFn: () => llamarFuncion<Resultado>("hades-cobro", { action: "crear", prestamo_id: prestamoId, cuota_id: cuota.id }),
     onSuccess: ({ link, monto, enviado }) =>
-      toast.success(`Link por ${$$(monto)} ${enviado ? "enviado por WhatsApp" : "listo"}`, {
+      toast.success(`Link por ${$$(monto)} ${enviado ? "en camino por WhatsApp" : "listo"}`, {
         duration: 15_000,
         action: {
           label: "Copiar link",
@@ -25,6 +27,8 @@ export function CobroLinkButton({ prestamoId, cuota }: { prestamoId: string; cuo
         },
       }),
     onError: (e: Error) => toast.error(e.message),
+    // El servidor recalcula la mora y puede registrar un pago del link anterior: la pantalla se pone al día.
+    onSettled: () => invalidateFinanceQueries(queryClient, { prestamoId }),
   });
 
   if (!puedeCobrar || cfg?.stripe_estado !== "activo") return null;

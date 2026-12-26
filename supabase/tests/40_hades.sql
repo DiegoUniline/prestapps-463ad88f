@@ -42,6 +42,11 @@ SELECT tests.eq((SELECT count(*) FROM public.whatsapp_cola), 0::bigint, 'recibos
 
 -- ── Un recibo por pago ──
 UPDATE public.whatsapp_config SET enviar_recibo_pago = true;
+SAVEPOINT historico;
+INSERT INTO public.pagos (prestamo_id, empresa_id, caja_id, monto_recibido, metodo_pago, fecha_pago, created_at)
+VALUES (tests.id('pre_a'), tests.id('emp_a'), tests.id('caja_a1'), 10, 'Transferencia', '2026-01-05', now() - interval '30 days');
+SELECT tests.eq((SELECT count(*) FROM public.whatsapp_cola), 0::bigint, 'cargar pagos históricos no manda recibos');
+ROLLBACK TO historico;
 SET CONSTRAINTS ALL DEFERRED;
 SELECT tests.as_user(tests.id('admin_a'));
 SELECT tests.lives(format($$SELECT public.registrar_pago_completo(%L, %L, %L, %L, NULL, %L, 300, 'Transferencia', '2026-10-05', NULL, NULL, %L)$$,

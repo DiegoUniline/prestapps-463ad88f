@@ -1,8 +1,6 @@
 import { miniatura } from "@/lib/imagen";
-import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { CobroLinkButton } from "@/components/CobroLinkButton";
-import { StripeChargeButton } from "@/components/StripeChargeButton";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import {
@@ -24,11 +22,9 @@ interface PrestamoHeaderProps {
   fotoLightbox: boolean;
   setFotoLightbox: (open: boolean) => void;
   handlePdf: (type: DocType) => void;
-  id: string | undefined;
   isCancelado: boolean;
   proximaCuota: CuotaAmort | undefined;
   role: AppRole;
-  saldoPendiente: number;
   setCancelarOpen: (open: boolean) => void;
   setEditarOpen: (open: boolean) => void;
   setEliminarOpen: (open: boolean) => void;
@@ -40,11 +36,10 @@ interface PrestamoHeaderProps {
 }
 
 export function PrestamoHeader({
-  prestamo, cliente, estado, folioId, fotoLightbox, setFotoLightbox, handlePdf, id, isCancelado,
-  proximaCuota, role, saldoPendiente, setCancelarOpen, setEditarOpen, setEliminarOpen,
+  prestamo, cliente, estado, folioId, fotoLightbox, setFotoLightbox, handlePdf, isCancelado,
+  proximaCuota, role, setCancelarOpen, setEditarOpen, setEliminarOpen,
   setLiquidarOpen, setPagoOpen, setReasignarOpen, setReestructurarOpen, setSelectedCuota,
 }: PrestamoHeaderProps) {
-  const queryClient = useQueryClient();
   const canEditar = useCan("prestamos", "editar");
   const canReasignar = useCan("prestamos", "reasignar");
   const canReestructurar = useCan("prestamos", "reestructurar");
@@ -120,21 +115,6 @@ export function PrestamoHeader({
           <Zap className="h-3.5 w-3.5 mr-1" />Liquidar
         </Button>
         {!isCancelado && proximaCuota && <CobroLinkButton prestamoId={prestamo.id} cuota={proximaCuota} />}
-        {!isCancelado && <StripeChargeButton
-          prestamoId={prestamo.id}
-          clienteId={cliente?.id}
-          clienteNombre={cliente?.nombre_completo || ""}
-          clienteTelefono={cliente?.telefono}
-          clienteEmail={cliente?.correo}
-          cuotaId={proximaCuota?.id}
-          monto={proximaCuota ? Number(proximaCuota.saldo_total || 0) : saldoPendiente}
-          cuotaNum={proximaCuota?.num_cuota}
-          onChargeSuccess={() => {
-            queryClient.invalidateQueries({ queryKey: ["amortizacion", id] });
-            queryClient.invalidateQueries({ queryKey: ["pagos", id] });
-            queryClient.invalidateQueries({ queryKey: ["prestamo-detalle", id] });
-          }}
-        />}
         {canEditar && <Button variant="outline" size="sm" className="h-8 text-[12px]" onClick={() => setEditarOpen(true)} disabled={isCancelado}>
           <Pencil className="h-3.5 w-3.5 md:mr-1" /><span className="hidden md:inline">Editar</span>
         </Button>}

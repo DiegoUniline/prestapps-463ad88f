@@ -1,5 +1,6 @@
 import { rpc } from "@/lib/supabaseQuery";
 import { useAuthStore } from "@/stores/authStore";
+import { procesarColaWhatsApp } from "@/lib/whatsappCola";
 
 /**
  * Wrappers de las RPC transaccionales (supabase/migrations/20261012150000_rpc_integridad.sql).
@@ -43,6 +44,8 @@ async function operacion<T>(tipo: "pago" | "liquidacion" | "visita" | "promesa",
   try {
     const res = await callRpc<T & { repetida?: boolean }>("ejecutar_operacion", { p_id: id, p_tipo: tipo, p_args: args });
     cerrar();
+    // El comprobante lo crea la base al guardar el pago; esto solo adelanta su envío.
+    if (tipo === "pago" || tipo === "liquidacion") procesarColaWhatsApp();
     return res;
   } catch (err) {
     if (esErrorSinConfirmar(err)) throw new Error("No hubo respuesta del servidor. Vuelve a confirmar: no se duplicará.");

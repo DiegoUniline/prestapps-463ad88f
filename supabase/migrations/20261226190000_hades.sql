@@ -120,6 +120,8 @@ DECLARE
   v_saldo text;
   v_prox text;
 BEGIN
+  -- Pagos con historia (cargas o respaldos de otro sistema): el cliente ya recibió su comprobante.
+  IF NEW.created_at < now() - interval '1 hour' THEN RETURN NULL; END IF;
   IF NOT EXISTS (SELECT 1 FROM whatsapp_config WHERE empresa_id = NEW.empresa_id AND activo AND enviar_recibo_pago)
      OR NOT EXISTS (SELECT 1 FROM pagos WHERE id = NEW.id AND NOT coalesce(anulado, false)) THEN
     RETURN NULL;

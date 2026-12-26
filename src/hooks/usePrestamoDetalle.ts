@@ -26,18 +26,7 @@ export function usePrestamoDetalle(prestamoId: string | undefined) {
 
       if (error) throw error;
 
-      // Fetch cobro_automatico_stripe separately (column may not be in types yet)
-      let cobro_automatico_stripe = false;
-      try {
-        const { data: extraData } = await supabase
-          .from("prestamos")
-          .select("cobro_automatico_stripe")
-          .eq("id", prestamoId)
-          .maybeSingle();
-        cobro_automatico_stripe = extraData?.cobro_automatico_stripe ?? false;
-      } catch { /* column may not exist yet */ }
-
-      return prestamo ? { ...prestamo, cobro_automatico_stripe } : null;
+      return prestamo;
     },
     enabled: !!prestamoId,
     staleTime: 1000 * 60 * 5,
