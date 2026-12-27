@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Logo } from "@/components/shared/Logo";
 import { MARCA } from "@/config/marca";
@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BarChart3,
   BellRing,
+  Bot,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -34,46 +35,9 @@ import {
   Smartphone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AgentesIA, PanelWhatsApp } from "./landing/WhatsAppIA";
+import { Reveal } from "./landing/Reveal";
 import "./landing.css";
-
-type RevealProps = {
-  children: ReactNode;
-  className?: string;
-  delay?: number;
-};
-
-function Reveal({ children, className = "", delay = 0 }: RevealProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.14 },
-    );
-
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div
-      ref={ref}
-      className={`landing-reveal ${visible ? "is-visible" : ""} ${className}`}
-      style={{ transitionDelay: `${delay}ms` }}
-    >
-      {children}
-    </div>
-  );
-}
 
 type Tour = {
   id: string;
@@ -250,7 +214,7 @@ const plans = [
     price: "$4,500",
     description: "Para financieras que necesitan control y crecimiento.",
     users: "Hasta 10 usuarios",
-    features: ["Todo lo del plan Básico", "WhatsApp automatizado", "Mapa GPS", "Reportes avanzados", "CRM, scoring y comisiones"],
+    features: ["Todo lo del plan Básico", "WhatsApp: chats, avisos y recibos", "Mapa GPS", "Reportes avanzados", "CRM, scoring y comisiones"],
     highlight: true,
   },
   {
@@ -282,6 +246,8 @@ export default function LandingPage() {
           </a>
           <div className="landing-nav-links">
             <a href="#control">Control</a>
+            <a href="#whatsapp">WhatsApp</a>
+            <a href="#agentes">Agentes de IA</a>
             <a href="#modulos">Módulos</a>
             <a href="#automatizacion">Automatización</a>
             <a href="#precios">Planes</a>
@@ -384,7 +350,7 @@ export default function LandingPage() {
           <div className="landing-marquee" aria-label="Principales capacidades">
             <div className="landing-marquee-track">
               {[...Array(2)].flatMap((_, duplicate) => [
-                "Rentabilidad real", "Cobranza en campo", "Control de cajas", "Alertas de riesgo", "WhatsApp automático", "GPS y auditoría", "App instalable",
+                "Rentabilidad real", "Cobranza en campo", "Control de cajas", "Alertas de riesgo", "WhatsApp automático", "Agentes de IA", "GPS y auditoría", "App instalable",
               ].map((item) => <span key={`${duplicate}-${item}`}><i /> {item}</span>))}
             </div>
           </div>
@@ -479,6 +445,9 @@ export default function LandingPage() {
             </div>
           </div>
         </section>
+
+        <PanelWhatsApp />
+        <AgentesIA />
 
         <section id="modulos" className="landing-section landing-modules-section">
           <div className="landing-container">
@@ -591,6 +560,12 @@ export default function LandingPage() {
                 </Reveal>
               ))}
             </div>
+            <Reveal className="landing-extra">
+              <span className="landing-extra-icon"><Bot /></span>
+              <div><strong>Agente de IA para WhatsApp</strong><small>Se agrega a tu plan. Incluye 500 respuestas al mes.</small></div>
+              <div className="landing-extra-price"><b>+ $690</b><span>/mes</span></div>
+              <a href="#agentes">Ver qué hace <ChevronRight /></a>
+            </Reveal>
             <p className="landing-pricing-note">IVA no incluido. Los clientes activos conservan las condiciones de su contrato actual.</p>
           </div>
         </section>
@@ -615,7 +590,7 @@ export default function LandingPage() {
       <footer id="contacto" className="landing-footer">
         <div className="landing-container landing-footer-grid">
           <div><a href="#inicio" className="landing-brand"><Logo blanco /></a><p>Control financiero y cobranza para negocios de préstamos.</p></div>
-          <div><strong>Producto</strong><a href="#control">Centro de control</a><a href="#modulos">Módulos</a><a href="#precios">Planes</a></div>
+          <div><strong>Producto</strong><a href="#control">Centro de control</a><a href="#whatsapp">WhatsApp</a><a href="#agentes">Agentes de IA</a><a href="#modulos">Módulos</a><a href="#precios">Planes</a></div>
           <div><strong>Contacto</strong><a href="tel:3171035768">317 103 5768</a><a href="mailto:soporte@uniline.mx">soporte@uniline.mx</a><span>uniline.mx</span></div>
           <div><strong>Acceso</strong><Link to="/login">Iniciar sesión</Link><Link to="/registro">Crear cuenta</Link></div>
         </div>
