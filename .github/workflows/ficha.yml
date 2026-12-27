@@ -1,0 +1,22 @@
+name: Ficha de App Store
+# Textos, capturas y TestFlight. Solo cuando el commit dice [ficha] o se lanza a mano; no usa Mac ni envía a revisión.
+on:
+  push:
+    branches: ["claude/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ficha:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ficha]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - run: node ios/tienda/ficha.mjs
+        env:
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          APPLE_PRIVATE_KEY: ${{ secrets.APPLE_PRIVATE_KEY }}
+          PROBADOR: 625e946436a478391cd6e787c6dbf585f2d4fefc3ac62111c7405cb77c6f8190
