@@ -43,7 +43,7 @@ export function RiesgoClienteCard({ clienteId, propuesta, usarMonto, probar }: {
   const x: Propuesta = completa ? propuesta! : { interes: base.interes, semanas: prueba.semanas ?? base.semanas, monto: prueba.monto ?? (sugerido.hasta || sugerido.alTerminar || r.ultimo?.monto || 1000) };
   const e = evaluar(r, x);
   const limite = de100(r.empresa.limite);
-  const excede = e.prob > r.empresa.limite;
+  const excede = e.prob > r.empresa.limite && !e.yaCumplio;
 
   const consejo = {
     debe: { titulo: "Espera a que se ponga al corriente", detalle: `Debe ${$$(r.vencido)} vencidos y lleva ${r.atraso} días de atraso.` },
@@ -85,7 +85,7 @@ export function RiesgoClienteCard({ clienteId, propuesta, usarMonto, probar }: {
             <div className={cn("h-full rounded-full", excede ? "bg-destructive" : "bg-success")} style={{ width: `${e.prob * 100}%` }} />
             <div className="absolute -top-1 h-4 w-0.5 bg-foreground" style={{ left: `${r.empresa.limite * 100}%` }} />
           </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">Tu límite es {limite}. Con los datos que hay, el número real puede estar entre {de100(e.banda[0])} y {de100(e.banda[1])}.</p>
+          <p className="mt-1.5 text-xs text-muted-foreground">Tu límite es {limite}.{e.yaCumplio && " Se respeta el plazo porque ya terminó bien uno así."} Con los datos que hay, el número real puede estar entre {de100(e.banda[0])} y {de100(e.banda[1])}.</p>
         </div>
 
         {!completa && (

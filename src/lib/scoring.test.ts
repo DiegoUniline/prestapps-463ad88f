@@ -3,7 +3,7 @@ import { tasaSemanal, type RiesgoCliente } from "./riesgo";
 import { comoSubir, filasPuntos, nivelDe, razones, veredicto, type ClienteScore, type DetalleScore, type EstadoCuota } from "./scoring";
 
 const armar = (c: Partial<ClienteScore> = {}, r: Partial<RiesgoCliente> = {}, d: Partial<DetalleScore> = {}): DetalleScore => {
-  const h = { n: 36, a: 33, nr: 6, ar: 6, ...r };
+  const h = { n: 36, a: 33, nr: 6, ar: 6, cumplido: 36, malos: 0, largo: 12, montoLargo: 4000, ...r };
   return {
     cliente: { cliente_id: "1", id_cliente: "CLI-1", nombre_completo: "Ana", score: 80, nivel: "Bueno", recomendacion: "", icono: "prestar", totalPrestamos: 3, prestamosLiquidados: 3, cuotasATiempo: 33, cuotasTotales: 36, cuotasPagadasTarde: 3, cuotasVencidas: 0, saldoActual: 0, diasAtrasoPromedio: 0, maxDiasAtraso: 0, montoHistorico: 12000, diasGracia: 0, ...c },
     telefono: null, promedio: 0, partes: { pago: 45, puntual: 13.75, terminados: 15, cantidad: 3, monto: 2, vencidas: 0, atraso: 0, promedio: 0 }, abiertos: 0, futuras: 0, escenarios: { alCorriente: null, seis: 81, terminar: null },
@@ -17,6 +17,11 @@ describe("scoring", () => {
     const v = veredicto(armar());
     expect(v).toMatchObject({ respuesta: "si", semanas: 12 });
     expect(v.monto).toBeGreaterThan(4000);
+  });
+  it("mismo plazo si ya lo terminó bien", () => {
+    const v = veredicto(armar({}, { n: 12, a: 12, cumplido: 52, largo: 52, montoLargo: 20000, pagoMax: 520, ultimo: { monto: 20000, semanas: 52.1, interes: 0.36 }, tasa: tasaSemanal(12, 12, 6, 6) * 0.55 }));
+    expect(v).toMatchObject({ respuesta: "si", semanas: 52 });
+    expect(v.detalle).toContain("Ya terminó bien un crédito de 52 semanas");
   });
   it("lo vencido manda sobre cualquier calificación", () => expect(veredicto(armar({ score: 90 }, { vencido: 500, atraso: 9 }))).toMatchObject({ respuesta: "no", monto: null }));
   it("se queda con la lectura más estricta", () => {
