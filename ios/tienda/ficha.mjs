@@ -210,11 +210,11 @@ await paso("TestFlight", async () => {
 });
 
 await paso("video", async () => {
-  if (!process.env.VIDEO) return "sin video nuevo";
+  if (process.env.SOLO !== "video") return "sin cambios";
   const nombre = "revision.mp4", d = (await api("GET", `appStoreVersions/${version.id}/appStoreReviewDetail`)).data;
   const caja = JSON.parse(abrir(Buffer.from(readFileSync(new URL("sobre.txt", import.meta.url), "utf8"), "base64")).toString());
   await cambiar("appStoreReviewDetails", d.id, { demoAccountPassword: caja.clave });
-  const r = await fetch(process.env.VIDEO);
+  const r = await fetch(caja.video);
   if (!r.ok) throw new Error(`no se pudo leer el video: ${r.status}`);
   const v = abrir(Buffer.from(await r.arrayBuffer())), suma = createHash("md5").update(v).digest("hex");
   // Solo se reemplaza el que subió este script.
