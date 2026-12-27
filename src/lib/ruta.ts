@@ -32,6 +32,8 @@ export interface Parada {
   hora?: number | null;
   /** Hasta cuánto se le puede proponer una renovación; null si todavía no. */
   renueva?: number | null;
+  /** Supervisión se lo encargó a alguien por hoy. mio: me toca a mí. */
+  encargo?: { mio: boolean; a: string; de: string | null } | null;
   /** Solo cuando el cliente tiene varios créditos en la ruta (ver agrupar). */
   creditos?: Parada[];
 }
@@ -46,6 +48,7 @@ export type Grupo = "pendiente" | "promesa" | "listo" | null;
  */
 export function grupoDe(p: Parada, hoy: string): Grupo {
   if (p.cobradoHoy > 0 || p.visita) return "listo";
+  if (p.encargo) return p.encargo.mio ? "pendiente" : null;
   if (p.promesa) return p.promesa.fecha <= hoy ? "pendiente" : "promesa";
   return p.debe > 0 ? "pendiente" : null;
 }

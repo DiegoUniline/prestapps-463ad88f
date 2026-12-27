@@ -1,5 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { Banknote, CircleCheck, CircleX, Footprints, HandCoins, Handshake, type LucideIcon } from "lucide-react";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -84,7 +85,7 @@ export default function SupervisionPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Supervisión" description={dataUpdatedAt ? `Hoy, actualizado ${horaCorta(new Date(dataUpdatedAt).toISOString())}` : "Hoy"} actions={data?.puedeReasignar && <Button variant="outline" onClick={() => setCartera({})}>Reasignar cartera</Button>} />
+      <PageHeader title="Supervisión" description={dataUpdatedAt ? `Hoy, actualizado ${horaCorta(new Date(dataUpdatedAt).toISOString())}` : "Hoy"} actions={<>{data?.puedeReasignar && <Button variant="outline" onClick={() => setCartera({})}>Reasignar cartera</Button>}<Button asChild><Link to="/cierre">Cerrar el día</Link></Button></>} />
       {isLoading ? <><Skeleton className="h-44 w-full rounded-2xl" /><Skeleton className="h-24 w-full" /><Skeleton className="h-96 w-full" /></> : !data ? (
         <Card><CardContent className="py-10 text-center text-sm">{error ? "No se pudo cargar la supervisión." : "Sin datos."} <Button variant="link" className="px-1" onClick={() => refetch()}>Reintentar</Button></CardContent></Card>
       ) : (

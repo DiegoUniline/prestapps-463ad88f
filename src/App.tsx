@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import AppErrorBoundary from "@/components/AppErrorBoundary";
@@ -82,7 +82,9 @@ const CatalogosPage = lazyPage(() => import("@/pages/CatalogosPage"));
 const ConfiguracionEmpresaPage = lazyPage(() => import("@/pages/ConfiguracionEmpresaPage"));
 const PermisosPage = lazyPage(() => import("@/pages/PermisosPage"));
 const AlertasPage = lazyPage(() => import("@/pages/AlertasPage"));
-const RenovacionPage = lazyPage(() => import("@/pages/RenovacionPage"));
+const PrestarPage = lazyPage(() => import("@/pages/PrestarPage"));
+const CierreDiaPage = lazyPage(() => import("@/pages/CierreDiaPage"));
+const OfertaPublicaPage = lazyPage(() => import("@/pages/OfertaPublicaPage"));
 const RentabilidadPage = lazyPage(() => import("@/pages/RentabilidadPage"));
 const ReporteSemanalPage = lazyPage(() => import("@/pages/ReporteSemanalPage"));
 const AuditoriaPage = lazyPage(() => import("@/pages/AuditoriaPage"));
@@ -191,6 +193,7 @@ const App = () => (
             <Route path="/login" element={<LoginPage />} />
             <Route path="/registro" element={<LazyPage><RegisterPage /></LazyPage>} />
             <Route path="/r/:codigo" element={<LazyPage><ReciboPublicoPage /></LazyPage>} />
+            <Route path="/o/:codigo" element={<LazyPage><OfertaPublicaPage /></LazyPage>} />
             <Route path="/reset-password" element={<LazyPage><ResetPasswordPage /></LazyPage>} />
             <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
               <Route path="/dashboard" element={<LazyPage><HomeRouter /></LazyPage>} />
@@ -236,7 +239,9 @@ const App = () => (
               <Route path="/configuracion" element={<RoleGuard allowed={["admin"]} module="configuracion"><LazyPage><ConfiguracionEmpresaPage /></LazyPage></RoleGuard>} />
               <Route path="/permisos" element={<RoleGuard allowed={["admin"]} module="permisos"><LazyPage><PermisosPage /></LazyPage></RoleGuard>} />
               <Route path="/alertas" element={<RoleGuard allowed={["admin", "supervisor"]}><LazyPage><AlertasPage /></LazyPage></RoleGuard>} />
-              <Route path="/renovacion" element={<RoleGuard allowed={["admin"]}><LazyPage><RenovacionPage /></LazyPage></RoleGuard>} />
+              <Route path="/renovacion" element={<Navigate to="/prestar" replace />} />
+              <Route path="/prestar" element={<RoleGuard allowed={["admin"]}><LazyPage><PrestarPage /></LazyPage></RoleGuard>} />
+              <Route path="/cierre" element={<RoleGuard allowed={["admin", "supervisor"]}><LazyPage><CierreDiaPage /></LazyPage></RoleGuard>} />
               <Route path="/rentabilidad" element={<RoleGuard allowed={["admin"]}><LazyPage><RentabilidadPage /></LazyPage></RoleGuard>} />
               <Route path="/reporte-semanal" element={<RoleGuard allowed={["admin"]}><LazyPage><ReporteSemanalPage /></LazyPage></RoleGuard>} />
               <Route path="/auditoria" element={<RoleGuard allowed={["admin"]}><LazyPage><AuditoriaPage /></LazyPage></RoleGuard>} />

@@ -12,7 +12,7 @@ import { isSuperAdmin } from "@/components/SuperAdminGuard";
 import {
   Download,
   Menu, LayoutDashboard, ClipboardCheck, CreditCard, Users, Wallet,
-  HandCoins, Bell, FileText, PieChart, CalendarCheck, Settings, UserCheck,
+  HandCoins, Bell, FileText, PieChart, CalendarCheck, CalendarCheck2, Settings, UserCheck,
   Building2, MessageSquare, Users2, Gauge, Star, Receipt, Percent,
   MapPin, ClipboardList, BookOpen, Cog, FileInput, ShieldCheck,
   RefreshCw, ScrollText, Route, LogOut, Moon, Sun, Landmark, type LucideIcon, MessageCircle } from "lucide-react";
@@ -40,6 +40,8 @@ const allMenuItems: { section: string; items: NavTab[] }[] = [
     items: [
       { title: "Mi Cobranza", url: "/mi-cobranza", icon: HandCoins, roles: ["admin", "supervisor", "cobrador"] },
       { title: "Supervisión", url: "/supervision", icon: UserCheck, roles: ["admin", "supervisor"] },
+      { title: "Cierre del día", url: "/cierre", icon: CalendarCheck2, roles: ["admin", "supervisor"] },
+      { title: "Volver a prestar", url: "/prestar", icon: RefreshCw, roles: ["admin"] },
       { title: "Cobranza Diaria", url: "/cobranza", icon: ClipboardCheck, roles: ["admin", "supervisor", "cobrador"] },
       { title: "Préstamos", url: "/prestamos", icon: CreditCard, roles: ["admin", "supervisor", "cobrador"] },
       { title: "Pagos", url: "/pagos", icon: Wallet, roles: ["admin", "supervisor", "cobrador"] },
@@ -68,7 +70,6 @@ const allMenuItems: { section: string; items: NavTab[] }[] = [
       { title: "Liquidar Ruta", url: "/liquidar-ruta", icon: ClipboardList, roles: ["admin"] },
       { title: "Rentabilidad", url: "/rentabilidad", icon: PieChart, roles: ["admin"] },
       { title: "Reportes", url: "/reportes", icon: FileText, roles: ["admin", "supervisor"] },
-      { title: "Renovación", url: "/renovacion", icon: RefreshCw, roles: ["admin"] },
     ],
   },
   {

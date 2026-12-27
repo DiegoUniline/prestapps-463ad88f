@@ -6,7 +6,7 @@ import { hades, HadesError } from "./hades.ts";
 const EJ = { cliente: "Ana López", empresa: "Mi Empresa", folio: "PRE-0001", monto: "$500.00" };
 
 /** Textos fijos: cambiar uno exige otro nombre para que Meta lo revise como plantilla nueva. */
-export const PLANTILLAS: Record<string, { texto: string; ejemplo: string[] }> = {
+export const PLANTILLAS: Record<string, { texto: string; ejemplo: string[]; categoria?: "MARKETING" }> = {
   finamec_recibo_pago: {
     texto: "Hola {{1}}, {{2}} recibió tu pago de {{3}}.\n\nFolio: {{4}}\nMétodo: {{5}}\nSaldo restante: {{6}}\nPróximo vencimiento: {{7}}\n\nGracias por tu pago.",
     ejemplo: [EJ.cliente, EJ.empresa, EJ.monto, EJ.folio, "Efectivo", "$1,500.00", "15/01/2027"],
@@ -28,12 +28,18 @@ export const PLANTILLAS: Record<string, { texto: string; ejemplo: string[] }> = 
     texto: "Hola {{1}}, {{2}} quiere hablar contigo sobre tu crédito.\n\nResponde este mensaje y te atendemos.",
     ejemplo: [EJ.cliente, EJ.empresa],
   },
+  // Volver a prestar. Es promoción: Meta la rechaza como mensaje de servicio.
+  finamec_oferta: {
+    texto: "Hola, {{1}}. Has pagado muy bien y en {{2}} ya puedes pedir hasta {{3}}.\n\nSerían {{4}}.\n\nSi lo quieres, elige aquí cuánto:\n{{5}}\n\nSujeto a aprobación.",
+    ejemplo: ["Ana", EJ.empresa, "$8,000", "12 pagos de $800 por semana", "https://finamec.com/o/ejemplo"],
+    categoria: "MARKETING",
+  },
 };
 
 export const plantillaAlta = (nombre: string) => ({
   name: nombre,
   language: "es_MX",
-  category: "UTILITY",
+  category: PLANTILLAS[nombre].categoria ?? "UTILITY",
   components: [{ type: "BODY", text: PLANTILLAS[nombre].texto, example: { body_text: [PLANTILLAS[nombre].ejemplo] } }],
 });
 

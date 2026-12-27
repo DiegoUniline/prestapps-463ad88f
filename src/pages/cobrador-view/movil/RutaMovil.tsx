@@ -173,7 +173,7 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
         </>
       )}
 
-      {pantalla === "caja" && <PantallaCaja ubicacion={gps.ubicacion} comprobante={comprobante} verPendientes={() => setHoja("cola")} />}
+      {pantalla === "caja" && <PantallaCaja faltan={cobradorId ? grupos.pendiente : []} verFaltan={() => { setFiltro("pendiente"); ir("hoy"); }} ubicacion={gps.ubicacion} comprobante={comprobante} verPendientes={() => setHoja("cola")} />}
       {pantalla === "perfil" && <AjustesEquipo crearPin={() => setHoja("pin")} />}
       {pantalla === "perfil" && <Perfil cobradorId={cobradorId} empresaId={empresaId} email={email} navigate={navigate} />}
 

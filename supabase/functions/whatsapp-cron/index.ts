@@ -165,6 +165,10 @@ Deno.serve(withCors(async (req) => {
       console.error("Conciliar cobros:", e);
     }
 
+    // Volver a prestar: recuerda una vez a los 3 días y cierra las ofertas vencidas. Sale en la cola de abajo.
+    const { error: ofertasErr } = await supabase.rpc("ofertas_recordar");
+    if (ofertasErr) console.error("Ofertas:", ofertasErr.message);
+
     // Cola de WhatsApp (recibos, documentos): procesa lo pendiente de todas las empresas
     let queue: unknown = null;
     try {

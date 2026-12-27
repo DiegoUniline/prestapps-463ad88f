@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/collapsible";
 import {
   LayoutDashboard, CreditCard, Users, Wallet, Route, FileText, HandCoins,
-  CalendarCheck, Settings, UserCheck, ClipboardCheck, Building2, MessageSquare, Landmark,
+  CalendarCheck, CalendarCheck2, Settings, UserCheck, ClipboardCheck, Building2, MessageSquare, Landmark,
   Users2, Gauge, Star, Receipt, Percent, MapPin, ClipboardList, BookOpen, Cog, BarChart3,
   FileInput, ShieldCheck, Bell, RefreshCw, PieChart, ScrollText, CalendarDays,
   ChevronRight, CheckCircle2, Clock, AlertTriangle, Send,
@@ -67,6 +67,8 @@ const modules: NavModule[] = [
     items: [
       { title: "Mi Cobranza", url: "/mi-cobranza", icon: HandCoins, roles: ["admin", "supervisor", "cobrador"], permModule: "mi_cobranza" },
       { title: "Supervisión", url: "/supervision", icon: UserCheck, roles: ["admin", "supervisor"] },
+      { title: "Cierre del día", url: "/cierre", icon: CalendarCheck2, roles: ["admin", "supervisor"] },
+      { title: "Volver a prestar", url: "/prestar", icon: RefreshCw, roles: ["admin"] },
       { title: "Cobranza Diaria", url: "/cobranza", icon: ClipboardCheck, roles: ["admin", "supervisor", "cobrador"], permModule: "cobranza" },
       {
         title: "Préstamos", url: "/prestamos", icon: CreditCard, roles: ["admin", "supervisor", "cobrador"], permModule: "prestamos",
@@ -105,7 +107,6 @@ const modules: NavModule[] = [
       { title: "Productividad", url: "/productividad", icon: BarChart3, roles: ["admin", "supervisor"] },
       { title: "Reportes", url: "/reportes", icon: FileText, roles: ["admin", "supervisor"], permModule: "reportes" },
       { title: "Reporte Semanal", url: "/reporte-semanal", icon: CalendarDays, roles: ["admin"] },
-      { title: "Renovación", url: "/renovacion", icon: RefreshCw, roles: ["admin"] },
     ],
   },
   {

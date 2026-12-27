@@ -46,6 +46,7 @@ export function SelectorCaja({ cajas, caja, setCaja }: { cajas: { id: string; no
 function estado(p: Parada, hoy: string): { texto: string; clase: string } {
   if (p.cobradoHoy > 0) return { texto: `Cobrado hoy ${$$(p.cobradoHoy)}`, clase: "text-success" };
   if (p.visita) return { texto: `Visitado: ${MOTIVOS.find((m) => m.valor === p.visita!.resultado)?.texto ?? "registrado"}`, clase: "text-muted-foreground" };
+  if (p.encargo && !p.encargo.mio) return { texto: `Hoy lo visita ${p.encargo.a}`, clase: "text-muted-foreground" };
   if (p.promesa) {
     if (p.promesa.fecha === hoy) return { texto: `Prometió ${$$(p.promesa.monto)} para hoy`, clase: "text-primary" };
     if (p.promesa.fecha < hoy) return { texto: `No cumplió su promesa del ${fmtDate(p.promesa.fecha)}`, clase: "text-destructive" };
@@ -72,6 +73,7 @@ export function TarjetaParada({ p, hoy, km, numero, onCobrar, onVisita, onVer, o
             {[km != null && textoDistancia(km), p.creditos ? `${p.creditos.length} créditos` : p.cuota && `Cuota ${p.cuota} de ${p.cuotas}`, p.direccion || p.ruta].filter(Boolean).join(" · ")}
           </span>
           <span className={cn("mt-1 block text-xs font-semibold", e.clase)}>{e.texto}</span>
+          {p.encargo?.mio && !p.cobradoHoy && !p.visita && <span className="mt-1.5 inline-block rounded-md bg-[#2563EB] px-2 py-0.5 text-[11px] font-bold text-white">Te lo encargó supervisión{p.encargo.de && p.encargo.de !== p.encargo.a ? ` · Era de ${p.encargo.de.split(" ")[0]}` : ""}</span>}
           {hora != null && <span className={cn("mt-1 flex items-center gap-1 text-xs", buena ? "font-semibold text-success" : "text-muted-foreground")}><Clock className="h-3.5 w-3.5 shrink-0" />{buena ? "Buena hora: suele pagar" : "Suele pagar"} {textoHora(hora)}</span>}
         </span>
         <span className="kpi-num shrink-0 text-lg font-bold tabular-nums">{$$(montoSugerido(p, hoy))}</span>

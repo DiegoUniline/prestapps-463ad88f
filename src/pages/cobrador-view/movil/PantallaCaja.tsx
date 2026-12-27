@@ -9,6 +9,7 @@ import { traerMiJornada, type Jornada } from "@/lib/jornada";
 import { rpc } from "@/lib/supabaseQuery";
 import { $$, cn, errorMessage, fmtDateTime } from "@/lib/utils";
 import { useCola } from "@/lib/cola";
+import type { Parada } from "@/lib/ruta";
 import type { CobroTicket } from "@/lib/ticket";
 import { useUIStore } from "@/stores/uiStore";
 import { Aviso } from "./piezas";
@@ -45,7 +46,7 @@ function Entregada({ j }: { j: Jornada }) {
   );
 }
 
-export function PantallaCaja({ ubicacion, comprobante, verPendientes }: { ubicacion: Ubicacion | null; comprobante: Comprobante; verPendientes: () => void }) {
+export function PantallaCaja({ faltan, verFaltan, ubicacion, comprobante, verPendientes }: { faltan: Parada[]; verFaltan: () => void; ubicacion: Ubicacion | null; comprobante: Comprobante; verPendientes: () => void }) {
   const pendientes = useCola((s) => s.items);
   const enLinea = useUIStore((s) => s.isOnline);
   const queryClient = useQueryClient();
@@ -128,13 +129,20 @@ export function PantallaCaja({ ubicacion, comprobante, verPendientes }: { ubicac
               </>
             )}
           </div>
+          {faltan.length > 0 && (
+            <div className="mt-4 rounded-xl bg-destructive/10 p-3.5">
+              <p className="text-sm font-bold text-destructive">{faltan.length === 1 ? "Te falta 1 cliente por visitar" : `Te faltan ${faltan.length} clientes por visitar`}</p>
+              <p className="mt-0.5 text-[13px]">{faltan.slice(0, 3).map((p) => p.cliente).join(", ")}{faltan.length > 3 && ` y ${faltan.length - 3} más`}. Si cierras así, le toca a supervisión decidir quién va.</p>
+              <button type="button" onClick={verFaltan} className="mt-2.5 h-11 w-full rounded-xl bg-card text-sm font-bold">Ver quiénes faltan</button>
+            </div>
+          )}
           {(pendientes.length > 0 || !enLinea) && (
             <button type="button" onClick={verPendientes} className="mt-4 w-full rounded-xl bg-muted p-3 text-left text-[13px] font-medium">
               {pendientes.length ? `Antes de cerrar hay que subir ${pendientes.length} ${pendientes.length === 1 ? "registro" : "registros"}. Ver` : "Necesitas conexión para cerrar la caja"}
             </button>
           )}
           <Boton ocupado={ocupado} disabled={ocupado || !enLinea || pendientes.length > 0 || dif === null || Number(contado) < 0 || (dif !== 0 && !motivo.trim()) || (gasto > 0 && !gastosNota.trim())}
-            onClick={() => confirm("Al cerrar ya no podrás cambiar el conteo. ¿Cerrar la caja?") && enviar("jornada_cerrar",
+            onClick={() => confirm(`${faltan.length ? `Te ${faltan.length === 1 ? "falta 1 cliente" : `faltan ${faltan.length} clientes`} por visitar. ` : ""}Al cerrar ya no podrás cambiar el conteo. ¿Cerrar la caja?`) && enviar("jornada_cerrar",
               { p_id: j.id, p_contado: Number(contado), p_gastos: gasto, p_gastos_nota: gastosNota || null, p_motivo: dif ? motivo : null }, "Caja cerrada. Ya puedes entregar el efectivo")}>
             Entregar y cerrar
           </Boton>

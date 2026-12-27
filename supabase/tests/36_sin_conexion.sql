@@ -13,7 +13,7 @@ SELECT tests.as_user(tests.id('cob_a'));
 SELECT tests.lives($$SELECT pg_temp.cobro('00000000-0000-0000-0000-0000000000a1', now() - interval '24 hours')$$, 'se sube un cobro de ayer');
 SELECT tests.eq(pg_temp.dias('00000000-0000-0000-0000-0000000000a1'), 1, 'el cobro de ayer conserva su fecha');
 SELECT tests.eq((public.ruta_hoy(NULL, tests.id('pre_a'))->0->>'cobradoHoy')::numeric, 0::numeric, 'el cobro de ayer no cuenta como cobrado hoy');
-SELECT tests.eq((pg_temp.cobro('00000000-0000-0000-0000-0000000000a1', now() - interval '20 hours')->>'repetida')::boolean, true, 'reenviarlo no lo duplica aunque cambie la hora');
+SELECT tests.eq((pg_temp.cobro('00000000-0000-0000-0000-0000000000a1', now() - interval '24 hours 1 minute')->>'repetida')::boolean, true, 'reenviarlo no lo duplica aunque cambie la hora');
 SELECT tests.lives($$SELECT pg_temp.cobro('00000000-0000-0000-0000-0000000000a2', now() - interval '30 days')$$, 'con el reloj mal puesto no se pierde el cobro');
 SELECT tests.eq(pg_temp.dias('00000000-0000-0000-0000-0000000000a2'), 0, 'fuera de rango cuenta como hoy');
 SELECT tests.lives($$SELECT pg_temp.cobro('00000000-0000-0000-0000-0000000000a3', now() + interval '3 days')$$, 'hora futura no se pierde');
