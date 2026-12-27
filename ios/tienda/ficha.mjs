@@ -78,6 +78,7 @@ let fallas = 0;
 const linea = (tipo, t, m) => console.log(`::${tipo} title=${t}::${String(m).replace(/[\r\n]+/g, " ").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "(correo)")}`);
 const hechos = [];
 async function paso(nombre, f) {
+  if (process.env.SOLO && process.env.SOLO !== nombre) return true;
   try { const r = await f(); hechos.push(["string", "number"].includes(typeof r) ? `${nombre} (${r})` : nombre); return true; } catch (e) { fallas++; linea("error", nombre, e.message); return false; }
 }
 
@@ -182,6 +183,14 @@ await paso("TestFlight", async () => {
     const x = l.find((y) => y.attributes.locale === IDIOMA) ?? l[0];
     if (x) await cambiar("betaBuildLocalizations", x.id, a); else await crear("betaBuildLocalizations", { ...a, locale: IDIOMA }, { build: rel("builds", build.id) });
   }
+  const lista = (await api("GET", `betaGroups/${grupo.id}/betaTesters?limit=50`)).data;
+  const yo = lista.find((t) => createHash("sha256").update((t.attributes.email ?? "").toLowerCase()).digest("hex") === process.env.PROBADOR);
+  let aviso = "";
+  if (yo && !["ACCEPTED", "INSTALLED"].includes(yo.attributes.state)) {
+    aviso = await crear("betaTesterInvitations", undefined, { betaTester: rel("betaTesters", yo.id), app: rel("apps", APP) }).then(() => "invitación reenviada", (e) => `no se pudo reenviar: ${e.message}`);
+  }
+  const cuenta = (await api("GET", "users?limit=100")).data.filter((u) => createHash("sha256").update((u.attributes.username ?? "").toLowerCase()).digest("hex") === process.env.PROBADOR).length;
+  linea("notice", "Probador", `estado ${yo?.attributes.state ?? "no está"}, tipo ${yo?.attributes.inviteType ?? "-"}; es usuario de la cuenta: ${cuenta ? "sí" : "no"}; en el grupo ${lista.map((t) => t.attributes.state).join(", ")}; todas las compilaciones ${grupo.attributes.hasAccessToAllBuilds}. ${aviso}`);
   const det = build && (await api("GET", `builds/${build.id}/buildBetaDetail`)).data.attributes.internalBuildState;
   return `grupo ${grupo.attributes.name}; probador incluido; compilación ${build?.attributes.version ?? "-"} ${det ?? ""}`;
 });
