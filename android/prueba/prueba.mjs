@@ -28,8 +28,8 @@ const js = (expression) => new Promise((ok) => {
   espera.set(id, (d) => ok(d.result?.exceptionDetails ? { fallo: d.result.exceptionDetails.exception?.description ?? "fallo" } : d.result?.result?.value));
   ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } }));
 });
-const boveda = (m, o) => js(`Capacitor.Plugins.Boveda.${m}(${JSON.stringify(o ?? {})}).then((v) => ({ v: v ?? null }), (e) => ({ codigo: e.code, texto: e.message }))`);
-const abrir = async () => { sh(`am start -W -n ${APP}/.MainActivity`); await conectar(); return esperar(() => js(`document.querySelector("input") ? document.body.innerText.slice(0, 200) : ""`), 60); };
+const boveda = (m, o) => js(`Capacitor.nativePromise("Boveda", "${m}", ${JSON.stringify(o ?? {})}).then((v) => ({ v: v || null }), (e) => ({ codigo: e.code, texto: e.message }))`);
+const abrir = async () => { sh(`am start -W -n ${APP}/.MainActivity`); await conectar(); return esperar(() => js(`location.pathname === "/actualiza.html" || document.querySelector("input") ? document.body.innerText.slice(0, 200) : ""`), 60); };
 const arriba = () => sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'");
 const pantalla = () => { sh("uiautomator dump /sdcard/v.xml"); return sh("cat /sdcard/v.xml"); };
 function tocar(xml, re) {
@@ -46,7 +46,7 @@ async function registrarHuella(dedo) {
     const v = pantalla();
     if (/Fingerprint added/i.test(v)) { tocar(v, /^(done|next)\|/i); await dormir(1500); sh("input keyevent HOME"); return true; }
     if (/password="true"/.test(v)) { sh("input text 1111"); sh("input keyevent 66"); }
-    else if (!tocar(v, /^(i agree|agree|more|next|start|continue|ok|yes[^|]*)\|/i)) { sh("input swipe 270 900 270 300 100"); try { adb("emu", "finger", "touch", dedo); await dormir(250); adb("emu", "finger", "remove"); } catch { /* sigue */ } }
+    else if (!tocar(v, /^(i agree|agree|more|next|start|continue|ok|yes[^|]*)\|/i)) { sh("input swipe 540 1800 540 600 100"); try { adb("emu", "finger", "touch", dedo); await dormir(250); adb("emu", "finger", "remove"); } catch { /* sigue */ } }
     await dormir(900);
   }
   captura(`registro-${dedo}`);
@@ -54,11 +54,13 @@ async function registrarHuella(dedo) {
 }
 const conDedo = async (dedo, promesa) => { await dormir(2500); if (dedo) adb("emu", "finger", "touch", dedo); const r = await Promise.race([promesa, dormir(15000).then(() => "sin respuesta")]); try { adb("emu", "finger", "remove"); } catch { /* ya */ } return r; };
 
-sh("wm size 540x1170; wm density 220; settings put global window_animation_scale 0; settings put global animator_duration_scale 0");
+sh("settings put secure show_ime_with_hard_keyboard 1; settings put global window_animation_scale 0; settings put global animator_duration_scale 0");
 console.log(adb("install", "-r", apk));
 const texto = await abrir();
-revisar("abre y muestra la entrada", /contraseña/i.test(texto ?? ""), texto);
-await dormir(1500);
+// Un visor web muy atrasado (el de fábrica de Android 10) no abre la app, pero la bóveda se prueba igual.
+const vieja = (await js("location.pathname")) === "/actualiza.html";
+revisar(vieja ? "visor atrasado: pide actualizar" : "abre y muestra la entrada", (vieja ? /Actualiza Chrome/ : /contraseña/i).test(texto ?? ""), texto);
+await dormir(4000);
 captura("1-entrada");
 revisar("arranca en página segura", (await js("location.origin")) === "https://localhost");
 console.log(serie, "visor", await js("navigator.userAgent.match(/Chrome.[0-9.]+/)[0]"));
@@ -77,10 +79,13 @@ revisar("sin nada protegido no pregunta", r.v && Object.keys(r.v.valores).length
 const caja = sh(`run-as ${APP} cat shared_prefs/boveda.xml`);
 revisar("en el disco no se lee nada", /e\.prueba/.test(caja) && !/ñandú/.test(caja), caja);
 
-await js(`document.querySelector("input").focus()`);
-sh("input tap 270 560");
+if (!vieja) {
+const [x, y] = await js(`(() => { const b = document.querySelector("input").getBoundingClientRect(); return [(b.x + b.width / 2) * devicePixelRatio, (b.y + b.height / 2) * devicePixelRatio]; })()`);
+const alto = await js("innerHeight");
+sh(`input tap ${Math.round(x)} ${Math.round(y) + 100}`);
 await dormir(2500);
 captura("2-teclado");
+revisar("con el teclado la página se encoge", (await js("innerHeight")) < alto - 100, [alto, await js("innerHeight")]);
 sh("input keyevent 4");
 await dormir(1000);
 
@@ -88,12 +93,14 @@ sh(`am start -W -a android.intent.action.VIEW -d finamec://soporte ${APP}`);
 revisar("un enlace finamec:// abre su pantalla", await esperar(() => js(`location.pathname === "/soporte"`), 10), await js("location.href"));
 await dormir(1000);
 captura("3-soporte");
+console.log(serie, "barras", sh("dumpsys window | grep -iE 'mAppearance|LIGHT_STATUS|mLastAppearance|apr=' | head -8"));
 sh("input keyevent 4");
 revisar("volver regresa una pantalla", await esperar(() => js(`location.pathname !== "/soporte"`), 10), await js("location.href"));
 await dormir(800);
 sh("input keyevent 4");
 await dormir(2000);
 revisar("volver en la entrada la deja en segundo plano", !arriba().includes(APP) && /\d/.test(sh(`pidof ${APP}`)), arriba());
+}
 
 sh("locksettings set-pin 1111");
 const registrada = await registrarHuella(1);

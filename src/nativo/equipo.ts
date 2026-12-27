@@ -111,7 +111,7 @@ function colorDeArriba() {
     const color = acceso ? "#F4346A" : oscuro ? "#0D0E12" : "#F6F7F9";
     if (antes === color + oscuro) return;
     antes = color + oscuro;
-    void Marco.tema({ color, oscuro: oscuro || acceso }).catch(anotar);
+    void Marco.tema({ color, abajo: acceso ? "#93062E" : color, oscuro: oscuro || acceso }).catch(anotar);
   };
   ajustar();
   let espera = false;

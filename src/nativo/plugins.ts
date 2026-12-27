@@ -12,6 +12,7 @@ export const Boveda = registerPlugin<{
 /** ios/App/App/MainViewController.swift y android/…/MarcoPlugin.java */
 export const Marco = registerPlugin<{
   lista(): Promise<void>;
-  tema(o: { color: string; oscuro: boolean }): Promise<void>;
+  /** `abajo`: detrás de los botones de Android. */
+  tema(o: { color: string; abajo?: string; oscuro: boolean }): Promise<void>;
   insignia(o: { numero: number }): Promise<void>;
 }>("Marco");

@@ -1,6 +1,11 @@
 package com.uniline.finamec;
 
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -9,6 +14,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
+import androidx.annotation.NonNull;
 import androidx.core.graphics.Insets;
 import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.ViewCompat;
@@ -28,7 +34,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle estado) {
         SplashScreen.installSplashScreen(this).setKeepOnScreenCondition(() -> !lista);
         // Si la página no avisa, no se queda tapada.
-        new Handler(Looper.getMainLooper()).postDelayed(this::yaAbrio, 6000);
+        new Handler(Looper.getMainLooper()).postDelayed(this::yaAbrio, 10000);
         registerPlugin(BovedaPlugin.class);
         registerPlugin(MarcoPlugin.class);
         EdgeToEdge.enable(this);
@@ -79,10 +85,40 @@ public class MainActivity extends BridgeActivity {
         lista = true;
     }
 
-    void tema(int color, boolean letrasClaras) {
+    void tema(int arriba, int abajo, boolean letrasClaras) {
         oscuro = letrasClaras;
-        findViewById(android.R.id.content).setBackgroundColor(color);
+        findViewById(android.R.id.content).setBackground(new DosColores(arriba, abajo));
         barras();
+    }
+
+    /** La página tapa el centro: solo se ven detrás de las dos barras. */
+    private static class DosColores extends Drawable {
+        private final Paint pincel = new Paint();
+        private final int arriba, abajo;
+
+        DosColores(int arriba, int abajo) {
+            this.arriba = arriba;
+            this.abajo = abajo;
+        }
+
+        @Override
+        public void draw(@NonNull Canvas c) {
+            pincel.setColor(arriba);
+            c.drawRect(getBounds(), pincel);
+            pincel.setColor(abajo);
+            c.drawRect(getBounds().left, getBounds().exactCenterY(), getBounds().right, getBounds().bottom, pincel);
+        }
+
+        @Override
+        public void setAlpha(int alfa) {}
+
+        @Override
+        public void setColorFilter(ColorFilter filtro) {}
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.OPAQUE;
+        }
     }
 
     private void barras() {

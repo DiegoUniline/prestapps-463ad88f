@@ -21,10 +21,10 @@ public class MarcoPlugin extends Plugin {
     /** Color detrás de las barras del teléfono, y si sus letras van claras. */
     @PluginMethod
     public void tema(PluginCall call) {
-        int color = Color.parseColor(call.getString("color", "#F6F7F9"));
+        int color = Color.parseColor(call.getString("color", "#F6F7F9")), abajo = Color.parseColor(call.getString("abajo", call.getString("color", "#F6F7F9")));
         boolean oscuro = Boolean.TRUE.equals(call.getBoolean("oscuro", false));
         getActivity().runOnUiThread(() -> {
-            ((MainActivity) getActivity()).tema(color, oscuro);
+            ((MainActivity) getActivity()).tema(color, abajo, oscuro);
             call.resolve();
         });
     }
