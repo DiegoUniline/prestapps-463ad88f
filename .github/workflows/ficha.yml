@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   ficha:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ficha]') || contains(github.event.head_commit.message, '[probador]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ficha]') || contains(github.event.head_commit.message, '[probador]') || contains(github.event.head_commit.message, '[derechos]')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -20,4 +20,4 @@ jobs:
           APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
           APPLE_PRIVATE_KEY: ${{ secrets.APPLE_PRIVATE_KEY }}
           PROBADOR: 625e946436a478391cd6e787c6dbf585f2d4fefc3ac62111c7405cb77c6f8190
-          SOLO: ${{ contains(github.event.head_commit.message, '[probador]') && 'TestFlight' || '' }}
+          SOLO: ${{ contains(github.event.head_commit.message, '[probador]') && 'TestFlight' || contains(github.event.head_commit.message, '[derechos]') && 'derechos de contenido' || '' }}

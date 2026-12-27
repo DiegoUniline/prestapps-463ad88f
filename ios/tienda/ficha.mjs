@@ -91,7 +91,7 @@ const builds = (await api("GET", `builds?filter[app]=${APP}&sort=-uploadedDate&l
 const build = builds.find((x) => x.attributes.processingState === "VALID" && !x.attributes.expired);
 linea("notice", "Estado", `${app.attributes.name} ${app.attributes.primaryLocale}; versión ${version.attributes.versionString} ${version.attributes.appStoreState}; compilaciones ${builds.map((x) => `${x.attributes.version} ${x.attributes.processingState}`).join(", ") || "ninguna"}`);
 
-await paso("contenido propio", () => cambiar("apps", APP, { contentRightsDeclaration: "DOES_NOT_USE_THIRD_PARTY_CONTENT" }));
+await paso("derechos de contenido", () => cambiar("apps", APP, { contentRightsDeclaration: "USES_THIRD_PARTY_CONTENT" })); // mapas de OpenStreetMap
 await paso("versión", () => cambiar("appStoreVersions", version.id, { versionString: VERSION, copyright: "2026 Uniline", releaseType: "MANUAL" }));
 await paso("compilación", async () => { if (!build) throw new Error("Apple sigue procesando"); await api("PATCH", `appStoreVersions/${version.id}/relationships/build`, rel("builds", build.id)); return build.attributes.version; });
 
