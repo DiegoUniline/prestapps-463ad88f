@@ -1,3 +1,4 @@
+import { IconoFace } from "@/components/IconoFace";
 import { useVerMensajes } from "@/hooks/useWaPanel";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
@@ -10,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/stores/authStore";
 import { isSuperAdmin } from "@/components/SuperAdminGuard";
 import {
-  CircleUser, Download, ScanFace,
+  CircleUser, Download,
   Menu, LayoutDashboard, ClipboardCheck, CreditCard, Users, Wallet,
   HandCoins, Bell, FileText, PieChart, CalendarCheck, CalendarCheck2, Settings, UserCheck,
   Building2, MessageSquare, Users2, Gauge, Star, Receipt, Percent,
@@ -179,7 +180,7 @@ export function MobileMenuSheet({ role }: { role: string }) {
                   onClick={() => { setOpen(false); abrirFaceId(); }}
                   className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors"
                 >
-                  <ScanFace className="h-4 w-4 shrink-0" />
+                  <IconoFace className="h-4 w-4 shrink-0" />
                   <span>Entrar con {nombreFace()}</span>
                 </button>
               )}

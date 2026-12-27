@@ -1,3 +1,4 @@
+import { IconoFace } from "@/components/IconoFace";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Logo } from "@/components/shared/Logo";
 import { Link } from "react-router-dom";
@@ -6,7 +7,7 @@ import { useEmpresa } from "@/contexts/EmpresaContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import { isSuperAdmin } from "@/components/SuperAdminGuard";
-import { Moon, Sun, Building2, Download, LogOut, ScanFace } from "lucide-react";
+import { Moon, Sun, Building2, Download, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -59,7 +60,7 @@ export function TopBar() {
         <NotificationBell />
         {face && (
           <Button variant="ghost" size="icon" className="hidden h-8 w-8 md:inline-flex" aria-label={`Entrar con ${nombreFace()}`} title={`Entrar con ${nombreFace()}`} onClick={abrirFaceId}>
-            <ScanFace className="h-4 w-4" />
+            <IconoFace className="h-4 w-4" />
           </Button>
         )}
         <Button variant="ghost" size="icon" className="hidden h-8 w-8 md:inline-flex" onClick={toggleTheme}>

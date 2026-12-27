@@ -1,3 +1,4 @@
+import { IconoFace } from "@/components/IconoFace";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, Link, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -5,7 +6,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ScanFace } from "lucide-react";
 import { toast } from "sonner";
 import { MARCA } from "@/config/marca";
 import { origenPublico, puente } from "@/lib/puente";
@@ -128,7 +128,7 @@ export default function LoginPage() {
           {loading ? "Cargando..." : esLogin ? "Entrar" : "Enviar enlace"}
         </Button>
         {esLogin && admite && (!puente() || recordada) && (
-          <Button type="button" variant="outline" className="h-11 w-full gap-2" onClick={conFace}><ScanFace className="h-5 w-5" />Entrar con {nombreFace()}</Button>
+          <Button type="button" variant="outline" className="h-11 w-full gap-2" onClick={conFace}><IconoFace className="h-5 w-5" />Entrar con {nombreFace()}</Button>
         )}
       </form>
 

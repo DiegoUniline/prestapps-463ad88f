@@ -1,5 +1,6 @@
+import { IconoFace } from "@/components/IconoFace";
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, ScanFace } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/shared/Logo";
 import { useAuth } from "@/contexts/AuthContext";
@@ -86,7 +87,7 @@ export function PantallaPin() {
           return `PIN incorrecto. ${r === 1 ? "Queda 1 intento" : `Quedan ${r} intentos`}`;
         }} />
         {conFace && (
-          <button type="button" onClick={face} className="mx-auto mt-4 flex h-12 items-center gap-2 rounded-xl px-4 text-[15px] font-bold text-primary"><ScanFace className="h-5 w-5" />Usar {nombreFace()}</button>
+          <button type="button" onClick={face} className="mx-auto mt-4 flex h-12 items-center gap-2 rounded-xl px-4 text-[15px] font-bold text-primary"><IconoFace className="h-5 w-5" />Usar {nombreFace()}</button>
         )}
         <p className="mt-4 truncate text-center text-xs text-muted-foreground">{nombre}</p>
       </div>

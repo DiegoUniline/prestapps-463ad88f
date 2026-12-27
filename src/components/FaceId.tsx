@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, ScanFace, ShieldCheck } from "lucide-react";
+import { Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { create } from "zustand";
+import { IconoFace } from "@/components/IconoFace";
 import { Logo } from "@/components/shared/Logo";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -39,7 +40,7 @@ export function BotonFace({ texto, alTocar }: { texto: string; alTocar: () => Pr
   const [ocupado, setOcupado] = useState(false);
   return (
     <Button type="button" className="h-14 w-full gap-3 rounded-2xl text-base font-bold" disabled={ocupado} onClick={async () => { setOcupado(true); try { await alTocar(); } finally { setOcupado(false); } }}>
-      {ocupado ? <Loader2 className="h-6 w-6 animate-spin" /> : <ScanFace className="h-6 w-6" />}{texto}
+      {ocupado ? <Loader2 className="h-6 w-6 animate-spin" /> : <IconoFace className="h-6 w-6" />}{texto}
     </Button>
   );
 }
@@ -116,7 +117,7 @@ export function FaceIdHoja() {
         ) : (
           <>
             <DialogHeader className="items-center text-center sm:text-center">
-              <span className="mb-2 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary"><ScanFace className="h-9 w-9" /></span>
+              <span className="mb-2 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary"><IconoFace className="h-9 w-9" /></span>
               <DialogTitle className="text-xl">Entra con {nombre}</DialogTitle>
               <DialogDescription className="text-[15px]">Sin escribir tu contraseña cada vez.</DialogDescription>
             </DialogHeader>
