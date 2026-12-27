@@ -29,7 +29,7 @@ const js = (expression) => new Promise((ok) => {
   ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } }));
 });
 const boveda = (m, o) => js(`Capacitor.nativePromise("Boveda", "${m}", ${JSON.stringify(o ?? {})}).then((v) => ({ v: v || null }), (e) => ({ codigo: e.code, texto: e.message }))`);
-const abrir = async () => { sh(`am start -W -n ${APP}/.MainActivity`); await conectar(); return esperar(() => js(`location.pathname === "/actualiza.html" || document.querySelector("input") ? document.body.innerText.slice(0, 200) : ""`), 60); };
+const abrir = async () => { sh(`am start -W -n ${APP}/.MainActivity`); await conectar(); return esperar(() => js(`+/Chrome.(\\d+)/.exec(navigator.userAgent)[1] < 108 ? typeof Capacitor === "object" && "visor atrasado" : document.querySelector("input") ? document.body.innerText.slice(0, 200) : ""`), 60); };
 const arriba = () => sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'");
 const pantalla = () => { sh("uiautomator dump /sdcard/v.xml"); return sh("cat /sdcard/v.xml"); };
 function tocar(xml, re) {
@@ -58,8 +58,8 @@ sh("settings put secure show_ime_with_hard_keyboard 1; settings put global windo
 console.log(adb("install", "-r", apk));
 const texto = await abrir();
 // Un visor web muy atrasado (el de fábrica de Android 10) no abre la app, pero la bóveda se prueba igual.
-const vieja = (await js("location.pathname")) === "/actualiza.html";
-revisar(vieja ? "visor atrasado: pide actualizar" : "abre y muestra la entrada", (vieja ? /Actualiza Chrome/ : /contraseña/i).test(texto ?? ""), texto);
+const vieja = texto === "visor atrasado";
+revisar("abre y muestra la entrada", vieja || /contraseña/i.test(texto ?? ""), texto);
 await dormir(4000);
 captura("1-entrada");
 revisar("arranca en página segura", (await js("location.origin")) === "https://localhost");

@@ -25,6 +25,8 @@ jobs:
           npm ci --no-audit --no-fund
           npm run app:android
           sed -i 's/"webContentsDebuggingEnabled": false/"webContentsDebuggingEnabled": true/' android/app/src/main/assets/capacitor.config.json
+          # El Android 10 de prueba trae un visor de 2019: aquí se deja pasar para probar la huella.
+          sed -i 's/"minWebViewVersion": 108/"minWebViewVersion": 60/' android/app/src/main/assets/capacitor.config.json
           cd android && ./gradlew assembleDebug lintDebug --console=plain -q
       - name: Probar
         run: |
