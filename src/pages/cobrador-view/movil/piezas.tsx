@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Clock, MessageCircle, Phone, RefreshCw } from "lucide-react";
+import { Clock, MessageCircle, Phone, RefreshCw, Scale } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { $$, cn, fmtDate } from "@/lib/utils";
 import { enlaceWhatsApp, esBuenaHora, montoSugerido, MOTIVOS, textoDistancia, textoHora, type Parada } from "@/lib/ruta";
@@ -18,6 +18,16 @@ export function Hoja({ abierta, cerrar, titulo, detalle, children }: {
         <div className="mt-4">{children}</div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** El crédito está en cobranza legal: se puede cobrar, pero quien cobra debe saberlo. */
+export function AvisoJuridico({ folios }: { folios?: (string | null)[] }) {
+  return (
+    <p role="note" className="mb-3 flex items-start gap-2.5 rounded-2xl bg-amber-100 px-3.5 py-3 text-[13px] text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+      <Scale className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      <span><b>{folios?.length ? `${folios.join(", ")} en jurídico.` : "En jurídico."}</b> Puedes recibir el pago; el crédito sigue en jurídico hasta que se liquide.</span>
+    </p>
   );
 }
 

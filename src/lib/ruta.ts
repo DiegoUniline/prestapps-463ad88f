@@ -30,6 +30,8 @@ export interface Parada {
   cobradoHoy: number;
   /** Hora en que empieza la franja de 2 horas en que casi siempre paga; null si no tiene costumbre clara. */
   hora?: number | null;
+  /** En cobranza legal: no sale en la ruta, pero se le puede recibir un pago. */
+  juridico?: boolean;
   /** Hasta cuánto se le puede proponer una renovación; null si todavía no. */
   renueva?: number | null;
   /** Supervisión se lo encargó a alguien por hoy. mio: me toca a mí. */

@@ -1,6 +1,6 @@
 // Llena la ficha de App Store Connect: textos, capturas, edades, precio, revisión y TestFlight. Se puede repetir.
 // No envía la app a revisión. Lo que falle se avisa y sigue con lo demás.
-import { createHash, createPrivateKey, sign } from "node:crypto";
+import { createDecipheriv, createHash, createPrivateKey, createPublicKey, diffieHellman, sign } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 
 const APP = "6852662174", VERSION = "1.0.0", WEB = "https://finamec.com", IDIOMA = "es-MX";
@@ -80,6 +80,20 @@ const hechos = [];
 async function paso(nombre, f) {
   if (process.env.SOLO && process.env.SOLO !== nombre) return true;
   try { const r = await f(); hechos.push(["string", "number"].includes(typeof r) ? `${nombre} (${r})` : nombre); return true; } catch (e) { fallas++; linea("error", nombre, e.message); return false; }
+}
+
+// Sobre cerrado: lo privado (contraseña de prueba, video) viaja cifrado para esta llave, que nace de la de Apple y nunca sale de aquí.
+const semilla = createHash("sha256").update("finamec-sobre").update(pem().export({ type: "pkcs8", format: "der" })).digest();
+const sobre = createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b656e04220420", "hex"), semilla]), format: "der", type: "pkcs8" });
+function abrir(d) {
+  const otra = createPublicKey({ key: d.subarray(0, 44), format: "der", type: "spki" });
+  const c = createDecipheriv("aes-256-gcm", createHash("sha256").update(diffieHellman({ privateKey: sobre, publicKey: otra })).digest(), d.subarray(44, 56));
+  c.setAuthTag(d.subarray(56, 72));
+  return Buffer.concat([c.update(d.subarray(72)), c.final()]);
+}
+if (process.env.SOLO === "llave") {
+  linea("notice", "Llave", createPublicKey(sobre).export({ type: "spki", format: "der" }).toString("base64"));
+  process.exit(0);
 }
 
 const app = (await api("GET", `apps/${APP}`)).data;
@@ -193,6 +207,28 @@ await paso("TestFlight", async () => {
   linea("notice", "Probador", `estado ${yo?.attributes.state ?? "no está"}, tipo ${yo?.attributes.inviteType ?? "-"}; es usuario de la cuenta: ${cuenta ? "sí" : "no"}; en el grupo ${lista.map((t) => t.attributes.state).join(", ")}; todas las compilaciones ${grupo.attributes.hasAccessToAllBuilds}. ${aviso}`);
   const det = build && (await api("GET", `builds/${build.id}/buildBetaDetail`)).data.attributes.internalBuildState;
   return `grupo ${grupo.attributes.name}; probador incluido; compilación ${build?.attributes.version ?? "-"} ${det ?? ""}`;
+});
+
+await paso("video", async () => {
+  if (!process.env.VIDEO) return "sin video nuevo";
+  const nombre = "revision.mp4", d = (await api("GET", `appStoreVersions/${version.id}/appStoreReviewDetail`)).data;
+  const caja = JSON.parse(abrir(Buffer.from(readFileSync(new URL("sobre.txt", import.meta.url), "utf8"), "base64")).toString());
+  await cambiar("appStoreReviewDetails", d.id, { demoAccountPassword: caja.clave });
+  const r = await fetch(process.env.VIDEO);
+  if (!r.ok) throw new Error(`no se pudo leer el video: ${r.status}`);
+  const v = abrir(Buffer.from(await r.arrayBuffer())), suma = createHash("md5").update(v).digest("hex");
+  // Solo se reemplaza el que subió este script.
+  for (const a of (await api("GET", `appStoreReviewDetails/${d.id}/appStoreReviewAttachments?limit=10`)).data) if (a.attributes.fileName === nombre) await api("DELETE", `appStoreReviewAttachments/${a.id}`);
+  const s = (await crear("appStoreReviewAttachments", { fileName: nombre, fileSize: v.length }, { appStoreReviewDetail: rel("appStoreReviewDetails", d.id) })).data;
+  for (const o of s.attributes.uploadOperations) {
+    const x = await fetch(o.url, { method: o.method, headers: Object.fromEntries(o.requestHeaders.map((h) => [h.name, h.value])), body: v.subarray(o.offset, o.offset + o.length) });
+    if (!x.ok) throw new Error(`subida: ${x.status}`);
+  }
+  await cambiar("appStoreReviewAttachments", s.id, { uploaded: true, sourceFileChecksum: suma });
+  let e;
+  for (let i = 0; i < 6 && !["COMPLETE", "FAILED"].includes(e?.state); i++) { await new Promise((ok) => setTimeout(ok, 5000)); e = (await api("GET", `appStoreReviewAttachments/${s.id}`)).data.attributes.assetDeliveryState; }
+  if (e.state === "FAILED") throw new Error(JSON.stringify(e.errors));
+  return `${Math.round(v.length / 1e6)} MB, ${e.state}; contraseña de prueba guardada`;
 });
 
 linea("notice", "Ficha", `Listo: ${hechos.join(", ")}. No se envió a revisión.`);

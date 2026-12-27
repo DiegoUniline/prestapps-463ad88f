@@ -16,6 +16,10 @@ describe("reparto", () => {
     expect(repartir(6000, "atraso", c, "a").abonos).toEqual({ a: 2800, b: 2700, c: 500 });
     expect(repartir(12500, "atraso", c).sobra).toBe(500);
   });
+  it("deja al final lo que está en jurídico, aunque sea lo más atrasado", () => {
+    const j = [{ ...c[0], juridico: true }, c[1], c[2]];
+    expect(repartir(1200, "atraso", j).abonos).toEqual({ a: 50, b: 650, c: 500 });
+  });
   it("reparte igual, en pesos cerrados y sin pasar del saldo", () => {
     expect(repartir(1000, "iguales", c).abonos).toEqual({ a: 334, b: 333, c: 333 });
     expect(repartir(100.01, "iguales", c).abonos).toEqual({ a: 33.34, b: 33.34, c: 33.33 });

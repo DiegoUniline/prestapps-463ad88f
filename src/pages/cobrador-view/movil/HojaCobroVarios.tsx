@@ -10,7 +10,7 @@ import { repartir, sumar, type Abonos, type Modo } from "@/lib/reparto";
 import { agrupar, enlaceWhatsApp, montoSugerido, type Parada } from "@/lib/ruta";
 import type { CobroTicket } from "@/lib/ticket";
 import { $$, cn, errorMessage, fmtDateTime } from "@/lib/utils";
-import { Ficha, Hoja, SelectorCaja } from "./piezas";
+import { AvisoJuridico, Ficha, Hoja, SelectorCaja } from "./piezas";
 import { useCajaMetodo } from "./useCajaMetodo";
 import type { Comprobante } from "./useComprobante";
 
@@ -28,7 +28,8 @@ export function HojaCobroVarios({ creditos: todos, cajas, cerrar, masOpciones, c
   /** Créditos vigentes del cliente que cobra otra persona. */
   otros?: number;
 }) {
-  const [creditos] = useState(() => todos.filter((c) => c.saldo > 0).sort((a, b) => b.atraso - a.atraso || b.debe - a.debe));
+  const [creditos] = useState(() => todos.filter((c) => c.saldo > 0).sort((a, b) => Number(!!a.juridico) - Number(!!b.juridico) || b.atraso - a.atraso || b.debe - a.debe));
+  const enJuridico = creditos.filter((c) => c.juridico), normales = creditos.filter((c) => !c.juridico);
   const user = useAuthStore((s) => s.user);
   const { ubicacion } = useUbicacion();
   const { metodos, metodo, setMetodo, caja, setCaja, recordar } = useCajaMetodo(cajas);
@@ -37,7 +38,7 @@ export function HojaCobroVarios({ creditos: todos, cajas, cerrar, masOpciones, c
   const total = (k: "debe" | "saldo" | "cuotaMonto") => r2(creditos.reduce((s, c) => s + c[k], 0));
   const debe = total("debe"), saldo = total("saldo");
 
-  const [texto, setTexto] = useState(() => String(montoSugerido({ ...agrupar(creditos)[0], creditos: undefined }, hoy)));
+  const [texto, setTexto] = useState(() => String(montoSugerido({ ...agrupar(normales.length ? normales : creditos)[0], creditos: undefined }, hoy)));
   const [modo, setModo] = useState<Modo>("atraso");
   const [adelanto, setAdelanto] = useState<string>();
   const [propios, setPropios] = useState<Record<string, string>>({});
@@ -125,6 +126,7 @@ export function HojaCobroVarios({ creditos: todos, cajas, cerrar, masOpciones, c
 
   return (
     <Hoja abierta cerrar={cerrar} titulo={cliente} detalle={`${creditos.length} créditos · ${debe > 0 ? `Debe ${$$(debe)}` : "Al corriente"} · Saldo ${$$(saldo)}`}>
+      {enJuridico.length > 0 && <AvisoJuridico folios={enJuridico.map((c) => c.folio)} />}
       <label className="flex items-center gap-3 rounded-2xl bg-muted/60 px-4 text-sm font-semibold">Recibí
         <span className="ml-auto text-3xl font-bold">$</span>
         <Input type="number" inputMode="decimal" min="0" step="0.01" value={texto} onFocus={(e) => e.target.select()} onChange={(e) => setTexto(e.target.value)}

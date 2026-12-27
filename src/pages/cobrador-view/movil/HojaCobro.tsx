@@ -8,7 +8,7 @@ import { capturar } from "@/lib/cola";
 import type { CobroTicket } from "@/lib/ticket";
 import { montoSugerido, teclear, type Parada } from "@/lib/ruta";
 import { $$, cn, errorMessage } from "@/lib/utils";
-import { Ficha, Hoja, SelectorCaja } from "./piezas";
+import { AvisoJuridico, Ficha, Hoja, SelectorCaja } from "./piezas";
 import { useCajaMetodo } from "./useCajaMetodo";
 import type { Comprobante } from "./useComprobante";
 
@@ -70,6 +70,7 @@ export function HojaCobro({ parada: p, cajas, cerrar, masOpciones, comprobante }
   return (
     <Hoja abierta cerrar={cerrar} titulo={p.cliente}
       detalle={[p.cuota && `Cuota ${p.cuota} de ${p.cuotas}`, `Saldo ${$$(p.saldo)}`, p.mora > 0 && `Mora ${$$(p.mora)}`].filter(Boolean).join(" · ")}>
+      {p.juridico && <AvisoJuridico />}
       <p className={cn("kpi-num text-center text-5xl font-bold tabular-nums", demas && "text-destructive")} aria-live="polite">${texto || "0"}</p>
       <p className="mt-1 h-5 text-center text-xs text-destructive">{demas ? `Es más que su saldo de ${$$(p.saldo)}` : ""}</p>
       {opciones.length > 1 && (

@@ -62,4 +62,12 @@ SELECT tests.throws($$SELECT public.revertir_cobro('00000000-0000-0000-0000-0000
 SELECT tests.eq(public.revertir_cobro('00000000-0000-0000-0000-00000000f001', 'Error'), 2, 'anula el cobro completo');
 SELECT tests.eq(pg_temp.saldo(tests.id('pre_a')) || '|' || pg_temp.saldo('00000000-0000-0000-0000-0000000000e2'), (SELECT a FROM antes) || '|600', 'y los saldos regresan');
 SELECT tests.throws($$SELECT public.revertir_cobro('00000000-0000-0000-0000-00000000f001', 'Error')$$, 'P0001', '%ya está anulado%', 'solo una vez');
+-- ── Jurídico: se cobra al abrir al cliente, pero no sale en la ruta ──
+SELECT tests.as_postgres();
+UPDATE public.prestamos SET estado = 'Juridico' WHERE id = '00000000-0000-0000-0000-0000000000e4';
+SELECT tests.as_user(tests.id('cob_a'));
+SELECT tests.eq((SELECT count(*) FROM jsonb_array_elements(public.ruta_hoy(tests.id('cob_a'))) x WHERE x->>'folio' = 'PRE-0014'), 0::bigint, 'un crédito en jurídico no sale en la ruta');
+SELECT tests.eq((public.cliente_creditos('00000000-0000-0000-0000-0000000000c9')->'creditos'->0->>'juridico')::boolean, true, 'al abrir al cliente sale marcado');
+SELECT tests.lives($$SELECT public.ejecutar_operacion('00000000-0000-0000-0000-00000000f0e4', 'pago', jsonb_build_object('p_prestamo_id', '00000000-0000-0000-0000-0000000000e4', 'p_caja_id', tests.id('caja_a1'), 'p_monto', 100, 'p_metodo', 'Efectivo', 'p_fecha_pago', (now() AT TIME ZONE 'America/Mexico_City')::date, 'p_hecha_en', now()))$$, 'se le puede cobrar');
+SELECT tests.eq((SELECT estado::text FROM public.prestamos WHERE id = '00000000-0000-0000-0000-0000000000e4') || pg_temp.saldo('00000000-0000-0000-0000-0000000000e4'), 'Juridico500.00', 'baja el saldo y sigue en jurídico');
 ROLLBACK;
