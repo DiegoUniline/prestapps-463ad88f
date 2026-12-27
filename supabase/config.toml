@@ -71,3 +71,6 @@ verify_jwt = false
 
 [functions.ia-responder]
 verify_jwt = false
+
+[functions.enlace-pago]
+verify_jwt = false
