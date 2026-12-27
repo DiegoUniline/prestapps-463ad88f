@@ -366,6 +366,9 @@ BEGIN
   IF v_id IS NULL THEN
     UPDATE wa_mensajes SET origen = p->>'origen', enviado_por = (p->>'enviado_por')::uuid
      WHERE empresa_id = n.empresa_id AND externo_id = p->>'externo_id' AND origen = 'sistema' AND p->>'origen' IN ('ia', 'persona');
+    IF FOUND AND p->>'origen' = 'persona' THEN
+      UPDATE wa_conversaciones SET atiende = 'persona', asignado_a = (p->>'enviado_por')::uuid, ultima_persona_at = now(), espera_persona = false, motivo = NULL, sugerencia = NULL, no_leidos = 0 WHERE id = c.id;
+    END IF;
     RETURN jsonb_build_object('conversacion_id', c.id, 'nuevo', false, 'contestar', false);
   END IF;
 

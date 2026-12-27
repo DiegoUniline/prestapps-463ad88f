@@ -76,3 +76,18 @@ describe("cliente de Hades", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+
+const { leerMensaje } = await import(/* @vite-ignore */ `${base}mensaje-wa.ts`);
+describe("mensajes que llegan de WhatsApp", () => {
+  it("lee texto, botones, archivos y ubicación", () => {
+    expect(leerMensaje({ type: "text", text: { body: "Hola" } })).toEqual({ tipo: "texto", texto: "Hola", archivo: null });
+    expect(leerMensaje({ type: "interactive", interactive: { button_reply: { title: "Sí" } } }).texto).toBe("Sí");
+    expect(leerMensaje({ type: "image", image: { id: "9", mime_type: "image/jpeg", caption: "Mi pago" } })).toEqual({ tipo: "imagen", texto: "Mi pago", archivo: { id: "9", mime: "image/jpeg", nombre: undefined } });
+    expect(leerMensaje({ type: "location", location: { latitude: 19, longitude: -99 } }).texto).toContain("q=19,-99");
+  });
+  it("ignora reacciones y ediciones, y avisa de lo que no se puede ver", () => {
+    expect(leerMensaje({ type: "reaction" })).toBeNull();
+    expect(leerMensaje({ type: "edit" })).toBeNull();
+    expect(leerMensaje({ type: "unsupported" }).texto).toContain("celular");
+  });
+});

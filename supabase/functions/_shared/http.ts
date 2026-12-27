@@ -70,12 +70,22 @@ export async function exigirSesion(req: Request, servicio: SupabaseClient): Prom
   };
 }
 
-/** Manda ya lo que haya en la cola de WhatsApp. Si falla, lo recoge la revisión periódica. */
-export function procesarCola(empresaId: string) {
-  const envio = fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/whatsapp-sender`, {
+/** Sigue trabajando después de responder. */
+export function despues(tarea: Promise<unknown>) {
+  const p = tarea.catch((e) => console.error(e));
+  (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(p);
+}
+
+/** Llama a otra función del servidor sin esperar su resultado. */
+export function llamarFuncion(nombre: string, cuerpo: unknown) {
+  despues(fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/${nombre}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "process-queue", empresa_id: empresaId }),
-  }).then((r) => r.body?.cancel()).catch((e) => console.error("process-queue:", e));
-  (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(envio);
+    body: JSON.stringify(cuerpo),
+  }).then((r) => r.body?.cancel()));
+}
+
+/** Manda ya lo que haya en la cola de WhatsApp. Si falla, lo recoge la revisión periódica. */
+export function procesarCola(empresaId: string) {
+  llamarFuncion("whatsapp-sender", { action: "process-queue", empresa_id: empresaId });
 }

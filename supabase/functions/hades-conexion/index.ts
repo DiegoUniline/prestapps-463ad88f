@@ -2,7 +2,7 @@
 //   { action: "enlace", canal: "whatsapp"|"stripe", ruta } → { url } para conectar la cuenta
 //   { action: "sincronizar" }                               → vuelve a leer el estado
 //   { action: "caja", caja_id }                             → caja de los pagos en línea
-//   { action: "desconectar", canal }
+//   { action: "desconectar", canal: "stripe" } | { action: "desconectar", numero_id }
 import { hades, HadesError, hadesConfigurado } from "../_shared/hades.ts";
 import { guardarConfig, leerConfig, sincronizar } from "../_shared/hades-empresa.ts";
 import { AppError, clienteServicio, exigirSesion, json, servir, type SupabaseClient } from "../_shared/http.ts";
@@ -50,7 +50,9 @@ servir(async (req) => {
       }
       case "desconectar": {
         const cfg = await leerConfig(db, empresaId);
-        const id = canal === "stripe" ? cfg?.stripe_conexion_id : canal === "whatsapp" ? cfg?.wa_conexion_id : null;
+        const { data: numero } = canal === "stripe" ? { data: null }
+          : await db.from("wa_numeros").select("id, conexion_id").eq("id", body.numero_id).eq("empresa_id", empresaId).maybeSingle();
+        const id = canal === "stripe" ? cfg?.stripe_conexion_id : numero?.conexion_id;
         if (!id) throw new AppError("No hay una cuenta conectada");
         if (canal === "stripe") {
           const { count } = await db.from("cobros_linea").select("id", { count: "exact", head: true })
@@ -62,9 +64,14 @@ servir(async (req) => {
         } catch (e) {
           if (!(e instanceof HadesError && e.status === 404)) throw e;
         }
-        await guardarConfig(db, empresaId, canal === "stripe"
-          ? { stripe_conexion_id: null, stripe_estado: null }
-          : { wa_conexion_id: null, wa_numero: null, wa_estado: null, plantillas: {} });
+        if (canal === "stripe") {
+          await guardarConfig(db, empresaId, { stripe_conexion_id: null, stripe_estado: null });
+          return json({ ok: true });
+        }
+        // Sus chats se conservan; si queda otro número conectado, ese pasa a ser el principal.
+        const { error } = await db.from("wa_numeros").update({ estado: "desconectado", principal: false }).eq("id", numero!.id);
+        if (error) throw error;
+        await sincronizar(db, empresaId);
         return json({ ok: true });
       }
       default:

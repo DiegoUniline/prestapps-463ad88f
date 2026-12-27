@@ -80,6 +80,19 @@ export async function hades<T>(ruta: string, o: Opciones = {}): Promise<T> {
   }
 }
 
+/** Archivo de un mensaje recibido. Meta lo borra a los pocos días. */
+export async function hadesMedio(id: string, conexionId: string): Promise<{ datos: Uint8Array; tipo: string }> {
+  const base = (Deno.env.get("HADES_BASE_URL") || "https://api.hades.mx/v1").replace(/\/+$/, "");
+  const res = await fetch(`${base}/medios/${encodeURIComponent(id)}?conexion_id=${encodeURIComponent(conexionId)}`, {
+    headers: { Authorization: `Bearer ${Deno.env.get("HADES_API_KEY") ?? ""}` }, signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) {
+    await res.body?.cancel();
+    throw new HadesError("No se pudo descargar el archivo", res.status, null, res.status >= 500 || res.status === 429);
+  }
+  return { datos: new Uint8Array(await res.arrayBuffer()), tipo: res.headers.get("Content-Type") ?? "" };
+}
+
 /** Las listas llegan como arreglo o dentro de una propiedad con el nombre del recurso. */
 export async function hadesLista<T>(ruta: string, query: Record<string, string>): Promise<T[]> {
   const d = await hades<T[] | Record<string, T[]>>(ruta, { query });

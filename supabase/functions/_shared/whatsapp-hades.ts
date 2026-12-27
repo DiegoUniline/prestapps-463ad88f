@@ -23,6 +23,11 @@ export const PLANTILLAS: Record<string, { texto: string; ejemplo: string[] }> = 
     texto: "Hola {{1}}, ya puedes pagar {{2}} de tu crédito {{3}} con {{4}} en este enlace seguro:\n{{5}}\n\nTu pago se registra solo y te enviamos el comprobante.",
     ejemplo: [EJ.cliente, EJ.monto, EJ.folio, EJ.empresa, "https://api.hades.mx/v1/pagar/ejemplo"],
   },
+  // Para volver a escribirle a quien no ha escrito en 24 horas.
+  finamec_contacto: {
+    texto: "Hola {{1}}, {{2}} quiere hablar contigo sobre tu crédito.\n\nResponde este mensaje y te atendemos.",
+    ejemplo: [EJ.cliente, EJ.empresa],
+  },
 };
 
 export const plantillaAlta = (nombre: string) => ({

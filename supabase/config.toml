@@ -65,3 +65,9 @@ verify_jwt = false
 
 [functions.push-avisos]
 verify_jwt = false
+
+[functions.wa-mensajes]
+verify_jwt = false
+
+[functions.ia-responder]
+verify_jwt = false

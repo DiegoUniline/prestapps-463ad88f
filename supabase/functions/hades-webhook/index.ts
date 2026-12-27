@@ -3,8 +3,9 @@
 import { firmaValida } from "../_shared/hades.ts";
 import { sincronizar } from "../_shared/hades-empresa.ts";
 import { type CobroLinea, revisar, verificarCobro } from "../_shared/cobros.ts";
-import { AppError, clienteServicio, json, procesarCola, servir, type SupabaseClient } from "../_shared/http.ts";
-import { telefonoCanonico } from "../_shared/whatsapp-hades.ts";
+import { AppError, clienteServicio, despues, json, llamarFuncion, procesarCola, servir, type SupabaseClient } from "../_shared/http.ts";
+import { leerMensaje, type MensajeMeta } from "../_shared/mensaje-wa.ts";
+import { copiarMedio } from "../_shared/medios.ts";
 
 interface Evento {
   id?: string;
@@ -13,8 +14,10 @@ interface Evento {
   perfil?: { id?: string };
   conexion?: { id?: string };
   datos?: Record<string, unknown> & {
-    mensaje?: { from?: string };
-    contacto?: { wa_id?: string };
+    mensaje?: MensajeMeta;
+    mensaje_id?: string;
+    para?: string;
+    contacto?: { wa_id?: string; profile?: { name?: string } };
     estado?: { id?: string; errors?: { title?: string; message?: string }[] };
   };
 }
@@ -27,13 +30,13 @@ function textos(v: unknown, out: Set<string> = new Set(), nivel = 0): Set<string
 }
 
 async function empresaDe(db: SupabaseClient, e: Evento): Promise<string | null> {
-  const buscar = async (col: string, id?: string) => {
+  const buscar = async (tabla: string, col: string, id?: string) => {
     if (!id) return null;
-    const { data, error } = await db.from("hades_config").select("empresa_id").eq(col, id).maybeSingle();
+    const { data, error } = await db.from(tabla).select("empresa_id").eq(col, id).maybeSingle();
     if (error) throw error;
     return data?.empresa_id as string | null ?? null;
   };
-  return await buscar("perfil_id", e.perfil?.id) ?? await buscar("wa_conexion_id", e.conexion?.id);
+  return await buscar("hades_config", "perfil_id", e.perfil?.id) ?? await buscar("wa_numeros", "conexion_id", e.conexion?.id);
 }
 
 async function pago(db: SupabaseClient, e: Evento) {
@@ -51,30 +54,51 @@ async function pago(db: SupabaseClient, e: Evento) {
   }
 }
 
-async function mensajeRecibido(db: SupabaseClient, e: Evento) {
-  const empresa_id = await empresaDe(db, e);
-  const telefono = telefonoCanonico(e.datos?.contacto?.wa_id ?? e.datos?.mensaje?.from ?? "");
-  if (!empresa_id || !telefono) return;
-  const cuando = Date.parse(e.creado_en ?? "");
-  const ultimo_entrante = new Date(Math.min(Number.isNaN(cuando) ? Date.now() : cuando, Date.now())).toISOString();
-  // Un aviso atrasado no debe regresar la hora del último mensaje.
-  const { error } = await db.from("hades_contactos")
-    .upsert({ empresa_id, telefono, ultimo_entrante }, { onConflict: "empresa_id,telefono", ignoreDuplicates: true });
+/** Guarda en la bandeja lo que llega y lo que se manda por fuera (celular, otros sistemas). */
+async function mensaje(db: SupabaseClient, e: Evento) {
+  const d = e.datos ?? {};
+  const entra = e.tipo === "mensaje.recibido";
+  const m = leerMensaje(d.mensaje ?? {});
+  const externo_id = d.mensaje?.id ?? d.mensaje_id;
+  const telefono = entra ? d.contacto?.wa_id ?? d.mensaje?.from : d.mensaje?.to ?? d.para;
+  if (!m || !externo_id || !telefono || !e.conexion?.id) return;
+  const p = {
+    conexion_id: e.conexion.id, telefono, externo_id, tipo: m.tipo, texto: m.texto, archivo: m.archivo,
+    nombre: d.contacto?.profile?.name, creado_en: e.creado_en,
+    direccion: entra ? "entrante" : "saliente",
+    origen: entra ? "cliente" : e.tipo === "mensaje.desde_app" ? "celular" : "sistema",
+  };
+  const guardar = async () => {
+    const { data, error } = await db.rpc("wa_guardar_mensaje", { p });
+    if (error) throw error;
+    return data as { error?: string; nuevo?: boolean; contestar?: boolean; conversacion_id: string; mensaje_id: string };
+  };
+  let r = await guardar();
+  if (r.error === "numero") {
+    // Número recién conectado que todavía no se había leído de Hades.
+    const empresa = await empresaDe(db, e);
+    if (!empresa) return;
+    await sincronizar(db, empresa);
+    r = await guardar();
+  }
+  if (r.error || !r.nuevo) return;
+  if (m.archivo) despues(copiarMedio(db, r.mensaje_id));
+  if (r.contestar) llamarFuncion("ia-responder", { conversacion_id: r.conversacion_id, mensaje_id: r.mensaje_id });
+}
+
+async function estado(db: SupabaseClient, e: Evento, nuevo: string) {
+  const id = e.datos?.estado?.id;
+  if (!id) return;
+  const err = e.datos?.estado?.errors?.[0];
+  const detalle = nuevo === "fallido" ? err?.message || err?.title || "WhatsApp no pudo entregar el mensaje" : null;
+  const { error } = await db.rpc("wa_estado", { p_externo: id, p_estado: nuevo, p_error: detalle });
   if (error) throw error;
-  const { error: e2 } = await db.from("hades_contactos").update({ ultimo_entrante })
-    .eq("empresa_id", empresa_id).eq("telefono", telefono).lt("ultimo_entrante", ultimo_entrante);
+  if (nuevo !== "fallido") return;
+  const { error: e2 } = await db.from("whatsapp_log").update({ status: "error", error_detalle: detalle }).eq("mensaje_id", id);
   if (e2) throw e2;
 }
 
-async function mensajeFallido(db: SupabaseClient, e: Evento) {
-  const estado = e.datos?.estado;
-  if (!estado?.id) return;
-  const err = estado.errors?.[0];
-  const { error } = await db.from("whatsapp_log")
-    .update({ status: "error", error_detalle: err?.message || err?.title || "WhatsApp no pudo entregar el mensaje" })
-    .eq("mensaje_id", estado.id);
-  if (error) throw error;
-}
+const ESTADOS = ["enviado", "entregado", "leido", "fallido"];
 
 servir(async (req) => {
   if (req.method !== "POST") throw new AppError("Método no permitido", 405);
@@ -85,8 +109,8 @@ servir(async (req) => {
   const db = clienteServicio();
 
   if (tipo.startsWith("pago.")) await pago(db, e);
-  else if (tipo === "mensaje.recibido") await mensajeRecibido(db, e);
-  else if (tipo === "mensaje.fallido") await mensajeFallido(db, e);
+  else if (["mensaje.recibido", "mensaje.desde_app", "mensaje.saliente"].includes(tipo)) await mensaje(db, e);
+  else if (tipo.startsWith("mensaje.") && ESTADOS.includes(tipo.slice(8))) await estado(db, e, tipo.slice(8));
   else if (tipo.startsWith("conexion.") || tipo === "plantilla.estado") {
     const empresa = await empresaDe(db, e);
     if (empresa) await sincronizar(db, empresa);

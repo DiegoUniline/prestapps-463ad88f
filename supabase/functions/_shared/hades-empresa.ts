@@ -47,12 +47,27 @@ export async function sincronizar(db: SupabaseClient, empresaId: string): Promis
   const cfg = await leerConfig(db, empresaId);
   if (!cfg?.perfil_id) return cfg;
   const todas = await hadesLista<Conexion>("/conexiones", { perfil_id: cfg.perfil_id });
-  const wa = elegirConexion(todas, cfg.perfil_id, "whatsapp", cfg.wa_conexion_id);
   const st = elegirConexion(todas, cfg.perfil_id, "stripe", cfg.stripe_conexion_id);
+  const { error: eNum } = await db.rpc("wa_sincronizar_numeros", {
+    p_empresa: empresaId,
+    p_conexiones: todas.filter((c) => c.canal === "whatsapp" && (!c.perfil_id || c.perfil_id === cfg.perfil_id))
+      .map((c) => ({ id: c.id, numero: c.numero ?? null, estado: c.estado })),
+  });
+  if (eNum) throw eNum;
+  const { data: numeros, error: eLista } = await db.from("wa_numeros").select("id, conexion_id, numero, estado, plantillas, principal").eq("empresa_id", empresaId);
+  if (eLista) throw eLista;
+  // Cada número pertenece a su propia cuenta de Meta: las plantillas se aprueban por separado.
+  await Promise.all(numeros.filter((n) => n.estado === "activo").map(async (n) => {
+    n.plantillas = await sincronizarPlantillas(n.conexion_id);
+    const { error } = await db.from("wa_numeros").update({ plantillas: n.plantillas }).eq("id", n.id);
+    if (error) throw error;
+  }));
+  const wa = numeros.find((n) => n.principal);
   const cambios: Partial<HadesConfig> = {
-    wa_conexion_id: wa?.id ?? cfg.wa_conexion_id,
-    wa_numero: wa?.numero ?? cfg.wa_numero,
-    wa_estado: wa?.estado ?? (cfg.wa_conexion_id ? "desconectado" : null),
+    wa_conexion_id: wa?.conexion_id ?? null,
+    wa_numero: wa?.numero ?? null,
+    wa_estado: wa?.estado ?? null,
+    plantillas: wa?.plantillas ?? {},
     stripe_conexion_id: st?.id ?? cfg.stripe_conexion_id,
     stripe_estado: st?.estado ?? (cfg.stripe_conexion_id ? "desconectado" : null),
   };
@@ -61,7 +76,7 @@ export async function sincronizar(db: SupabaseClient, empresaId: string): Promis
     const { data: cajas } = await db.from("cajas").select("id").eq("empresa_id", empresaId).limit(2);
     if (cajas?.length === 1) cambios.caja_id = cajas[0].id;
   }
-  if (wa?.estado === "activo") {
+  if (wa && !cfg.wa_conexion_id) {
     // Primera vez con WhatsApp: se enciende con los comprobantes de pago. Si ya había ajustes, se respetan.
     const { data: ajustes, error } = await db.from("whatsapp_config").select("id").eq("empresa_id", empresaId).limit(1);
     if (error) throw error;
@@ -69,7 +84,6 @@ export async function sincronizar(db: SupabaseClient, empresaId: string): Promis
       const { error: e } = await db.from("whatsapp_config").insert({ empresa_id: empresaId, activo: true, enviar_recibo_pago: true });
       if (e && e.code !== "23505") throw e;
     }
-    cambios.plantillas = await sincronizarPlantillas(wa.id);
   }
   await guardarConfig(db, empresaId, cambios);
   return { ...cfg, ...cambios };
