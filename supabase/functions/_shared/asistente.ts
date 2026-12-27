@@ -1,6 +1,6 @@
 // Asistente de WhatsApp. Solo consulta: todo dato sale de RPC que ya filtran por quién pregunta
 // (teléfono del cliente o usuario del equipo), así que el modelo no puede pedir datos de otra persona.
-import Anthropic from "npm:@anthropic-ai/sdk@1.25.0";
+import { type Contenido, type Herramienta, pedirGemini } from "./gemini.ts";
 import type { SupabaseClient } from "./http.ts";
 
 export interface Turno {
@@ -20,20 +20,19 @@ export interface Respuesta {
   ok: boolean;
   texto: string;
   pase: { motivo: string; sugerencia: string } | null;
-  /** Tokens: entrada (con lo que cuesta guardar en caché), leídos de caché y salida. */
+  /** Tokens: entrada nueva, leídos de caché y salida. */
   uso: [number, number, number];
 }
 
-type Tool = Anthropic.Beta.BetaTool;
-const tool = (name: string, description: string, props: Record<string, unknown> = {}): Tool => ({
-  name, description, strict: true,
-  input_schema: { type: "object", properties: props, required: Object.keys(props), additionalProperties: false },
+const tool = (name: string, description: string, props: Record<string, unknown> = {}): Herramienta => ({
+  name, description,
+  ...(Object.keys(props).length ? { parameters: { type: "object", properties: props, required: Object.keys(props) } } : {}),
 });
 const PASAR = tool("pasar_a_persona", "Avisa a una persona del equipo para que siga este chat. Úsala cuando pidan hablar con alguien, haya una queja, quieran negociar, pedir un préstamo, reportar un pago que no aparece o cualquier cosa que no puedas resolver con tus consultas.", {
   motivo: { type: "string", description: "Qué necesita, en menos de 12 palabras" },
   respuesta_sugerida: { type: "string", description: "Mensaje listo para que la persona lo revise y lo mande" },
 });
-const TOOLS: Record<Turno["tipo"], Tool[]> = {
+const TOOLS: Record<Turno["tipo"], Herramienta[]> = {
   cliente: [
     tool("consultar_creditos", "Créditos vigentes de quien escribe: saldo, cuotas, próxima fecha, atraso, recargos, promesas y últimos pagos.", {
       nombre_completo: { type: "string", description: "Nombre del titular si te lo dieron; si no, cadena vacía" },
@@ -120,58 +119,44 @@ export function repite(texto: string, historial: Turno["historial"]) {
 
 const MAX_CONSULTAS = 4;
 
-export async function responder(db: SupabaseClient, t: Turno): Promise<Respuesta> {
-  const cliente = new Anthropic({ maxRetries: 3, timeout: 60_000 });
+export async function responder(db: SupabaseClient, t: Turno, pedir = pedirGemini): Promise<Respuesta> {
   const uso: Respuesta["uso"] = [0, 0, 0];
   let pase: Respuesta["pase"] = null;
-  const mal = (): Respuesta => ({ ok: false, texto: "", pase, uso });
-  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: pregunta(t) }];
+  const contents: Contenido[] = [{ role: "user", parts: [{ text: pregunta(t) }] }];
 
-  for (let i = 0; i <= MAX_CONSULTAS; i++) {
-    const r = await cliente.beta.messages.create({
-      model: t.perfil.modelo,
-      max_tokens: 6000,
-      output_config: { effort: "low" },
-      system: [{ type: "text", text: instrucciones(t), cache_control: { type: "ephemeral" } }],
-      tools: TOOLS[t.tipo],
-      tool_choice: { type: i < MAX_CONSULTAS ? "auto" : "none" },
-      messages,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-    });
-    uso[0] += r.usage.input_tokens + Math.round((r.usage.cache_creation_input_tokens ?? 0) * 1.25);
-    uso[1] += r.usage.cache_read_input_tokens ?? 0;
-    uso[2] += r.usage.output_tokens;
-
-    if (r.stop_reason === "end_turn") {
-      const texto = aWhatsapp(r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n"));
-      return texto ? { ok: true, texto, pase, uso } : mal();
+  try {
+    for (let i = 0; i <= MAX_CONSULTAS; i++) {
+      const r = await pedir(t.perfil.modelo, { sistema: instrucciones(t), contents, herramientas: TOOLS[t.tipo], consultar: i < MAX_CONSULTAS });
+      r.uso.forEach((n, k) => uso[k] += n);
+      if (!r.llamadas.length) {
+        const texto = aWhatsapp(r.texto);
+        return { ok: !!texto, texto, pase, uso };
+      }
+      // El contenido del modelo se devuelve tal cual: trae la firma que Gemini exige en la siguiente vuelta.
+      contents.push(r.contenido);
+      const parts: Contenido["parts"] = [];
+      for (const b of r.llamadas) {
+        const a = b.args as Record<string, string>;
+        let datos: unknown;
+        if (b.name === "pasar_a_persona") {
+          pase = { motivo: a.motivo || "Pide hablar con una persona", sugerencia: a.respuesta_sugerida || "" };
+          datos = { ok: "Una persona del equipo ya recibió el aviso" };
+        } else if (b.name === "consultar_creditos" && t.tipo === "cliente") {
+          const { data, error } = await db.rpc("wa_ia_cliente", { p_empresa: t.empresa_id, p_telefono: t.telefono, p_nombre: a.nombre_completo || null });
+          if (error) throw error;
+          datos = data;
+        } else if (CONSULTA[b.name] && t.tipo === "equipo" && t.usuario_id) {
+          const { data, error } = await db.rpc("wa_ia_equipo", { p_usuario: t.usuario_id, p_consulta: CONSULTA[b.name], p_args: a });
+          if (error) throw error;
+          datos = data;
+        } else datos = { error: "Consulta no disponible" };
+        parts.push({ functionResponse: { name: b.name, ...(b.id ? { id: b.id } : {}), response: { resultado: datos } } });
+      }
+      contents.push({ role: "user", parts });
     }
-    if (r.stop_reason !== "tool_use") {
-      console.error("Asistente: terminó por", r.stop_reason);
-      return mal();
-    }
-    messages.push({ role: "assistant", content: r.content });
-    const resultados: Anthropic.Beta.BetaToolResultBlockParam[] = [];
-    for (const b of r.content) {
-      if (b.type !== "tool_use") continue;
-      const a = (b.input ?? {}) as Record<string, string>;
-      let datos: unknown;
-      if (b.name === "pasar_a_persona") {
-        pase = { motivo: a.motivo || "Pide hablar con una persona", sugerencia: a.respuesta_sugerida || "" };
-        datos = { ok: "Una persona del equipo ya recibió el aviso" };
-      } else if (b.name === "consultar_creditos" && t.tipo === "cliente") {
-        const { data, error } = await db.rpc("wa_ia_cliente", { p_empresa: t.empresa_id, p_telefono: t.telefono, p_nombre: a.nombre_completo || null });
-        if (error) throw error;
-        datos = data;
-      } else if (CONSULTA[b.name] && t.tipo === "equipo" && t.usuario_id) {
-        const { data, error } = await db.rpc("wa_ia_equipo", { p_usuario: t.usuario_id, p_consulta: CONSULTA[b.name], p_args: a });
-        if (error) throw error;
-        datos = data;
-      } else datos = { error: "Consulta no disponible" };
-      resultados.push({ type: "tool_result", tool_use_id: b.id, content: JSON.stringify(datos) });
-    }
-    messages.push({ role: "user", content: resultados });
+  } catch (e) {
+    // Lo gastado y el pase a persona no se pierden aunque falle una vuelta.
+    console.error("Asistente:", e instanceof Error ? e.message : e);
   }
-  return mal();
+  return { ok: false, texto: "", pase, uso };
 }

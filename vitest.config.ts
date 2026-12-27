@@ -8,7 +8,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
-    include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    include: ["src/**/*.{test,spec}.{ts,tsx}", "supabase/tests/unit/*.test.ts"],
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src"), "virtual:pwa-register": path.resolve(__dirname, "./src/test/pwa-register.ts") },
