@@ -167,8 +167,9 @@ serve(withCors(async (req) => {
           }
         }
 
-        // Update suscripciones record
-        const { error: updateError } = await supabase
+        // Cambio a esta cuenta de Stripe: la empresa ya está activa, solo se cambia quién le cobra.
+        const traslado = session.metadata?.traslado === "1";
+        const cambios = supabase
           .from("suscripciones")
           .update({
             estado: "activa",
@@ -178,10 +179,11 @@ serve(withCors(async (req) => {
             card_brand: cardBrand,
             card_last4: cardLast4,
             num_usuarios: numUsuarios,
+            ...(traslado && { es_manual: false, fecha_vencimiento: null, fecha_proximo_cobro: session.metadata?.primer_cobro }),
             actualizado_en: new Date().toISOString(),
           })
-          .eq("empresa_id", empresaId)
-          .eq("estado", "pendiente_pago");
+          .eq("empresa_id", empresaId);
+        const { error: updateError } = await (traslado ? cambios : cambios.eq("estado", "pendiente_pago"));
 
         if (updateError) {
           logStep("Error updating subscription", { error: updateError.message });
@@ -197,6 +199,12 @@ serve(withCors(async (req) => {
         const subscriptionId = suscripcionDeFactura(invoice);
         if (!subscriptionId) {
           logStep("Invoice without subscription, skipping", { invoice: invoice.id });
+          break;
+        }
+
+        // Al guardar la tarjeta sin cobrar todavía, Stripe manda una factura en ceros: no es un pago.
+        if (!invoice.amount_paid && invoice.billing_reason === "subscription_create") {
+          logStep("Zero invoice on signup, skipping", { subscriptionId });
           break;
         }
 
@@ -324,7 +332,7 @@ serve(withCors(async (req) => {
         const subId = sub.id;
 
         let dbEstado: string;
-        if (sub.status === "active") dbEstado = "activa";
+        if (sub.status === "active" || sub.status === "trialing") dbEstado = "activa";
         else if (sub.status === "past_due") dbEstado = "gracia";
         else if (sub.status === "unpaid") dbEstado = "suspendida";
         else dbEstado = sub.status;

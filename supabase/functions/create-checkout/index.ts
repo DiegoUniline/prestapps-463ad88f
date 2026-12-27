@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "npm:stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+import { planEnStripe } from "../_shared/planStripe.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
@@ -104,13 +105,14 @@ serve(withCors(async (req) => {
     const precioExtra = prevExtra > 0 && prevExtra < Number(plan.precio_usuario_extra) ? prevExtra : Number(plan.precio_usuario_extra);
     logStep("Pricing", { precioBase, precioExtra, legacy: precioBase !== Number(plan.precio_base_mes) });
 
+    const enStripe = await planEnStripe(stripe, supabaseClient, plan);
     const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [
       precioBase === Number(plan.precio_base_mes)
-        ? { price: plan.stripe_price_id, quantity: 1 }
+        ? { price: enStripe.precio, quantity: 1 }
         : {
             price_data: {
               currency: "mxn",
-              product: plan.stripe_product_id,
+              product: enStripe.producto,
               unit_amount: Math.round(precioBase * 100),
               recurring: { interval: "month" as const },
             },
@@ -122,7 +124,7 @@ serve(withCors(async (req) => {
       lineItems.push({
         price_data: {
           currency: "mxn",
-          product: plan.stripe_product_id,
+          product: enStripe.producto,
           unit_amount: Math.round(precioExtra * 100),
           recurring: { interval: "month" as const },
         },

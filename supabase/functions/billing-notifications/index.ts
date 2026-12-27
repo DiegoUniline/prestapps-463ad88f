@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "npm:stripe@18.5.0";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
+import { planEnStripe } from "../_shared/planStripe.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
@@ -520,7 +521,7 @@ serve(withCors(async (req) => {
 
         let checkoutUrl = "";
 
-        if (stripe && sub.plan_id && sub.planes?.stripe_price_id) {
+        if (stripe && sub.plan_id && sub.planes) {
           try {
             let customerId = sub.stripe_customer_id;
             if (!customerId && adminEmail) {
@@ -538,12 +539,13 @@ serve(withCors(async (req) => {
             }
 
             const extraUsers = Math.max(0, sub.num_usuarios - (sub.planes?.usuarios_incluidos || 1));
-            const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [{ price: sub.planes.stripe_price_id, quantity: 1 }];
-            if (extraUsers > 0 && sub.planes.stripe_product_id) {
+            const enStripe = await planEnStripe(stripe, supabase, sub.planes);
+            const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [{ price: enStripe.precio, quantity: 1 }];
+            if (extraUsers > 0) {
               lineItems.push({
                 price_data: {
                   currency: "mxn",
-                  product: sub.planes.stripe_product_id,
+                  product: enStripe.producto,
                   unit_amount: Math.round(sub.precio_usuario_extra * 100),
                   recurring: { interval: "month" as const },
                 },

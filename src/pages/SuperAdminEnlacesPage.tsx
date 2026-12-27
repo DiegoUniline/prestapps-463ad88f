@@ -11,6 +11,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { llamarFuncion } from "@/lib/funciones";
 import { $$, cn, fmtDateTime } from "@/lib/utils";
+import { copiarEnlace } from "./enlaces/copiar";
+import { PasarSuscripcion } from "./enlaces/PasarSuscripcion";
 
 interface Enlace { id: string; url: string; concepto: string; monto: number; creado: string; estado: "pagado" | "pendiente" | "cancelado" }
 const ESTADO = {
@@ -19,13 +21,12 @@ const ESTADO = {
   cancelado: { texto: "Cancelado", clase: "bg-muted text-muted-foreground" },
 };
 const CLAVE = ["admin-enlaces-pago"];
-const copiar = (url: string) => navigator.clipboard.writeText(url).then(() => toast.success("Enlace copiado"), () => toast.info(url, { duration: 15_000 }));
 const porWhatsApp = (e: Enlace) => `https://wa.me/?text=${encodeURIComponent(`${e.concepto}: ${$$(e.monto)}\nPaga aquí: ${e.url}`)}`;
 
 function Acciones({ e }: { e: Enlace }) {
   return (
     <>
-      <Button size="sm" variant="outline" className="h-10 md:h-9" onClick={() => copiar(e.url)}><Copy className="mr-1.5 h-4 w-4" />Copiar</Button>
+      <Button size="sm" variant="outline" className="h-10 md:h-9" onClick={() => copiarEnlace(e.url)}><Copy className="mr-1.5 h-4 w-4" />Copiar</Button>
       <Button size="sm" variant="outline" className="h-10 md:h-9" asChild><a href={porWhatsApp(e)} target="_blank" rel="noreferrer"><MessageCircle className="mr-1.5 h-4 w-4" />WhatsApp</a></Button>
     </>
   );
@@ -81,6 +82,8 @@ export default function SuperAdminEnlacesPage() {
         </CardContent>
       </Card>
 
+      <div className="space-y-4">
+      <PasarSuscripcion />
       <Card className="overflow-hidden">
         <CardHeader className="flex-row items-center justify-between space-y-0"><CardTitle className="text-base">Enlaces creados</CardTitle>
           <Button variant="ghost" size="icon" aria-label="Actualizar" disabled={lista.isFetching} onClick={() => void lista.refetch()}><RefreshCw className={cn("h-4 w-4", lista.isFetching && "animate-spin")} /></Button></CardHeader>
@@ -95,6 +98,7 @@ export default function SuperAdminEnlacesPage() {
               {e.estado === "pendiente" && <div className="flex w-full flex-wrap gap-2 xl:w-auto"><Acciones e={e} /><Button size="sm" variant="ghost" className="h-10 md:h-9" disabled={cancelar.isPending} onClick={() => setCancelando(e)}>Cancelar</Button></div>}
             </li>))}</ul>}
       </Card>
+      </div>
 
       <AlertDialog open={!!cancelando} onOpenChange={(v) => !v && setCancelando(null)}>
         <AlertDialogContent>
