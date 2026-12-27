@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 const APP = "6852662174", VERSION = "1.0.0", WEB = "https://finamec.com", IDIOMA = "es-MX";
 const FICHA = {
   subtitle: "Préstamos y cobranza",
-  keywords: "préstamos,cobranza,cobrador,crédito,ruta,cartera,pagos,cobros,abonos,caja,financiera,gota",
+  keywords: "préstamos,cobranza,cobrador,crédito,ruta,cartera,pagos,cobros,abonos,caja,financiera,recibos",
   promotionalText: "Tu ruta, tus cobros y tu cartera en el teléfono. Entra directo con Face ID y trabaja aunque no haya señal.",
   description: `FINAMEC es el sistema para empresas que administran sus propios préstamos y su cobranza.
 
@@ -78,7 +78,7 @@ let fallas = 0;
 const linea = (tipo, t, m) => console.log(`::${tipo} title=${t}::${String(m).replace(/[\r\n]+/g, " ").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "(correo)")}`);
 const hechos = [];
 async function paso(nombre, f) {
-  try { const r = await f(); hechos.push(r ? `${nombre} (${r})` : nombre); return true; } catch (e) { fallas++; linea("error", nombre, e.message); return false; }
+  try { const r = await f(); hechos.push(["string", "number"].includes(typeof r) ? `${nombre} (${r})` : nombre); return true; } catch (e) { fallas++; linea("error", nombre, e.message); return false; }
 }
 
 const app = (await api("GET", `apps/${APP}`)).data;
