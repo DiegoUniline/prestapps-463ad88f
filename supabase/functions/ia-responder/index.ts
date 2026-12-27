@@ -84,7 +84,11 @@ async function probar(req: Request, db: SupabaseClient, body: Record<string, unk
     nombre: cliente?.nombre_completo ?? yo?.nombre_completo ?? "", usuario_id: s.userId,
   });
   await anotar(db, s.empresaId, r, r.ok);
-  if (!r.ok) throw new AppError("El asistente no pudo contestar. Intenta de nuevo.", 502);
+  if (!r.ok) {
+    // La llave de Gemini es de la plataforma: solo su dueño ve el motivo técnico.
+    const dueno = r.falla ? (await s.db.rpc("is_super_admin")).data === true : false;
+    throw new AppError(dueno ? r.falla! : "El asistente no pudo contestar. Intenta de nuevo.", 502);
+  }
   return json({ texto: r.texto, pase: r.pase });
 }
 

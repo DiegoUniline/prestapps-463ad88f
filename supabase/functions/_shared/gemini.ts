@@ -19,6 +19,16 @@ interface Respuesta {
 }
 
 class Definitivo extends Error {}
+
+/** Lo que el administrador puede arreglar, en palabras simples. */
+export function motivoGemini(e: unknown): string | null {
+  const m = e instanceof Error ? e.message : "";
+  if (/respondió 429|\(402\)/.test(m)) return "Google no tiene saldo o cupo para tu clave de Gemini. Revisa la facturación del proyecto en Google AI Studio.";
+  if (/\((401|403)\)|API key/i.test(m)) return "Google no acepta la clave de Gemini. Revisa GEMINI_API_KEY en Supabase.";
+  if (/\(404\)/.test(m)) return "El modelo de Gemini no existe. Revísalo en Super Admin, Asistente IA.";
+  if (/Falta el secreto/.test(m)) return "Falta guardar GEMINI_API_KEY en Supabase.";
+  return null;
+}
 const entero = (v: unknown) => (typeof v === "number" && v > 0 ? Math.round(v) : 0);
 
 export function leerVuelta(datos: unknown): Vuelta {
@@ -56,7 +66,7 @@ export async function pedirGemini(modelo: string, p: Pedido, hacer: typeof fetch
       const datos = await r.json().catch(() => null);
       // Llave, crédito o pedido inválido: repetir no lo arregla.
       if ([400, 401, 402, 403, 404].includes(r.status)) throw new Definitivo(`Gemini rechazó el pedido (${r.status}): ${String(datos?.error?.message ?? "").slice(0, 200)}`);
-      if (!r.ok) throw new Error(`Gemini respondió ${r.status}`);
+      if (!r.ok) throw new Error(`Gemini respondió ${r.status}: ${String(datos?.error?.message ?? "").slice(0, 400)}`);
       return leerVuelta(datos);
     } catch (e) {
       if (e instanceof Definitivo || i === 2) throw e;

@@ -1,6 +1,6 @@
 // Asistente de WhatsApp. Solo consulta: todo dato sale de RPC que ya filtran por quién pregunta
 // (teléfono del cliente o usuario del equipo), así que el modelo no puede pedir datos de otra persona.
-import { type Contenido, type Herramienta, pedirGemini } from "./gemini.ts";
+import { type Contenido, type Herramienta, motivoGemini, pedirGemini } from "./gemini.ts";
 import type { SupabaseClient } from "./http.ts";
 
 export interface Turno {
@@ -20,6 +20,8 @@ export interface Respuesta {
   ok: boolean;
   texto: string;
   pase: { motivo: string; sugerencia: string } | null;
+  /** Por qué no contestó, si lo puede arreglar el dueño de la plataforma. */
+  falla?: string | null;
   /** Tokens: entrada nueva, leídos de caché y salida. */
   uso: [number, number, number];
 }
@@ -122,6 +124,7 @@ const MAX_CONSULTAS = 4;
 export async function responder(db: SupabaseClient, t: Turno, pedir = pedirGemini): Promise<Respuesta> {
   const uso: Respuesta["uso"] = [0, 0, 0];
   let pase: Respuesta["pase"] = null;
+  let falla: string | null = null;
   const contents: Contenido[] = [{ role: "user", parts: [{ text: pregunta(t) }] }];
 
   try {
@@ -157,6 +160,7 @@ export async function responder(db: SupabaseClient, t: Turno, pedir = pedirGemin
   } catch (e) {
     // Lo gastado y el pase a persona no se pierden aunque falle una vuelta.
     console.error("Asistente:", e instanceof Error ? e.message : e);
+    falla = motivoGemini(e);
   }
-  return { ok: false, texto: "", pase, uso };
+  return { ok: false, texto: "", pase, uso, falla };
 }
