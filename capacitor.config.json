@@ -1,0 +1,15 @@
+{
+  "appId": "com.uniline.finamec",
+  "appName": "FINAMEC",
+  "webDir": "dist-app",
+  "loggingBehavior": "debug",
+  "ios": {
+    "contentInset": "never",
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": []
+    }
+  }
+}

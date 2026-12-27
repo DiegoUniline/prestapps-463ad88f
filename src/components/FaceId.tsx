@@ -10,7 +10,8 @@ import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { supabase } from "@/integrations/supabase/client";
-import { abrirCandado, activarFaceId, desbloquear, nombreFace, pedirAlAbrir, preferirContrasena, quitarFaceId, useFaceId, type Recordada } from "@/lib/faceId";
+import { abrirCandado, activarFaceId, desbloquear, nombreFace, pedirAlAbrir, preferirContrasena, quitarFaceId, recordar, useFaceId, type Recordada } from "@/lib/faceId";
+import { puente } from "@/lib/puente";
 import { nombreEquipo } from "@/lib/sinConexion";
 import { cn, fmtDateTime } from "@/lib/utils";
 
@@ -132,7 +133,9 @@ export function FaceIdHoja() {
 function Ajustes() {
   const queryClient = useQueryClient();
   const recordada = useFaceId((s) => s.recordada);
+  const enApp = !!puente();
   const { data = [], isLoading } = useQuery({
+    enabled: !enApp,
     queryKey: ["llaves-acceso", recordada?.userId, recordada?.credencial],
     queryFn: async () => {
       const { data, error } = await supabase.auth.passkey.list();
@@ -153,6 +156,9 @@ function Ajustes() {
         <span>Pedirlo al abrir la app<span className="block text-xs text-muted-foreground">También después de 5 minutos sin usarla</span></span>
         <Switch checked={recordada.pedir} onCheckedChange={pedirAlAbrir} />
       </label>
+      {enApp && (
+        <Button type="button" variant="ghost" className="h-11 w-full text-destructive" onClick={() => { if (!confirm("La próxima vez entrarás con tu contraseña. ¿Quitar?")) return; recordar(null); void puente()?.sesion.acomodar(); toast.success("Quitado"); }}>Quitar de este iPhone</Button>
+      )}
       {isLoading && <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />}
       <ul className="divide-y divide-border/60">
         {data.map((l) => {

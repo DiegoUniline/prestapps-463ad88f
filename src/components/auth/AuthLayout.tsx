@@ -43,7 +43,7 @@ interface AuthLayoutProps {
 /** Marco de las pantallas sin sesión (entrar, registro y nueva contraseña). */
 export function AuthLayout({ saludo, resaltado, descripcion, titulo, subtitulo, children }: AuthLayoutProps) {
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[linear-gradient(155deg,hsl(343_90%_58%),hsl(343_86%_46%)_45%,hsl(343_92%_30%))]">
+    <div data-acceso className="min-h-screen flex items-center justify-center p-4 bg-[linear-gradient(155deg,hsl(343_90%_58%),hsl(343_86%_46%)_45%,hsl(343_92%_30%))]">
       <main className="w-full max-w-md md:max-w-4xl grid md:grid-cols-2 rounded-2xl overflow-hidden bg-card text-card-foreground shadow-2xl">
         <section className="hidden md:flex flex-col justify-between gap-10 p-10">
           <div className="space-y-4">

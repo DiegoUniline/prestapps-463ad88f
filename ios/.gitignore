@@ -1,0 +1,8 @@
+App/build
+App/output
+App/App/public
+DerivedData
+xcuserdata
+capacitor-cordova-ios-plugins
+App/App/capacitor.config.json
+App/App/config.xml

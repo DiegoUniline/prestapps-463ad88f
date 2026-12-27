@@ -27,7 +27,7 @@ export function AvisosEquipo() {
     <div className="border-t px-3 py-1.5 text-sm">
       <label className="flex min-h-11 items-center justify-between gap-3">
         <span>Recibir avisos con la app cerrada</span>
-        <Switch checked={activo} disabled={ocupado || !!NOTA[estado]} onCheckedChange={(si) => hacer(() => (si ? activarAvisos(user.id) : apagarAvisos()))} />
+        <Switch checked={activo} disabled={ocupado || !!NOTA[estado]} onCheckedChange={(si) => hacer(() => (si ? activarAvisos(user.id) : apagarAvisos(user.id)))} />
       </label>
       {NOTA[estado] && <p className="pb-1.5 text-xs text-muted-foreground">{NOTA[estado]}</p>}
       {activo && !cobrador && (

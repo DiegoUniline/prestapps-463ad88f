@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useEmpresa } from "@/contexts/EmpresaContext";
+import { puente } from "@/lib/puente";
 import { hoyNegocio } from "@/lib/fechaNegocio";
 import { llamarFuncion } from "@/lib/funciones";
 import { pedirWa, waDb } from "@/lib/mensajes";
@@ -89,7 +90,7 @@ export default function AsistenteTab() {
         <CardContent className="space-y-4">
           <ul className="grid gap-3 sm:grid-cols-2">{PUEDE.map(([k, t, d]) => <li key={k} className="rounded-xl border p-3"><b className="text-sm">{t}</b><p className="text-sm text-muted-foreground">{d}</p></li>)}</ul>
           <p className="text-sm text-muted-foreground">No aprueba préstamos, no perdona recargos y no cambia saldos.</p>
-          <p className="rounded-xl bg-muted p-4 text-center"><b className="text-xl">{$$(cfg?.precio ?? 690)}</b> al mes, con {cfg?.limite ?? 500} respuestas incluidas.<span className="mt-1 block text-sm text-muted-foreground">Para contratarlo, escríbele a FINAMEC.</span></p>
+          {!puente() && <p className="rounded-xl bg-muted p-4 text-center"><b className="text-xl">{$$(cfg?.precio ?? 690)}</b> al mes, con {cfg?.limite ?? 500} respuestas incluidas.<span className="mt-1 block text-sm text-muted-foreground">Para contratarlo, escríbele a FINAMEC.</span></p>}
         </CardContent>
       </Card>
     );

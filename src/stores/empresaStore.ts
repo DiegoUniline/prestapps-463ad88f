@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { supabase } from "@/integrations/supabase/client";
 import { cargarArranque } from "@/lib/arranque";
+import { alEntrar } from "@/lib/faceId";
 import { sesionGuardada } from "@/lib/sesion";
 import { setCurrencySymbol } from "@/lib/utils";
 
@@ -130,8 +131,9 @@ export const useEmpresaStore = create<EmpresaState>((set, get) => ({
       }
     });
 
-    const guardada = sesionGuardada();
-    if (guardada) void loadProfile(guardada.user.id);
+    const retomar = () => { const s = sesionGuardada(); if (s) void loadProfile(s.user.id); };
+    retomar();
+    alEntrar.add(retomar);
 
     supabase.auth.getSession().then(({ data }) => {
       const session = data.session ?? sesionGuardada();
@@ -139,7 +141,7 @@ export const useEmpresaStore = create<EmpresaState>((set, get) => ({
       else set({ loading: false });
     });
 
-    return () => subscription.unsubscribe();
+    return () => { alEntrar.delete(retomar); subscription.unsubscribe(); };
   },
 }));
 

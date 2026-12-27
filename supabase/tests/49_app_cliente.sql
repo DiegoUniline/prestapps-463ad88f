@@ -128,7 +128,7 @@ SELECT tests.eq(public.cobro_linea_aplicar(md5('cob1')::uuid)->>'repetido', 'tru
 SELECT tests.eq((SELECT count(*) FROM pagos g WHERE g.grupo_id = (SELECT pago_id FROM cobros_linea WHERE id = md5('cob1')::uuid)), 2::bigint, 'son dos pagos en un mismo recibo');
 SELECT tests.eq((SELECT sum(saldo_total) FROM amortizacion WHERE prestamo_id = md5('pre_a2')::uuid), 300::numeric, 'baja el segundo préstamo');
 SELECT tests.eq((SELECT sum(saldo_total) FROM amortizacion WHERE prestamo_id = tests.id('pre_a')), 600::numeric, 'y el primero');
-SELECT tests.eq((SELECT jsonb_array_length(public.cli_app(repeat('x', 64), 'inicio')->'pagos'->0->'partes')), 2, 'el cliente lo ve como un solo pago');
+SELECT tests.eq((SELECT jsonb_array_length(x->'partes') FROM jsonb_array_elements(public.cli_app(repeat('x', 64), 'inicio')->'pagos') x WHERE (x->>'monto')::numeric = 520), 2, 'el cliente lo ve como un solo pago');
 INSERT INTO cobros_linea (id, empresa_id, prestamo_id, monto, concepto, conexion_id, cobro_id, estado, reparto) SELECT md5('cob2')::uuid, tests.id('emp_a'), md5('pre_a2')::uuid, 350, 'Pago', 'S1', 'c2', 'pendiente', jsonb_build_array(jsonb_build_object('prestamo', md5('pre_a2')::uuid, 'monto', 350));
 SELECT tests.ok(NOT public.cobro_linea_cabe(md5('cob2')::uuid), 'un link que ya no cabe se detecta');
 SELECT tests.eq((public.cobro_linea_aplicar(md5('cob2')::uuid)->>'sobrante')::numeric, 50::numeric, 'si pagó de más se aplica lo que cabe');

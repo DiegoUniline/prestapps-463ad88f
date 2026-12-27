@@ -4,7 +4,8 @@ import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { cargarArranque, olvidarArranque } from "@/lib/arranque";
 import { bloquear, olvidarPin } from "@/lib/boveda";
-import { abrirCandado, cerrarCandado, marcarSalida } from "@/lib/faceId";
+import { abrirCandado, alEntrar, cerrarCandado, marcarSalida, useFaceId } from "@/lib/faceId";
+import { puente } from "@/lib/puente";
 import { olvidarSesion, sesionGuardada } from "@/lib/sesion";
 
 type AppRole = "admin" | "supervisor" | "cobrador";
@@ -63,12 +64,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   initialize: () => {
     // Sin señal la sesión no se puede renovar: se abre con la guardada en vez de pedir la contraseña.
-    const previa = sesionGuardada();
-    if (previa) {
+    const retomar = () => {
+      const previa = sesionGuardada();
+      if (!previa) return;
       set({ session: previa, user: previa.user, loading: false });
       void get().fetchRole(previa.user.id);
       get().resetInactivityTimer();
-    }
+    };
+    retomar();
+    // Si ya venció, aquí se renueva; si el servidor la rechaza, llega SIGNED_OUT y vuelve a la entrada.
+    const entrar = () => { retomar(); void supabase.auth.getSession(); };
+    alEntrar.add(entrar);
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, nueva) => {
         const session = nueva ?? (event === "SIGNED_OUT" ? null : sesionGuardada());
@@ -105,6 +111,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     events.forEach((e) => document.addEventListener(e, handler, { passive: true }));
 
     return () => {
+      alEntrar.delete(entrar);
       subscription.unsubscribe();
       events.forEach((e) => document.removeEventListener(e, handler));
       const timer = get().inactivityTimer;
@@ -122,6 +129,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (userId) await Promise.race([apagarAvisos().catch(() => {}), new Promise((ok) => setTimeout(ok, 3000))]);
     ponerInsignia(0);
     set({ session: null, user: null, role: "admin", roleLoading: false, cobradorId: null, rutaIds: [], inactivityTimer: null, _roleFetchedFor: null });
+    const app = puente();
+    if (app && userId && useFaceId.getState().recordada?.userId === userId) {
+      // Como en la app del banco: sale, y la siguiente vez entra con la cara.
+      await app.sesion.soltar().catch(() => {});
+      olvidarArranque();
+      abrirCandado();
+      return;
+    }
     try {
       // Solo este equipo: el valor de fábrica cierra la sesión en todos.
       await supabase.auth.signOut({ scope: "local" });

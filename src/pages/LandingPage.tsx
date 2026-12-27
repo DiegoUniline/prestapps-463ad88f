@@ -592,7 +592,7 @@ export default function LandingPage() {
           <div><a href="#inicio" className="landing-brand"><Logo blanco /></a><p>Control financiero y cobranza para negocios de préstamos.</p></div>
           <div><strong>Producto</strong><a href="#control">Centro de control</a><a href="#whatsapp">WhatsApp</a><a href="#agentes">Agentes de IA</a><a href="#modulos">Módulos</a><a href="#precios">Planes</a></div>
           <div><strong>Contacto</strong><a href="tel:3171035768">317 103 5768</a><a href="mailto:soporte@uniline.mx">soporte@uniline.mx</a><span>uniline.mx</span></div>
-          <div><strong>Acceso</strong><Link to="/login">Iniciar sesión</Link><Link to="/registro">Crear cuenta</Link></div>
+          <div><strong>Acceso</strong><Link to="/login">Iniciar sesión</Link><Link to="/registro">Crear cuenta</Link><Link to="/soporte">Ayuda</Link><Link to="/privacidad">Aviso de privacidad</Link><Link to="/terminos">Términos</Link></div>
         </div>
         <div className="landing-container landing-footer-bottom"><span>© {new Date().getFullYear()} {MARCA.nombre}</span><span>Desarrollado por Uniline — Innovación en la Nube</span></div>
       </footer>

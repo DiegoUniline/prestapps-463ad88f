@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Navigate, Link } from "react-router-dom";
+import { Navigate, Link, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { ScanFace } from "lucide-react";
 import { toast } from "sonner";
 import { MARCA } from "@/config/marca";
+import { origenPublico, puente } from "@/lib/puente";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { BotonFace, QuienEs } from "@/components/FaceId";
 import { abrirCandado, entrarConFaceId, nombreFace, recordar, salida, useFaceId } from "@/lib/faceId";
@@ -21,6 +22,7 @@ async function ofrecerGuardar(id: string, password: string) {
 
 export default function LoginPage() {
   const { user, loading: authLoading } = useAuth();
+  const { state } = useLocation();
   const { admite, recordada } = useFaceId();
   const [conContrasena, setConContrasena] = useState(salida.conContrasena);
   // Vale para esta visita: la siguiente vez que salga vuelve el saludo.
@@ -43,7 +45,9 @@ export default function LoginPage() {
 
   // Redirect if already logged in
   if (!authLoading && user) {
-    return <Navigate to="/dashboard" replace />;
+    // Un aviso o enlace abre su pantalla después de entrar; tras cerrar sesión puede ser otra persona.
+    const de = (state as { de?: string } | null)?.de;
+    return <Navigate to={de && !salida.reciente ? de : "/dashboard"} replace />;
   }
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -70,7 +74,7 @@ export default function LoginPage() {
     }
     setLoading(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: `${origenPublico()}/reset-password`,
     });
     if (error) {
       toast.error(error.message);
@@ -123,7 +127,7 @@ export default function LoginPage() {
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? "Cargando..." : esLogin ? "Entrar" : "Enviar enlace"}
         </Button>
-        {esLogin && admite && (
+        {esLogin && admite && (!puente() || recordada) && (
           <Button type="button" variant="outline" className="h-11 w-full gap-2" onClick={conFace}><ScanFace className="h-5 w-5" />Entrar con {nombreFace()}</Button>
         )}
       </form>
@@ -135,9 +139,13 @@ export default function LoginPage() {
       </div>
 
       <p className="text-center text-[13px] text-muted-foreground">
-        <Link to="/registro" className="hover:text-primary hover:underline">Regístrate gratis</Link>
-        {" · "}
-        <Link to="/landing" className="hover:text-primary hover:underline">Conoce {MARCA.nombre}</Link>
+        {puente() ? <Link to="/privacidad" className="hover:text-primary hover:underline">Aviso de privacidad</Link> : (
+          <>
+            <Link to="/registro" className="hover:text-primary hover:underline">Regístrate gratis</Link>
+            {" · "}
+            <Link to="/landing" className="hover:text-primary hover:underline">Conoce {MARCA.nombre}</Link>
+          </>
+        )}
       </p>
     </AuthLayout>
   );

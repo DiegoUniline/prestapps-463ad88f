@@ -1,7 +1,10 @@
+import { puente } from "@/lib/puente";
 import { esIos, estaInstalada } from "@/lib/pwa";
 
 /** Guarda un archivo. En la app instalada del iPhone, que no tiene descargas, abre la hoja de compartir. */
 export async function guardarArchivo(datos: Blob, nombre: string): Promise<void> {
+  const app = puente();
+  if (app) return app.compartir(datos, nombre);
   if (esIos && estaInstalada()) {
     const files = [new File([datos], nombre, { type: datos.type.split(";")[0] })];
     if (navigator.canShare?.({ files })) {

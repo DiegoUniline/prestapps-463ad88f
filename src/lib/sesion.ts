@@ -1,4 +1,5 @@
 import type { Session } from "@supabase/supabase-js";
+import { puente } from "@/lib/puente";
 
 const CLAVE = `sb-${new URL(import.meta.env.VITE_SUPABASE_URL || "http://local").hostname.split(".")[0]}-auth-token`;
 
@@ -8,7 +9,7 @@ const CLAVE = `sb-${new URL(import.meta.env.VITE_SUPABASE_URL || "http://local")
  */
 export function sesionGuardada(): Session | null {
   try {
-    const s = JSON.parse(localStorage.getItem(CLAVE) || "null") as Session | null;
+    const s = JSON.parse((puente()?.sesion ?? localStorage).getItem(CLAVE) || "null") as Session | null;
     return s?.user?.id && s.refresh_token ? s : null;
   } catch {
     return null;
@@ -16,5 +17,5 @@ export function sesionGuardada(): Session | null {
 }
 
 export function olvidarSesion() {
-  try { localStorage.removeItem(CLAVE); } catch { /* sin almacenamiento */ }
+  try { (puente()?.sesion ?? localStorage).removeItem(CLAVE); } catch { /* sin almacenamiento */ }
 }

@@ -5,10 +5,11 @@ import { Arranque } from "@/components/shared/Arranque";
 import { PantallaPin } from "@/components/PantallaPin";
 import { FaceIdHoja, PantallaFace } from "@/components/FaceId";
 import { useFaceId } from "@/lib/faceId";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 
 export default function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const user = useAuthStore((s) => s.user);
+  const { pathname, search } = useLocation();
   const loading = useAuthStore((s) => s.loading);
 
   const empresaLista = useEmpresaStore((s) => s.listaPara);
@@ -23,7 +24,7 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ de: pathname + search }} />;
   }
 
   if (boveda === "bloqueado") return <PantallaPin />;

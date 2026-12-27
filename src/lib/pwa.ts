@@ -1,11 +1,12 @@
 import { create } from "zustand";
 import { empujar } from "@/lib/cola";
+import { puente } from "@/lib/puente";
 
 interface InstalarEvento extends Event { prompt(): Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> }
 
 const ua = navigator.userAgent;
 export const esIos = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-export const estaInstalada = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+export const estaInstalada = () => !!puente() || matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 
 export const usePwa = create<{ nueva: boolean; evento: InstalarEvento | null; instalada: boolean }>(() => ({ nueva: false, evento: null, instalada: estaInstalada() }));
 
@@ -48,6 +49,8 @@ export async function instalar(): Promise<void> {
 
 /** Mensajes del service worker: abrir una pantalla, refrescar avisos o subir lo pendiente. */
 export function escucharSw(abrir: (url: string) => void): () => void {
+  const app = puente();
+  if (app) return app.avisos.alTocar(abrir);
   const alLlegar = (e: MessageEvent) => {
     if (e.data?.tipo === "abrir" && typeof e.data.url === "string") abrir(e.data.url);
     else if (e.data?.tipo === "avisos") window.dispatchEvent(new Event("app:avisos"));

@@ -14,6 +14,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import RoleGuard from "@/components/RoleGuard";
 import SuperAdminGuard from "@/components/SuperAdminGuard";
 import AppLayout from "@/components/AppLayout";
+import { PermisoIA } from "@/components/PermisoIA";
 import { iniciarCola } from "@/lib/cola";
 import { prepararAvisos } from "@/lib/avisos";
 import { escucharSw, pantallaNueva } from "@/lib/pwa";
@@ -96,6 +97,8 @@ const MiSuscripcionPage = lazyPage(() => import("@/pages/MiSuscripcionPage"));
 const SuperAdminWhatsAppPage = lazyPage(() => import("@/pages/SuperAdminWhatsAppPage"));
 const SuperAdminPage = lazyPage(() => import("@/pages/SuperAdminPage"));
 const SuperAdminHealthPage = lazyPage(() => import("@/pages/SuperAdminHealthPage"));
+const LegalPage = lazyPage(() => import("@/pages/LegalPage"));
+const CuentaPage = lazyPage(() => import("@/pages/CuentaPage"));
 const NotFound = lazyPage(() => import("@/pages/NotFound"));
 
 function LazyPage({ children }: { children: React.ReactNode }) {
@@ -194,11 +197,13 @@ const App = () => (
             <Route path="/landing" element={<LazyPage><LandingPage /></LazyPage>} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/registro" element={<LazyPage><RegisterPage /></LazyPage>} />
+            {["/privacidad", "/terminos", "/soporte"].map((r) => <Route key={r} path={r} element={<LazyPage><LegalPage /></LazyPage>} />)}
             <Route path="/r/:codigo" element={<LazyPage><ReciboPublicoPage /></LazyPage>} />
             <Route path="/o/:codigo" element={<LazyPage><OfertaPublicaPage /></LazyPage>} />
             <Route path="/reset-password" element={<LazyPage><ResetPasswordPage /></LazyPage>} />
             <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
               <Route path="/dashboard" element={<LazyPage><HomeRouter /></LazyPage>} />
+              <Route path="/cuenta" element={<LazyPage><CuentaPage /></LazyPage>} />
               <Route path="/cobranza" element={<RoleGuard allowed={["admin", "supervisor", "cobrador"]} module="cobranza"><LazyPage><CobranzaDiariaPage /></LazyPage></RoleGuard>} />
               <Route path="/cobranza/cliente/:id" element={<RoleGuard allowed={["admin", "supervisor", "cobrador"]} module="cobranza"><LazyPage><ClienteCobranzaDetallePage /></LazyPage></RoleGuard>} />
               <Route path="/mi-cobranza" element={<RoleGuard allowed={["admin", "supervisor", "cobrador"]} module="mi_cobranza"><LazyPage><CobradorViewPage /></LazyPage></RoleGuard>} />
@@ -211,7 +216,7 @@ const App = () => (
               <Route path="/solicitudes/nueva" element={<RoleGuard allowed={["admin", "supervisor", "cobrador"]} module="solicitudes" action="agregar"><LazyPage><SolicitudPrestamoPage /></LazyPage></RoleGuard>} />
               <Route path="/gastos" element={<RoleGuard allowed={["admin"]} module="gastos"><LazyPage><GastosPage /></LazyPage></RoleGuard>} />
 
-              <Route path="/mensajes" element={<RoleGuard allowed={["admin", "supervisor", "cobrador"]} module="mensajes"><LazyPage><MensajesPage /></LazyPage></RoleGuard>} />
+              <Route path="/mensajes" element={<RoleGuard allowed={["admin", "supervisor", "cobrador"]} module="mensajes"><PermisoIA><LazyPage><MensajesPage /></LazyPage></PermisoIA></RoleGuard>} />
               <Route path="/clientes" element={<RoleGuard allowed={["admin", "supervisor"]} module="clientes"><LazyPage><ClientesPage /></LazyPage></RoleGuard>} />
               <Route path="/clientes/:id" element={<RoleGuard allowed={["admin", "supervisor"]} module="clientes"><LazyPage><ClienteDetallePage /></LazyPage></RoleGuard>} />
               <Route path="/reportes" element={<RoleGuard allowed={["admin", "supervisor"]} module="reportes"><LazyPage><ReportesPage /></LazyPage></RoleGuard>} />
@@ -229,7 +234,7 @@ const App = () => (
               <Route path="/sa-whatsapp" element={<SuperAdminGuard><LazyPage><SuperAdminWhatsAppPage /></LazyPage></SuperAdminGuard>} />
               <Route path="/sa-health" element={<SuperAdminGuard><LazyPage><SuperAdminHealthPage /></LazyPage></SuperAdminGuard>} />
               <Route path="/sa-buro" element={<SuperAdminGuard><LazyPage><SuperAdminBuroPage /></LazyPage></SuperAdminGuard>} />
-              <Route path="/whatsapp" element={<RoleGuard allowed={["admin"]} module="whatsapp"><LazyPage><WhatsAppConfigPage /></LazyPage></RoleGuard>} />
+              <Route path="/whatsapp" element={<RoleGuard allowed={["admin"]} module="whatsapp"><PermisoIA><LazyPage><WhatsAppConfigPage /></LazyPage></PermisoIA></RoleGuard>} />
               <Route path="/crm" element={<RoleGuard allowed={["admin", "supervisor"]} module="crm"><LazyPage><CrmCobranzaPage /></LazyPage></RoleGuard>} />
               <Route path="/riesgo" element={<RoleGuard allowed={["admin", "supervisor"]} module="scoring"><LazyPage><RiesgoPage /></LazyPage></RoleGuard>} />
               <Route path="/scoring/:id" element={<RoleGuard allowed={["admin", "supervisor"]} module="scoring"><LazyPage><ScoringClientePage /></LazyPage></RoleGuard>} />

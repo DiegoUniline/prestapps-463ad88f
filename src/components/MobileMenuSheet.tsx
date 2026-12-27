@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/stores/authStore";
 import { isSuperAdmin } from "@/components/SuperAdminGuard";
 import {
-  Download, ScanFace,
+  CircleUser, Download, ScanFace,
   Menu, LayoutDashboard, ClipboardCheck, CreditCard, Users, Wallet,
   HandCoins, Bell, FileText, PieChart, CalendarCheck, CalendarCheck2, Settings, UserCheck,
   Building2, MessageSquare, Users2, Gauge, Star, Receipt, Percent,
@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { abrirFaceId } from "@/components/FaceId";
 import { nombreFace, useFaceId } from "@/lib/faceId";
 import { useInstalar } from "@/hooks/useInstalar";
+import { puente, seVeAqui } from "@/lib/puente";
 import { aplicarActualizacion, buscarActualizacion } from "@/lib/pwa";
 
 interface NavTab {
@@ -122,7 +123,7 @@ export function MobileMenuSheet({ role }: { role: string }) {
   const visibleSections = allMenuItems
     .map((s) => ({
       ...s,
-      items: s.items.filter((i) => i.roles.includes(role) && (!i.superAdminOnly || superAdmin) && (i.url !== "/mensajes" || verMensajes)),
+      items: s.items.filter((i) => i.roles.includes(role) && seVeAqui(i.url) && (!i.superAdminOnly || superAdmin) && (i.url !== "/mensajes" || verMensajes)),
     }))
     .filter((s) => s.items.length > 0);
 
@@ -192,12 +193,21 @@ export function MobileMenuSheet({ role }: { role: string }) {
                 </button>
               )}
               <button
-                onClick={() => { setOpen(false); void actualizar(); }}
+                onClick={() => { setOpen(false); navigate("/cuenta"); }}
                 className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors"
               >
-                <RefreshCw className="h-4 w-4 shrink-0" />
-                <span>Actualizar app</span>
+                <CircleUser className="h-4 w-4 shrink-0" />
+                <span>Mi cuenta</span>
               </button>
+              {!puente() && (
+                <button
+                  onClick={() => { setOpen(false); void actualizar(); }}
+                  className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors"
+                >
+                  <RefreshCw className="h-4 w-4 shrink-0" />
+                  <span>Actualizar app</span>
+                </button>
+              )}
               <button
                 onClick={() => { setOpen(false); signOut(); }}
                 className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm text-destructive hover:bg-destructive/10 transition-colors"

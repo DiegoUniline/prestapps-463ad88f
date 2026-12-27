@@ -268,7 +268,7 @@ export default function RegisterPage() {
           <Link to="/login" className="font-semibold text-primary hover:underline">Entrar</Link>
         </p>
         <p className="text-xs text-muted-foreground">
-          Al registrarte aceptas los términos de servicio y la política de privacidad.
+          Al registrarte aceptas los <Link to="/terminos" className="underline">términos de servicio</Link> y el <Link to="/privacidad" className="underline">aviso de privacidad</Link>.
         </p>
       </div>
     </AuthLayout>

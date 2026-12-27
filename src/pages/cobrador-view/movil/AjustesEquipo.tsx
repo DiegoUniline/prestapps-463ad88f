@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { FaceIdAjuste } from "@/components/FaceId";
 import { olvidarPin, useBoveda } from "@/lib/boveda";
 import { admiteImpresora, ajustesImpresora, conectarImpresora, guardarAjustes, imprimir } from "@/lib/impresora";
 import { escpos } from "@/lib/ticket";
+import { puente } from "@/lib/puente";
 import { errorMessage } from "@/lib/utils";
 import { Ficha } from "./piezas";
 
@@ -55,8 +57,9 @@ export function AjustesEquipo({ crearPin }: { crearPin: () => void }) {
               {ocupado && <Loader2 className="h-4 w-4 animate-spin" />}Conectar y probar
             </button>
           </>
-        ) : <p className="mt-0.5 text-[13px] text-muted-foreground">Este navegador no imprime por Bluetooth: el comprobante se comparte por WhatsApp o mensaje. Para imprimir, usa Chrome en Android.</p>}
+        ) : <p className="mt-0.5 text-[13px] text-muted-foreground">{puente() ? "El comprobante se comparte por WhatsApp, mensaje o AirPrint." : "Este navegador no imprime por Bluetooth: el comprobante se comparte por WhatsApp o mensaje. Para imprimir, usa Chrome en Android."}</p>}
       </section>
+      <Link to="/cuenta" className="flex min-h-12 items-center justify-between rounded-2xl border border-border/70 bg-card px-4 text-sm font-bold">Mi cuenta y privacidad<ChevronRight className="h-4 w-4 text-muted-foreground" /></Link>
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Logo } from "@/components/shared/Logo";
+import { Link } from "react-router-dom";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -65,9 +66,11 @@ export function TopBar() {
           {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
         </Button>
         <Badge variant="secondary" className="text-[10px] h-6 hidden md:flex">{roleLabel[role] || role}</Badge>
-        <Avatar className="h-8 w-8 border border-border/70">
-          <AvatarFallback className="bg-primary text-primary-foreground text-xs">{initials}</AvatarFallback>
-        </Avatar>
+        <Link to="/cuenta" aria-label="Mi cuenta" title="Mi cuenta">
+          <Avatar className="h-8 w-8 border border-border/70">
+            <AvatarFallback className="bg-primary text-primary-foreground text-xs">{initials}</AvatarFallback>
+          </Avatar>
+        </Link>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button variant="ghost" size="icon" className="hidden md:inline-flex" onClick={signOut}>

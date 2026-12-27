@@ -2,6 +2,7 @@ import { useVerMensajes } from "@/hooks/useWaPanel";
 import { useEffect, useMemo } from "react";
 import { Logo } from "@/components/shared/Logo";
 import { MARCA } from "@/config/marca";
+import { seVeAqui } from "@/lib/puente";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -164,7 +165,7 @@ export function AppSidebar() {
     .map((mod) => ({
       ...mod,
       items: (loading || permLoading) ? [] : mod.items.filter((item) => {
-        if (item.superAdminOnly && !superAdmin) return false;
+        if ((item.superAdminOnly && !superAdmin) || !seVeAqui(item.url)) return false;
         if (item.url === "/mensajes" && !verMensajes) return false;
         const roleAccess = item.roles.includes(role);
         const permissionAccess = item.permModule ? isAllowed(role, item.permModule, "ver") : false;

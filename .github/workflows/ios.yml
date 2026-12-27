@@ -1,0 +1,154 @@
+name: iPhone
+# En cada cambio compila y abre la app en un simulador. Solo sube a TestFlight si se lanza a mano o el commit dice [testflight].
+# Nunca la envía a revisión: eso se hace en App Store Connect.
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["ios/**", "src/nativo/**", "vite.app.config.ts", "capacitor.config.json", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  BUNDLE: com.uniline.finamec
+  TEAM: J2AW3GRD29
+  APPLE_APP: "6852662174"
+  VERSION: "1.0.0"
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: "22", cache: npm }
+      - run: npm ci
+      - run: npm run app:web
+      - uses: actions/upload-artifact@v4
+        with: { name: dist-app, path: dist-app/, retention-days: 1, if-no-files-found: error }
+
+  simulador:
+    needs: web
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: "22", cache: npm }
+      - uses: actions/download-artifact@v4
+        with: { name: dist-app, path: dist-app }
+      - name: Sincronizar con una prueba del teléfono dentro
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          node - <<'JS'
+          const fs = require('fs'), f = 'dist-app/index.html'
+          const prueba = `<script>setTimeout(async () => {
+            const r = { seguro: isSecureContext, cifrado: !!(window.crypto && crypto.subtle), base: !!window.indexedDB, microfono: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), pantalla: document.body.innerText.slice(0, 60).replace(/\\s+/g, ' ') }
+            try { const B = Capacitor.Plugins.Boveda; r.equipo = await B.disponible(); await B.guardar({ clave: 'prueba', valor: 'sí', protegido: false }); r.llavero = (await B.leer({ clave: 'prueba' })).valor; await B.borrar({ clave: 'prueba', protegido: false }); r.borrado = (await B.leer({ clave: 'prueba' })).valor } catch (e) { r.falla = String(e && e.message || e) }
+            console.log('PRUEBA ' + JSON.stringify(r))
+          }, 8000)</script>`
+          fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('</body>', prueba + '</body>'))
+          JS
+          npx cap sync ios
+          node -e "const c=require('./ios/App/App/capacitor.config.json'); if(c.appId!==process.env.BUNDLE || c.server?.url) process.exit(1)"
+      - name: Compilar
+        run: |
+          set -euo pipefail
+          runtime=$(xcrun simctl list runtimes available -j | python3 -c 'import json,sys; print([r["identifier"] for r in json.load(sys.stdin)["runtimes"] if ".iOS-" in r["identifier"]][-1])')
+          udid=$(xcrun simctl create FINAMEC com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro "$runtime")
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          # Firma local: sin ella el simulador no deja usar el llavero.
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/Derived" CODE_SIGN_IDENTITY=- build > "$RUNNER_TEMP/compilar.log" 2>&1 || {
+            grep -E 'error:' "$RUNNER_TEMP/compilar.log" | sort -u | head -8 | while read -r l; do echo "::error::$l"; done
+            tail -40 "$RUNNER_TEMP/compilar.log"; exit 1; }
+          grep -E 'App/App/.*warning:' "$RUNNER_TEMP/compilar.log" | sort -u || true
+          xcrun simctl bootstatus "$udid" -b
+      - name: Abrir, probar y tomar pantallas
+        run: |
+          set -euo pipefail
+          mkdir -p capturas
+          xcrun simctl spawn "$UDID" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
+          xcrun simctl spawn "$UDID" notifyutil -p com.apple.BiometricKit.enrollmentChanged
+          xcrun simctl status_bar "$UDID" override --time '9:41' --batteryState charged --batteryLevel 100
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/Derived/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl launch --console-pty "$UDID" "$BUNDLE" -AppleLanguages '(es-MX)' -AppleLocale es_MX > "$RUNNER_TEMP/app.log" 2>&1 &
+          sleep 2; xcrun simctl io "$UDID" screenshot capturas/0-abriendo.png
+          for i in $(seq 40); do grep -q 'PRUEBA {' "$RUNNER_TEMP/app.log" && break; sleep 2; done
+          xcrun simctl io "$UDID" screenshot capturas/1-entrar.png
+          xcrun simctl openurl "$UDID" "finamec://privacidad" || true
+          sleep 5; xcrun simctl io "$UDID" screenshot capturas/2-aviso.png
+          linea=$(grep -m1 -o 'PRUEBA {.*' "$RUNNER_TEMP/app.log" || true)
+          echo "::notice title=Prueba en el simulador::${linea:-sin respuesta}"
+          grep -iE 'error|fail' "$RUNNER_TEMP/app.log" | sort -u | head -15 || true
+          for v in '"seguro":true' '"cifrado":true' '"llavero":"sí"' '"borrado":null'; do grep -q "$v" <<< "$linea" || { echo "::error::No pasó $v"; exit 1; }; done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: capturas, path: capturas/, retention-days: 7, if-no-files-found: ignore }
+
+  testflight:
+    needs: simulador
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[testflight]')
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: "22", cache: npm }
+      - uses: actions/download-artifact@v4
+        with: { name: dist-app, path: dist-app }
+      - name: Firmar, comprobar y subir
+        env:
+          KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          ISSUER: ${{ secrets.APPLE_ISSUER_ID }}
+          PRIVATE_KEY: ${{ secrets.APPLE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          for n in KEY_ID ISSUER PRIVATE_KEY; do [[ -n "${!n}" ]] || { echo "::error::Falta el secreto APPLE_$n"; falta=1; }; done
+          [[ -z "${falta:-}" ]]
+          [[ "$KEY_ID" =~ ^[A-Z0-9]{10}$ ]] || { echo '::error::APPLE_KEY_ID debe tener 10 letras o números'; exit 1; }
+          umask 077
+          temp=$(mktemp -d); trap 'rm -rf "$temp"' EXIT
+          key="$temp/AuthKey_$KEY_ID.p8"
+          node - "$key" <<'JS'
+          let s = process.env.PRIVATE_KEY.trim().replace(/\\[rn]/g, '\n').replace(/["'\s\u200B]/g, '')
+          if (s.startsWith('LS0t')) s = Buffer.from(s, 'base64').toString().replace(/\s/g, '')
+          const cuerpo = s.replace(/^-+BEGINPRIVATEKEY-+/, '').replace(/-+ENDPRIVATEKEY-+$/, '')
+          try {
+            const k = require('node:crypto').createPrivateKey({ key: Buffer.from(cuerpo, 'base64'), format: 'der', type: 'pkcs8' })
+            require('node:fs').writeFileSync(process.argv[2], k.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 })
+          } catch { console.log('::error::APPLE_PRIVATE_KEY no es el archivo .p8 completo'); process.exit(1) }
+          JS
+          unset PRIVATE_KEY
+          npm ci --ignore-scripts
+          npx cap sync ios
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version); test "${sdk%%.*}" -ge 26
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          fallo() { grep -E 'error:' "$1" | sort -u | head -8 | while read -r l; do echo "::error::$l"; done; tail -40 "$1"; exit 1; }
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM" MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" "${auth[@]}" archive > "$RUNNER_TEMP/a.log" 2>&1 || fallo "$RUNNER_TEMP/a.log"
+          opts="$temp/opciones.plist"
+          plutil -create xml1 "$opts"
+          plutil -insert method -string app-store-connect "$opts"
+          plutil -insert destination -string export "$opts"
+          plutil -insert signingStyle -string automatic "$opts"
+          plutil -insert teamID -string "$TEAM" "$opts"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$opts"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportPath "$temp/salida" -exportOptionsPlist "$opts" "${auth[@]}" > "$RUNNER_TEMP/e.log" 2>&1 || fallo "$RUNNER_TEMP/e.log"
+          ipa=$(find "$temp/salida" -name '*.ipa' -print -quit)
+          ditto -x -k "$ipa" "$temp/abierta"
+          app=$(find "$temp/abierta/Payload" -maxdepth 1 -name '*.app' -print -quit)
+          codesign --verify --deep --strict "$app"
+          codesign -d --entitlements :- "$app" > "$temp/permisos.plist"
+          test "$(plutil -extract aps-environment raw "$temp/permisos.plist")" = production
+          test "$(plutil -extract application-identifier raw "$temp/permisos.plist")" = "$TEAM.$BUNDLE"
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = "$VERSION"
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$GITHUB_RUN_NUMBER"
+          API_PRIVATE_KEYS_DIR="$temp" xcrun altool --upload-app --type ios --file "$ipa" --apiKey "$KEY_ID" --apiIssuer "$ISSUER" > "$RUNNER_TEMP/s.log" 2>&1 || fallo "$RUNNER_TEMP/s.log"
+          echo "::notice title=TestFlight::Subida $VERSION ($GITHUB_RUN_NUMBER) a la app $APPLE_APP. No se envió a revisión."

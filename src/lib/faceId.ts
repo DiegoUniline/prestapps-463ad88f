@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { supabase } from "@/integrations/supabase/client";
+import { puente, type MotivoFace } from "@/lib/puente";
 
 /**
  * Entrar con la cara o la huella (llave de acceso / WebAuthn). La llave privada vive en el chip del teléfono y nunca sale:
@@ -22,7 +23,7 @@ const leer = (): Recordada | null => {
 };
 const VENTANA_MS = 5 * 60_000;
 // Propia y no la de pwa.ts: ese archivo depende de este y al arrancar todavía no existe.
-const instalada = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+const instalada = () => !!puente() || matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 /** Instalada: cada vez que se abre. En el navegador: otra pestaña o recargar no la vuelve a pedir. */
 const abiertoAntes = () => {
   try { return instalada() ? sessionStorage.getItem(ABIERTO) === "1" : Date.now() - Number(localStorage.getItem(ABIERTO) || 0) < VENTANA_MS; } catch { return true; }
@@ -35,9 +36,10 @@ export const useFaceId = create<Estado>(() => ({ admite: null, recordada: inicia
 export function recordar(r: Recordada | null) {
   try { if (r) localStorage.setItem(CLAVE, JSON.stringify(r)); else localStorage.removeItem(CLAVE); } catch { /* sin espacio: vale mientras la app siga abierta */ }
   useFaceId.setState({ recordada: r });
+  if (!r) void puente()?.face.olvidar().catch(() => {});
 }
 const cambiar = (c: Partial<Recordada>) => { const r = useFaceId.getState().recordada; if (r) recordar({ ...r, ...c }); };
-export const pedirAlAbrir = (pedir: boolean) => cambiar({ pedir });
+export const pedirAlAbrir = (pedir: boolean) => { cambiar({ pedir }); void puente()?.sesion.acomodar().catch(() => {}); };
 
 /** Al ocultar o cerrar la ventana: desde aquí cuentan los minutos. */
 export function marcarUso() {
@@ -64,13 +66,23 @@ const DOMINIO = /(^|\.)finamec\.com$|^localhost$/;
 const RP = () => (location.hostname === "localhost" ? "localhost" : "finamec.com");
 export async function revisarEquipo() {
   if (useFaceId.getState().admite != null) return;
+  const app = puente();
+  if (app) {
+    const d = await app.face.disponible().catch(() => null);
+    nombreEnApp = d?.nombre ?? null;
+    // En pausa o sin permiso sí existe: al usarla se explica qué hacer.
+    useFaceId.setState({ admite: !!d && d.motivo !== "sin_registrar" && d.motivo !== "fallo" });
+    return;
+  }
   const P = window.PublicKeyCredential;
   const admite = !!P && DOMINIO.test(location.hostname) && (await P.isUserVerifyingPlatformAuthenticatorAvailable?.().catch(() => false)) === true;
   useFaceId.setState({ admite });
 }
 
+let nombreEnApp: string | null = null;
 /** Como la conoce la persona en su equipo. */
 export function nombreFace(ua = navigator.userAgent, alto = Math.max(screen.width, screen.height), toques = navigator.maxTouchPoints): string {
+  if (nombreEnApp) return nombreEnApp;
   if (/iPhone/.test(ua)) return alto <= 736 ? "Touch ID" : "Face ID";
   if (/iPad/.test(ua) || (/Macintosh/.test(ua) && toques > 1)) return "Face ID o Touch ID";
   if (/Macintosh/.test(ua)) return "Touch ID";
@@ -95,6 +107,58 @@ const MENSAJES: Record<string, string> = {
 };
 const mensaje = (e: { code?: string }) => MENSAJES[e.code ?? ""] ?? FALLO;
 
+// ── App del teléfono: el llavero de iOS guarda la sesión y solo la entrega al reconocer la cara ──
+const EN_APP: Record<MotivoFace, (n: string) => string | null> = {
+  cancelada: () => null,
+  bloqueada: (n) => `${n} está en pausa por varios intentos. Bloquea tu iPhone y desbloquéalo con tu código.`,
+  sin_registrar: (n) => `Configura ${n} en Ajustes de tu iPhone.`,
+  sin_permiso: (n) => `Permite ${n} en Ajustes de tu iPhone, FINAMEC.`,
+  no_reconocida: () => "No te reconoció. Intenta otra vez.",
+  fallo: () => "No se pudo usar. Intenta otra vez.",
+};
+/** El PIN llega junto con la sesión: así la cara se pide una sola vez al abrir. */
+let pinLeido: { pin: string; hasta: number } | null = null;
+/** authStore y empresaStore abren aquí con la sesión que entregó el llavero, aun sin señal. */
+export const alEntrar = new Set<() => void>();
+
+async function abrirLlavero(): Promise<{ sesion: string | null } | { error: string | null }> {
+  const r = await puente()!.face.abrir();
+  if ("motivo" in r) return { error: EN_APP[r.motivo](nombreFace()) };
+  pinLeido = r.pin ? { pin: r.pin, hasta: Date.now() + 20_000 } : null;
+  return { sesion: r.sesion };
+}
+async function activarEnApp(quien: { userId: string; email: string; nombre: string }): Promise<Resultado> {
+  const app = puente()!;
+  const { motivo } = await app.face.disponible();
+  if (motivo) return { error: EN_APP[motivo](nombreFace()) };
+  recordar({ ...quien, credencial: "app", passkeyId: null, pedir: true });
+  try {
+    await app.sesion.acomodar();
+    const r = await abrirLlavero();
+    if ("sesion" in r && r.sesion) { abrirCandado(); return { error: null }; }
+    recordar(null);
+    await app.sesion.acomodar();
+    return "error" in r ? (r.error ? { error: r.error } : null) : { error: EN_APP.fallo(nombreFace()) };
+  } catch {
+    recordar(null);
+    await app.sesion.acomodar().catch(() => {});
+    return { error: "Tu iPhone necesita un código de desbloqueo para guardar tu entrada." };
+  }
+}
+async function entrarEnApp(): Promise<Resultado> {
+  const r = await abrirLlavero();
+  if ("error" in r) return r.error ? { error: r.error } : null;
+  if (!r.sesion) {
+    recordar(null);
+    try { localStorage.removeItem("finamec-face-despues"); } catch { /* sin almacenamiento */ }
+    return { error: `Entra una vez con tu contraseña para volver a activar ${nombreFace()}.` };
+  }
+  puente()!.sesion.setItem("app-auth-token", r.sesion);
+  abrirCandado();
+  alEntrar.forEach((f) => f());
+  return { error: null };
+}
+
 let enCurso: AbortController | null = null;
 const nuevoTurno = () => { enCurso?.abort(); enCurso = new AbortController(); return enCurso.signal; };
 
@@ -116,6 +180,7 @@ async function firmar(o: { reto: Uint8Array; rpId?: string; credencial?: string 
 
 /** La activa en este equipo para quien ya entró con su contraseña. */
 export async function activarFaceId(quien: { userId: string; email: string; nombre: string }, equipo: string): Promise<Resultado> {
+  if (puente()) return activarEnApp(quien);
   const { data, error } = await supabase.auth.passkey.startRegistration();
   if (error || !data) return { error: mensaje(error ?? {}) };
   const s = data.options as unknown as { challenge: string; rp: PublicKeyCredentialRpEntity; user: { id: string; name: string; displayName: string }; pubKeyCredParams: PublicKeyCredentialParameters[]; excludeCredentials?: { id: string }[] };
@@ -152,6 +217,7 @@ export async function activarFaceId(quien: { userId: string; email: string; nomb
 
 /** Inicia sesión de verdad: el servidor revisa la firma y entrega la sesión. */
 export async function entrarConFaceId(): Promise<Resultado> {
+  if (puente()) return entrarEnApp();
   const previa = useFaceId.getState().recordada;
   const { data, error } = await supabase.auth.passkey.startAuthentication();
   if (error || !data) return { error: mensaje(error ?? {}) };
@@ -185,6 +251,7 @@ export async function entrarConFaceId(): Promise<Resultado> {
 export async function desbloquear(prf = false): Promise<{ secreto: ArrayBuffer | null } | null> {
   const r = useFaceId.getState().recordada;
   if (!r) return null;
+  if (puente()) return "sesion" in (await abrirLlavero()) ? { secreto: null } : null;
   try {
     const c = await firmar({ reto: azar(), rpId: RP(), credencial: r.credencial, prf });
     if (c.id !== r.credencial) return null;
@@ -198,12 +265,14 @@ export async function desbloquear(prf = false): Promise<{ secreto: ArrayBuffer |
 
 // ── PIN de la ruta sin señal: que la cara también lo abra ──
 const llaveDe = (secreto: ArrayBuffer) => crypto.subtle.importKey("raw", secreto, "AES-GCM", false, ["encrypt", "decrypt"]);
-export const olvidarPinDeFace = () => { if (useFaceId.getState().recordada?.pin) cambiar({ pin: undefined }); };
+export const olvidarPinDeFace = () => { pinLeido = null; void puente()?.face.guardarPin(null).catch(() => {}); if (useFaceId.getState().recordada?.pin) cambiar({ pin: undefined }); };
 
 /** Después de escribir el PIN: pide la cara una vez y lo deja ligado. Si no se puede o no quiere, no insiste. */
 export async function ligarPin(userId: string, pin: string) {
   const r = useFaceId.getState().recordada;
   if (r?.userId !== userId || r.pin !== undefined || useFaceId.getState().admite === false) return;
+  const app = puente();
+  if (app) { await app.face.guardarPin(pin).then(() => cambiar({ pin: { iv: "", datos: "" } }), () => {}); return; }
   const d = await desbloquear(true);
   if (!d?.secreto) return cambiar({ pin: false });
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -213,6 +282,12 @@ export async function ligarPin(userId: string, pin: string) {
 export async function pinConFace(): Promise<string | null> {
   const p = useFaceId.getState().recordada?.pin;
   if (!p) return null;
+  if (puente()) {
+    if (!pinLeido || Date.now() > pinLeido.hasta) await abrirLlavero();
+    const leido = pinLeido?.pin ?? null;
+    pinLeido = null;
+    return leido;
+  }
   const d = await desbloquear(true);
   if (!d?.secreto) return null;
   try {
