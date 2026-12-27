@@ -1,5 +1,5 @@
 name: Ficha de App Store
-# Textos, capturas y TestFlight. Solo cuando el commit dice [ficha] o se lanza a mano; no usa Mac ni envía a revisión.
+# Textos, capturas y TestFlight. Solo cuando el commit dice [ficha] o se lanza a mano; no usa Mac. A revisión solo con [enviar].
 on:
   push:
     branches: ["claude/**"]
@@ -9,7 +9,7 @@ permissions:
 jobs:
   ficha:
     # [ficha] todo · [probador] TestFlight · [llave] y [video] para el video de la revisión.
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ficha]') || contains(github.event.head_commit.message, '[probador]') || contains(github.event.head_commit.message, '[llave]') || contains(github.event.head_commit.message, '[video]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ficha]') || contains(github.event.head_commit.message, '[probador]') || contains(github.event.head_commit.message, '[llave]') || contains(github.event.head_commit.message, '[video]') || contains(github.event.head_commit.message, '[enviar]')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -21,4 +21,4 @@ jobs:
           APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
           APPLE_PRIVATE_KEY: ${{ secrets.APPLE_PRIVATE_KEY }}
           PROBADOR: 625e946436a478391cd6e787c6dbf585f2d4fefc3ac62111c7405cb77c6f8190
-          SOLO: ${{ contains(github.event.head_commit.message, '[probador]') && 'TestFlight' || contains(github.event.head_commit.message, '[llave]') && 'llave' || contains(github.event.head_commit.message, '[video]') && 'video' || '' }}
+          SOLO: ${{ contains(github.event.head_commit.message, '[probador]') && 'TestFlight' || contains(github.event.head_commit.message, '[llave]') && 'llave' || contains(github.event.head_commit.message, '[video]') && 'video' || contains(github.event.head_commit.message, '[enviar]') && 'enviar' || '' }}

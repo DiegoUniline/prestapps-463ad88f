@@ -1,5 +1,5 @@
 // Llena la ficha de App Store Connect: textos, capturas, edades, precio, revisión y TestFlight. Se puede repetir.
-// No envía la app a revisión. Lo que falle se avisa y sigue con lo demás.
+// Solo la envía a revisión con el commit [enviar]. Lo que falle se avisa y sigue con lo demás.
 import { createDecipheriv, createHash, createPrivateKey, createPublicKey, diffieHellman, sign } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 
@@ -231,5 +231,21 @@ await paso("video", async () => {
   return `${Math.round(v.length / 1e6)} MB, ${e.state}; contraseña de prueba guardada`;
 });
 
-linea("notice", "Ficha", `Listo: ${hechos.join(", ")}. No se envió a revisión.`);
+// Solo con [enviar]. Al aprobarse no se publica sola: la versión es de salida manual.
+if (process.env.SOLO === "enviar") await paso("enviar", async () => {
+  const b = (await api("GET", `appStoreVersions/${version.id}/build`)).data;
+  if (!b || b.id !== build?.id) throw new Error("la versión no tiene la última compilación");
+  if (version.attributes.releaseType !== "MANUAL") throw new Error("la salida no es manual");
+  const d = (await api("GET", `appStoreVersions/${version.id}/appStoreReviewDetail`)).data;
+  if (!d.attributes.demoAccountName || !d.attributes.demoAccountPassword) throw new Error("falta la cuenta de prueba");
+  const abiertas = (await api("GET", `reviewSubmissions?filter[app]=${APP}&filter[platform]=IOS&limit=20`)).data;
+  if (abiertas.some((x) => ["WAITING_FOR_REVIEW", "IN_REVIEW"].includes(x.attributes.state))) return "ya estaba enviada";
+  const envio = abiertas.find((x) => x.attributes.state === "READY_FOR_REVIEW") ?? (await crear("reviewSubmissions", { platform: "IOS" }, { app: rel("apps", APP) })).data;
+  const items = (await api("GET", `reviewSubmissions/${envio.id}/items?limit=20`)).data;
+  if (!items.length) await crear("reviewSubmissionItems", undefined, { reviewSubmission: rel("reviewSubmissions", envio.id), appStoreVersion: rel("appStoreVersions", version.id) });
+  const fin = (await cambiar("reviewSubmissions", envio.id, { submitted: true })).data.attributes;
+  return `compilación ${b.attributes.version}, estado ${fin.state}`;
+});
+
+linea("notice", "Ficha", `Listo: ${hechos.join(", ")}.${process.env.SOLO === "enviar" ? "" : " No se envió a revisión."}`);
 process.exitCode = fallas ? 1 : 0;
