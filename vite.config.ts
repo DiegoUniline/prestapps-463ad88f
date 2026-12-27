@@ -79,6 +79,7 @@ export default defineConfig(() => ({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      "@wasm-audio-decoders/opus-ml": path.resolve(__dirname, "./src/lib/voz/sinRealce.ts"),
     },
   },
   build: {
