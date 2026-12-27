@@ -7,7 +7,7 @@ export function miniatura(url: string): string {
  * Convierte una foto a WebP (máx. `lado` px por lado). Safari no codifica WebP desde canvas,
  * así que ahí se usa un codificador WASM que solo se descarga cuando hace falta.
  */
-export async function comprimirImagen(file: File, lado = 1600, calidad = 0.6): Promise<Blob> {
+export async function comprimirImagen(file: File, lado = 1600, calidad = 0.6, tipo: "image/webp" | "image/jpeg" = "image/webp"): Promise<Blob> {
   const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
   const escala = Math.min(1, lado / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement("canvas");
@@ -19,9 +19,16 @@ export async function comprimirImagen(file: File, lado = 1600, calidad = 0.6): P
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   bmp.close();
-  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", calidad));
-  if (blob?.type === "image/webp") return blob;
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, tipo, calidad));
+  if (blob?.type === tipo) return blob;
   const { default: encode } = await import("@jsquash/webp/encode");
   const buf = await encode(ctx.getImageData(0, 0, canvas.width, canvas.height), { quality: calidad * 100 });
   return new Blob([buf], { type: "image/webp" });
 }
+
+export const aBase64 = async (b: Blob) => {
+  const bytes = new Uint8Array(await b.arrayBuffer());
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(s);
+};

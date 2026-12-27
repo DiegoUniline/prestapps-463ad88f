@@ -3,16 +3,18 @@ import { lazy, Suspense, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Building2, MessageSquare, Activity, Landmark } from "lucide-react";
+import { Building2, MessageSquare, Activity, Bot, Landmark } from "lucide-react";
 
 const EmpresasPage = lazy(() => import("@/pages/EmpresasPage"));
 const SuperAdminWhatsAppPage = lazy(() => import("@/pages/SuperAdminWhatsAppPage"));
+const SuperAdminAsistentePage = lazy(() => import("@/pages/SuperAdminAsistentePage"));
 const SuperAdminHealthPage = lazy(() => import("@/pages/SuperAdminHealthPage"));
 const SuperAdminBuroPage = lazy(() => import("@/pages/SuperAdminBuroPage"));
 
 const TABS = [
   { value: "empresas", label: "Empresas", icon: Building2 },
   { value: "whatsapp", label: "Notificaciones WA", icon: MessageSquare },
+  { value: "asistente", label: "Asistente IA", icon: Bot },
   { value: "health", label: "Estado", icon: Activity },
   { value: "circulo", label: "Círculo de Crédito", icon: Landmark },
 ] as const;
@@ -35,7 +37,7 @@ export default function SuperAdminPage() {
       />
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
-        <TabsList className="grid w-full max-w-2xl grid-cols-2 sm:grid-cols-4 h-auto">
+        <TabsList className="grid w-full max-w-4xl grid-cols-2 sm:grid-cols-5 h-auto">
           {TABS.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value} className="gap-2">
               <tab.icon className="h-4 w-4" />
@@ -53,6 +55,12 @@ export default function SuperAdminPage() {
         <TabsContent value="whatsapp" className="mt-4">
           <Suspense fallback={null}>
             <SuperAdminWhatsAppPage embedded />
+          </Suspense>
+        </TabsContent>
+
+        <TabsContent value="asistente" className="mt-4">
+          <Suspense fallback={null}>
+            <SuperAdminAsistentePage />
           </Suspense>
         </TabsContent>
 

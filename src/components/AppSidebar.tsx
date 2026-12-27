@@ -1,3 +1,4 @@
+import { useVerMensajes } from "@/hooks/useWaPanel";
 import { useEffect, useMemo } from "react";
 import { Logo } from "@/components/shared/Logo";
 import { MARCA } from "@/config/marca";
@@ -37,8 +38,7 @@ import {
   Users2, Gauge, Star, Receipt, Percent, MapPin, ClipboardList, BookOpen, Cog, BarChart3,
   FileInput, ShieldCheck, Bell, RefreshCw, PieChart, ScrollText, CalendarDays,
   ChevronRight, CheckCircle2, Clock, AlertTriangle, Send,
-  type LucideIcon,
-} from "lucide-react";
+  type LucideIcon, MessageCircle } from "lucide-react";
 
 interface NavItem {
   title: string;
@@ -85,6 +85,7 @@ const modules: NavModule[] = [
   {
     label: "Clientes y CRM",
     items: [
+      { title: "Mensajes", url: "/mensajes", icon: MessageCircle, roles: ["admin", "supervisor", "cobrador"], permModule: "mensajes" },
       { title: "Clientes", url: "/clientes", icon: Users, roles: ["admin", "supervisor"], permModule: "clientes" },
       { title: "CRM Cobranza", url: "/crm", icon: Users2, roles: ["admin", "supervisor"], permModule: "crm" },
       { title: "Riesgo", url: "/riesgo", icon: Gauge, roles: ["admin", "supervisor"], permModule: "scoring" },
@@ -156,12 +157,14 @@ export function AppSidebar() {
 
   const userEmail = useAuthStore((s) => s.user?.email);
   const superAdmin = isSuperAdmin(userEmail);
+  const verMensajes = useVerMensajes();
 
   const visibleModules = useMemo(() => modules
     .map((mod) => ({
       ...mod,
       items: (loading || permLoading) ? [] : mod.items.filter((item) => {
         if (item.superAdminOnly && !superAdmin) return false;
+        if (item.url === "/mensajes" && !verMensajes) return false;
         const roleAccess = item.roles.includes(role);
         const permissionAccess = item.permModule ? isAllowed(role, item.permModule, "ver") : false;
         if (!roleAccess && !permissionAccess) return false;
@@ -172,7 +175,7 @@ export function AppSidebar() {
       }),
     }))
     .filter((mod) => mod.items.length > 0),
-    [loading, permLoading, role, superAdmin, isAllowed]
+    [loading, permLoading, role, superAdmin, isAllowed, verMensajes]
   );
 
   return (

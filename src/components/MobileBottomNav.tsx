@@ -25,6 +25,8 @@ export function MobileBottomNav() {
 
   // Mi Cobranza has its own context-aware navigation.
   if (location.pathname.startsWith("/mi-cobranza")) return null;
+  // Un chat abierto ocupa toda la pantalla.
+  if (location.pathname === "/mensajes" && location.search.includes("c=")) return null;
 
   const ownerItems: MobileNavItem[] = [
     { label: "Inicio", path: "/dashboard", icon: Home, visible: true },

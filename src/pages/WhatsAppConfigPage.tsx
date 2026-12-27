@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Eye, EyeOff } from "lucide-react";
+import { Bot, Eye, EyeOff } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -25,7 +25,10 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { errorMessage, fmtDateTime } from "@/lib/utils";
 import { rpc } from "@/lib/supabaseQuery";
-import { HadesConexionCard } from "@/components/HadesConexionCard";
+import { useSearchParams } from "react-router-dom";
+import { useWaPanel } from "@/hooks/useWaPanel";
+import AsistenteTab from "./whatsapp/AsistenteTab";
+import { NumerosCard } from "./whatsapp/NumerosCard";
 import { procesarColaWhatsApp } from "@/lib/whatsappCola";
 import { useHadesConfig } from "@/hooks/useHadesConfig";
 
@@ -61,6 +64,8 @@ const TEMPLATE_TYPES = [
 ];
 
 export default function WhatsAppConfigPage() {
+  const [params, setParams] = useSearchParams();
+  const { data: panel } = useWaPanel();
   const { empresaId } = useEmpresa();
   const queryClient = useQueryClient();
 
@@ -350,9 +355,10 @@ export default function WhatsAppConfigPage() {
         </div>
       )}
 
-      <Tabs defaultValue="config" className="space-y-4">
+      <Tabs value={params.get("tab") ?? "config"} onValueChange={(t) => setParams({ tab: t }, { replace: true })} className="space-y-4">
         <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="config"><Settings className="h-3.5 w-3.5 mr-1.5" />Configuración</TabsTrigger>
+          <TabsTrigger value="asistente"><Bot className="h-3.5 w-3.5 mr-1.5" />Asistente</TabsTrigger>
           <TabsTrigger value="templates"><FileText className="h-3.5 w-3.5 mr-1.5" />Plantillas</TabsTrigger>
           <TabsTrigger value="send"><Send className="h-3.5 w-3.5 mr-1.5" />Envío Manual</TabsTrigger>
           <TabsTrigger value="log"><Clock className="h-3.5 w-3.5 mr-1.5" />Historial</TabsTrigger>
@@ -360,7 +366,7 @@ export default function WhatsAppConfigPage() {
 
         {/* ── CONFIG TAB ── */}
         <TabsContent value="config" className="space-y-4">
-          <HadesConexionCard canal="whatsapp" />
+          <NumerosCard conIa={!!panel?.ia} />
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{conHades ? "Opciones de envío" : "Conexión WhatsAPI"}</CardTitle>
@@ -497,6 +503,8 @@ export default function WhatsAppConfigPage() {
         </TabsContent>
 
         {/* ── TEMPLATES TAB ── */}
+        <TabsContent value="asistente"><AsistenteTab /></TabsContent>
+
         <TabsContent value="templates">
           <div className="space-y-4">
             {TEMPLATE_TYPES.map((tt) => {

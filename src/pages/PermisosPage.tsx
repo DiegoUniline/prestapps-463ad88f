@@ -94,7 +94,7 @@ export default function PermisosPage() {
   const groups = useMemo(() => [
     { label: "General", modules: ["dashboard"] },
     { label: "Operaciones", modules: ["cobranza", "mi_cobranza", "prestamos", "pagos", "promesas", "solicitudes"] },
-    { label: "Clientes y CRM", modules: ["clientes", "crm", "scoring", "mapa_gps"] },
+    { label: "Clientes y CRM", modules: ["mensajes", "clientes", "crm", "scoring", "mapa_gps"] },
     { label: "Finanzas", modules: ["cajas", "gastos", "comisiones", "liquidar_ruta", "reportes"] },
     { label: "Equipo", modules: ["cobradores", "rutas", "usuarios"] },
     { label: "Configuración", modules: ["empresas", "configuracion", "catalogos", "whatsapp", "permisos"] },

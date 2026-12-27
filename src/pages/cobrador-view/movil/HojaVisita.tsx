@@ -6,19 +6,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { useUbicacion } from "@/hooks/useUbicacion";
 import { hoyNegocio, sumarDias } from "@/lib/fechaNegocio";
-import { comprimirImagen } from "@/lib/imagen";
+import { aBase64, comprimirImagen } from "@/lib/imagen";
 import { capturar } from "@/lib/cola";
 import { repartirPromesa } from "@/lib/reparto";
 import { montoSugerido, MOTIVOS, type Parada } from "@/lib/ruta";
 import { errorMessage } from "@/lib/utils";
 import { Ficha, Hoja } from "./piezas";
-
-const aBase64 = async (b: Blob) => {
-  const bytes = new Uint8Array(await b.arrayBuffer());
-  let s = "";
-  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return btoa(s);
-};
 
 export function HojaVisita({ parada: p, cerrar }: { parada: Parada; cerrar: () => void }) {
   const { empresaId } = useEmpresa();

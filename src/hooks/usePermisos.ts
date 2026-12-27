@@ -11,7 +11,7 @@ export type PermisoModule =
   | "promesas" | "solicitudes" | "clientes" | "crm" | "scoring"
   | "mapa_gps" | "cajas" | "gastos" | "comisiones" | "liquidar_ruta"
   | "reportes" | "cobradores" | "rutas" | "usuarios" | "empresas"
-  | "configuracion" | "catalogos" | "whatsapp" | "permisos";
+  | "configuracion" | "catalogos" | "whatsapp" | "permisos" | "mensajes";
 
 export type PermisoAction =
   | "ver" | "agregar" | "editar" | "eliminar"
@@ -61,6 +61,7 @@ export const MODULE_DEFINITIONS: ModuleDef[] = [
       { key: "rechazar_solicitud", label: "Rechazar" },
     ],
   },
+  { key: "mensajes", label: "Mensajes de WhatsApp", actions: [{ key: "ver", label: "Ver" }, { key: "agregar", label: "Contestar" }, { key: "editar", label: "Editar respuestas rápidas" }] },
   { key: "clientes", label: "Clientes", actions: baseActions },
   { key: "crm", label: "CRM Cobranza", actions: [...baseActions] },
   { key: "scoring", label: "Lead Scoring", actions: viewOnly },
@@ -100,15 +101,15 @@ MODULE_DEFINITIONS.forEach((m) => {
   });
 });
 // Supervisor defaults
-["dashboard", "cobranza", "mi_cobranza", "prestamos", "pagos", "promesas", "solicitudes", "clientes", "crm", "scoring", "mapa_gps", "reportes"].forEach((mod) => {
+["dashboard", "cobranza", "mi_cobranza", "prestamos", "pagos", "promesas", "solicitudes", "clientes", "crm", "scoring", "mapa_gps", "reportes", "mensajes"].forEach((mod) => {
   ["ver", "agregar", "editar"].forEach((act) => {
     DEFAULTS[`supervisor:${mod}:${act}`] = true;
   });
 });
 // Cobrador defaults
-["dashboard", "cobranza", "mi_cobranza", "prestamos", "pagos", "promesas", "solicitudes"].forEach((mod) => {
+["dashboard", "cobranza", "mi_cobranza", "prestamos", "pagos", "promesas", "solicitudes", "mensajes"].forEach((mod) => {
   DEFAULTS[`cobrador:${mod}:ver`] = true;
-  if (["pagos", "promesas"].includes(mod)) {
+  if (["pagos", "promesas", "mensajes"].includes(mod)) {
     DEFAULTS[`cobrador:${mod}:agregar`] = true;
   }
 });

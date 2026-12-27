@@ -1,7 +1,7 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Building2, Receipt, FileText, CreditCard, CalendarCheck, Send, ShieldAlert } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
-import { HadesConexionCard } from "@/components/HadesConexionCard";
+import { StripeConexionCard } from "@/components/StripeConexionCard";
 import { PurgeDataSection } from "@/components/PurgeDataSection";
 import { DatosGeneralesTab } from "@/pages/configuracion-empresa/DatosGeneralesTab";
 import { TicketTab } from "@/pages/configuracion-empresa/TicketTab";
@@ -59,7 +59,7 @@ export default function ConfiguracionEmpresaPage() {
           <CorteSemanalTab />
         </TabsContent>
         <TabsContent value="stripe">
-          <HadesConexionCard canal="stripe" />
+          <StripeConexionCard />
         </TabsContent>
         <TabsContent value="peligro">
           <PurgeDataSection />

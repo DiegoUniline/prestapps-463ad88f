@@ -10,9 +10,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ArrowLeft, Pencil, Save, X, Trash2, MapPin, Loader2, User, Briefcase, Users, ShieldCheck, FileText, CreditCard, Upload, Camera, Building2, Landmark } from "lucide-react";
+import { ArrowLeft, Pencil, Save, X, Trash2, MapPin, Loader2, User, Briefcase, Users, ShieldCheck, FileText, CreditCard, Upload, Camera, Building2, Landmark, MessageCircle } from "lucide-react";
 import { useCliente, useCreateCliente, useUpdateCliente, useDeleteCliente } from "@/hooks/useClientes";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useWaPanel } from "@/hooks/useWaPanel";
+import { useCan } from "@/hooks/usePermisos";
+import { pedirWa } from "@/lib/mensajes";
 import { supabase } from "@/integrations/supabase/client";
 import { rpcSiguienteIdCliente } from "@/lib/rpcIntegridad";
 import { fetchAllRows } from "@/lib/supabaseQuery";
@@ -155,6 +158,10 @@ export default function ClienteDetallePage() {
   const createCliente = useCreateCliente();
   const updateCliente = useUpdateCliente();
   const deleteCliente = useDeleteCliente();
+  const { data: wa } = useWaPanel();
+  const puedeMensajes = useCan("mensajes", "agregar");
+  const chatear = puedeMensajes && !!wa?.numeros.length;
+  const abrirChat = useMutation({ mutationFn: () => pedirWa<string>("wa_abrir", { p_cliente: id }), onSuccess: (c) => navigate(`/mensajes?c=${c}`), onError: (e: Error) => toast.error(e.message) });
 
   const [editing, setEditing] = useState(isNew);
   const [form, setForm] = useState<ClienteInsert>(emptyForm);
@@ -349,6 +356,7 @@ export default function ClienteDetallePage() {
             </>
           ) : (
             <>
+              {chatear && cliente?.telefono && <Button variant="outline" size="sm" disabled={abrirChat.isPending} onClick={() => abrirChat.mutate()}><MessageCircle className="h-4 w-4 mr-1" />WhatsApp</Button>}
               <Button variant="outline" size="sm" onClick={() => setEditing(true)}><Pencil className="h-4 w-4 mr-1" />Editar</Button>
               <Button variant="outline" size="sm" onClick={handleDelete} className="text-destructive hover:text-destructive"><Trash2 className="h-4 w-4 mr-1" />Eliminar</Button>
             </>

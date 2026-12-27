@@ -1,3 +1,4 @@
+import { useVerMensajes } from "@/hooks/useWaPanel";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -14,8 +15,7 @@ import {
   HandCoins, Bell, FileText, PieChart, CalendarCheck, Settings, UserCheck,
   Building2, MessageSquare, Users2, Gauge, Star, Receipt, Percent,
   MapPin, ClipboardList, BookOpen, Cog, FileInput, ShieldCheck,
-  RefreshCw, ScrollText, Route, LogOut, Moon, Sun, Landmark, type LucideIcon,
-} from "lucide-react";
+  RefreshCw, ScrollText, Route, LogOut, Moon, Sun, Landmark, type LucideIcon, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useInstalar } from "@/hooks/useInstalar";
 import { aplicarActualizacion, buscarActualizacion } from "@/lib/pwa";
@@ -50,6 +50,7 @@ const allMenuItems: { section: string; items: NavTab[] }[] = [
   {
     section: "Clientes y CRM",
     items: [
+      { title: "Mensajes", url: "/mensajes", icon: MessageCircle, roles: ["admin", "supervisor", "cobrador"] },
       { title: "Clientes", url: "/clientes", icon: Users, roles: ["admin", "supervisor"] },
       { title: "CRM Cobranza", url: "/crm", icon: Users2, roles: ["admin", "supervisor"] },
       { title: "Riesgo", url: "/riesgo", icon: Gauge, roles: ["admin", "supervisor"] },
@@ -108,6 +109,7 @@ export function MobileMenuSheet({ role }: { role: string }) {
   const { theme, toggleTheme } = useTheme();
   const instalar = useInstalar();
 
+  const verMensajes = useVerMensajes();
   const superAdmin = isSuperAdmin(useAuthStore((s) => s.user?.email));
 
   const isActive = (path: string) =>
@@ -116,7 +118,7 @@ export function MobileMenuSheet({ role }: { role: string }) {
   const visibleSections = allMenuItems
     .map((s) => ({
       ...s,
-      items: s.items.filter((i) => i.roles.includes(role) && (!i.superAdminOnly || superAdmin)),
+      items: s.items.filter((i) => i.roles.includes(role) && (!i.superAdminOnly || superAdmin) && (i.url !== "/mensajes" || verMensajes)),
     }))
     .filter((s) => s.items.length > 0);
 
