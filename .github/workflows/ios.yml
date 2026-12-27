@@ -21,6 +21,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Revisar las llaves de Apple
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[testflight]')
+        env:
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          APPLE_PRIVATE_KEY: ${{ secrets.APPLE_PRIVATE_KEY }}
+        run: |
+          for n in APPLE_KEY_ID APPLE_ISSUER_ID APPLE_PRIVATE_KEY; do [[ -n "${!n}" ]] || { echo "::error::Falta el secreto $n"; falta=1; }; done
+          [[ -z "${falta:-}" ]]
       - uses: actions/checkout@v6
         with: { persist-credentials: false }
       - uses: actions/setup-node@v6
