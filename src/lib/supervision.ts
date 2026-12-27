@@ -11,8 +11,18 @@ export interface Integrante {
   caja: "abierta" | "cerrada" | "recibida" | null;
   sinSubir: number;
 }
+/** Un crédito que toca hoy: ya se atendió, prometió para hoy o antes, o debe. */
+export interface ParadaHoy {
+  id: string; clienteId: string | null; cliente: string; telefono: string | null; direccion: string | null; ruta: string | null; cobradorId: string | null;
+  lat: number | null; lng: number | null; /** La ubicación es de su último pago, no de su domicilio. */ aprox: boolean;
+  debe: number; vencidas: number; atraso: number; saldo: number;
+  promesa: { fecha: string; monto: number } | null; visita: { resultado: string; hora: string } | null; cobradoHoy: number; recuperado: number;
+}
 export interface SupervisionHoy {
   equipo: Integrante[];
+  recuperado: number;
+  paradas: ParadaHoy[];
+  serie: { dia: string; quien: string | null; monto: number }[];
   sinAsignar: { prestamos: number; saldo: number; debe: number; visitas: number; atendidos: number; promesas: number } | null;
   cobrado: number;
   puedeReasignar: boolean;
@@ -49,3 +59,52 @@ export function textoAviso(a: Pick<AvisoSupervision, "tipo" | "n">): { titulo: s
     default: return { titulo: "Cobro sin registrar", ayuda: "El dinero se recibió sin señal y el sistema no pudo aplicarlo. Regístralo o acláralo con el cobrador." };
   }
 }
+
+export type EstadoVisita = "pago" | "sinPago" | "falta";
+export interface ClienteHoy extends ParadaHoy { estado: EstadoVisita; creditos: number }
+
+/** Verde y ámbar se distinguen también con daltonismo; además cada estado lleva su símbolo. */
+export const ESTADOS: Record<EstadoVisita, { texto: string; color: string; signo: string }> = {
+  pago: { texto: "Abonaron", color: "#15803d", signo: "✓" },
+  sinPago: { texto: "No abonaron", color: "#f59e0b", signo: "✕" },
+  falta: { texto: "Faltan por visitar", color: "#9ca3af", signo: "" },
+};
+
+/** Un renglón por cliente: quien tiene varios créditos cuenta una sola vez. */
+export function clientesDeHoy(paradas: ParadaHoy[]): ClienteHoy[] {
+  const m = new Map<string, ParadaHoy[]>();
+  for (const p of paradas) { const k = p.clienteId ?? p.id; m.set(k, [...(m.get(k) ?? []), p]); }
+  return [...m.values()].map((l) => {
+    const suma = (k: "debe" | "saldo" | "vencidas" | "cobradoHoy" | "recuperado") => Math.round(l.reduce((s, p) => s + Number(p[k] ?? 0), 0) * 100) / 100;
+    const cobradoHoy = suma("cobradoHoy");
+    const visita = l.find((p) => p.visita)?.visita ?? null;
+    return {
+      ...l[0], creditos: l.length, debe: suma("debe"), saldo: suma("saldo"), vencidas: suma("vencidas"), cobradoHoy, recuperado: suma("recuperado"), visita,
+      atraso: Math.max(...l.map((p) => p.atraso)), promesa: l.find((p) => p.promesa)?.promesa ?? null,
+      estado: cobradoHoy > 0 ? "pago" : visita ? "sinPago" : "falta",
+    };
+  });
+}
+
+export function resumenDe(clientes: ClienteHoy[]) {
+  const n = { pago: 0, sinPago: 0, falta: 0 };
+  let porCobrar = 0, recuperado = 0;
+  for (const c of clientes) { n[c.estado]++; porCobrar += c.debe; recuperado += c.recuperado; }
+  const total = clientes.length, atendidos = n.pago + n.sinPago;
+  return { ...n, total, atendidos, porCobrar, recuperado, operatividad: total ? atendidos / total : 0, efectividad: atendidos ? n.pago / atendidos : 0 };
+}
+
+/** Los últimos 14 días, con cero donde no hubo cobro. */
+export function cobroPorDia(serie: SupervisionHoy["serie"], hoy: string, quien?: string | null) {
+  const m = new Map<string, number>();
+  for (const s of serie) if (!quien || s.quien === quien) m.set(s.dia, (m.get(s.dia) ?? 0) + Number(s.monto));
+  return Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(`${hoy}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 13 + i);
+    const dia = d.toISOString().slice(0, 10);
+    return { dia, monto: m.get(dia) ?? 0 };
+  });
+}
+
+export const iniciales = (nombre: string) => nombre.trim().split(/\s+/).slice(0, 2).map((x) => x[0]?.toUpperCase() ?? "").join("");
+export const horaCorta = (h: string) => new Date(h).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Mexico_City" });

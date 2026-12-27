@@ -53,6 +53,18 @@ SELECT tests.eq((pg_temp.fila('Cobrador A')->>'cobrado')::numeric, 115::numeric,
 SELECT tests.eq((pg_temp.fila('Cobrador A')->>'atendidos')::int, 1, 'cuenta la visita hecha');
 SELECT tests.eq((pg_temp.fila('Cobrador A')->>'tope')::numeric, 600::numeric, 'muestra el tope');
 SELECT tests.ok(pg_temp.fila('Cobrador A')->'punto'->>'lat' IN ('19.4', '19.5'), 'y el último punto');
+SELECT tests.eq((SELECT (x->>'cobradoHoy')::numeric FROM jsonb_array_elements(public.supervision_hoy()->'paradas') x WHERE x->>'id' = tests.id('pre_a')::text), 115::numeric, 'el cliente aparece con lo que abonó');
+SELECT tests.eq((public.supervision_hoy()->>'recuperado')::numeric, 115::numeric, 'lo cobrado cubrió cuotas de días anteriores');
+SELECT tests.eq((SELECT sum((x->>'monto')::numeric) FROM jsonb_array_elements(public.supervision_hoy()->'serie') x WHERE (x->>'dia')::date = (now() AT TIME ZONE 'America/Mexico_City')::date), 115::numeric, 'y suma en la gráfica del día');
+RESET ROLE;
+SAVEPOINT ubicacion;
+UPDATE public.clientes SET gps_lat = NULL, gps_lng = NULL WHERE id = tests.id('cli_a');
+SELECT tests.as_user(tests.id('sup_a'));
+SELECT tests.eq((SELECT x->>'aprox' FROM jsonb_array_elements(public.supervision_hoy()->'paradas') x WHERE x->>'id' = tests.id('pre_a')::text), 'true', 'sin domicilio ubicado usa donde pagó');
+ROLLBACK TO ubicacion;
+SELECT tests.as_user(tests.id('admin_b'));
+SELECT tests.eq((SELECT count(*) FROM jsonb_array_elements(public.supervision_hoy()->'paradas') x WHERE x->>'id' = tests.id('pre_a')::text), 0::bigint, 'otra empresa no ve a sus clientes');
+SELECT tests.as_user(tests.id('sup_a'));
 
 -- ── Avisos ──
 SELECT tests.eq((pg_temp.aviso('lejos')->>'n')::int, 1, 'avisa el cobro a 11 km del domicilio');

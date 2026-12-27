@@ -28,7 +28,7 @@ export function PrestamoSidebar({
       {/* Datos del Préstamo */}
       <div>
         <h3 className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">Datos del Préstamo</h3>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2 lg:grid-cols-1 2xl:grid-cols-2">
           <SidebarField full label="CLIENTE" value={
             cliente ? <Link to={`/clientes/${cliente.id}`} className="text-primary hover:underline font-medium">{cliente.nombre_completo}</Link> : "—"
           } />
@@ -56,7 +56,7 @@ export function PrestamoSidebar({
       {/* Configuración del Crédito */}
       <div>
         <h3 className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">Configuración del Crédito</h3>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2 lg:grid-cols-1 2xl:grid-cols-2">
           <SidebarField label="MODALIDAD" value={prestamo.modalidad === "fijo" ? "Interés Fijo" : "Saldos Insolutos"} />
           <SidebarField label="MONTO" value={$$(prestamo.monto_solicitado)} />
           <SidebarField label="CUOTAS" value={`${prestamo.num_cuotas} — ${prestamo.frecuencia}`} />
@@ -73,7 +73,7 @@ export function PrestamoSidebar({
       {/* Estado del Préstamo */}
       <div>
         <h3 className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">Estado del Préstamo</h3>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2 lg:grid-cols-1 2xl:grid-cols-2">
           <SidebarField label="ESTADO" value={
             <span className={cn("inline-flex items-center rounded-md px-2.5 py-0.5 text-[12px] font-medium", estadoBadge[estado])}>{estado}</span>
           } />

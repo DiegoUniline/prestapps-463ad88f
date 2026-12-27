@@ -45,7 +45,7 @@ export function PrestamoHeader({
   const canReestructurar = useCan("prestamos", "reestructurar");
   const canCancelar = useCan("prestamos", "cancelar_prestamo");
   return (
-    <div className="bg-card px-4 md:px-6 py-4 md:py-5 border-b border-border">
+    <div className="rounded-xl border bg-card px-4 py-4 md:px-6 md:py-5">
       {/* Breadcrumb */}
       <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground mb-2">
         <Link to="/prestamos" className="hover:text-foreground transition-colors">Préstamos</Link>

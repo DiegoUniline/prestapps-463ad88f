@@ -248,7 +248,7 @@ export default function PrestamoDetallePage() {
   };
 
   return (
-    <div>
+    <div className="space-y-4">
       {/* ── HEADER ────────────────────────────────────────────── */}
       <PrestamoHeader
         prestamo={prestamo}
@@ -296,7 +296,7 @@ export default function PrestamoDetallePage() {
         return (
           <Tabs value={tab} onValueChange={setTab}>
             {/* Mobile tab bar */}
-            <div className="lg:hidden border-b border-border px-3 py-2 bg-card">
+            <div className="lg:hidden mb-3 rounded-xl border bg-card px-3 py-2">
               <div className="overflow-x-auto -mx-1">
                 <TabsList className="min-w-max">
                   {[{ value: "amortizacion", label: "Cuotas" }, { value: "pagos", label: "Pagos" }, { value: "resumen", label: "Resumen" }, { value: "promesas", label: "Promesas" }, { value: "actividad", label: "Actividad" }].map((t) => (
@@ -306,14 +306,14 @@ export default function PrestamoDetallePage() {
               </div>
             </div>
 
-            <div className="flex flex-col lg:flex-row min-h-[400px] lg:min-h-[600px]">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
               {/* Desktop sidebar */}
-              <div className="hidden lg:block lg:w-[28%] bg-[hsl(210,20%,98%)] dark:bg-card border-r border-[hsl(220,14%,91%)] p-5">
+              <div className="hidden rounded-xl border bg-card p-5 lg:block lg:w-[28%] lg:shrink-0">
                 {sidebarContent}
               </div>
 
               {/* Content area */}
-              <div className="w-full lg:w-[72%] bg-card">
+              <div className="w-full min-w-0 overflow-hidden rounded-xl border bg-card lg:flex-1">
                 {/* Desktop tab bar */}
                 <div className="hidden lg:block border-b border-border px-5 py-2.5">
                   <TabsList>
@@ -324,7 +324,7 @@ export default function PrestamoDetallePage() {
                 </div>
 
                 {/* Mobile: Resumen tab */}
-                <TabsContent value="resumen" className="lg:hidden m-0 p-4 bg-[hsl(210,20%,98%)] dark:bg-card">
+                <TabsContent value="resumen" className="lg:hidden m-0 p-4">
                   {sidebarContent}
                 </TabsContent>
 
