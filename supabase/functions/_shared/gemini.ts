@@ -12,12 +12,17 @@ export interface Vuelta {
   uso: [number, number, number];
 }
 
+interface Respuesta {
+  candidates?: { finishReason?: string; content?: { parts?: Record<string, unknown>[] } }[];
+  promptFeedback?: { blockReason?: string };
+  usageMetadata?: Record<string, unknown>;
+}
+
 class Definitivo extends Error {}
 const entero = (v: unknown) => (typeof v === "number" && v > 0 ? Math.round(v) : 0);
 
 export function leerVuelta(datos: unknown): Vuelta {
-  // deno-lint-ignore no-explicit-any
-  const d = (datos ?? {}) as any;
+  const d = (datos ?? {}) as Respuesta;
   const c = d.candidates?.[0];
   const parts: Record<string, unknown>[] = Array.isArray(c?.content?.parts) ? c.content.parts : [];
   const llamadas: Vuelta["llamadas"] = [];
