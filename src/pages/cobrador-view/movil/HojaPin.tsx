@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { TecladoPin } from "@/components/PantallaPin";
 import { crearPin } from "@/lib/boveda";
+import { ligarPin } from "@/lib/faceId";
 import { useAuthStore } from "@/stores/authStore";
 import { Hoja } from "./piezas";
 
@@ -28,6 +29,7 @@ export function HojaPin({ cerrar }: { cerrar: () => void }) {
         }
         toast.success("Listo. Ya puedes abrir tu ruta sin señal");
         cerrar();
+        void ligarPin(userId!, pin);
       }} />
     </Hoja>
   );

@@ -3,7 +3,8 @@ import { create } from "zustand";
 import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { cargarArranque, olvidarArranque } from "@/lib/arranque";
-import { bloquear, olvidarPin, useBoveda } from "@/lib/boveda";
+import { bloquear, olvidarPin } from "@/lib/boveda";
+import { abrirCandado, cerrarCandado, marcarSalida } from "@/lib/faceId";
 import { olvidarSesion, sesionGuardada } from "@/lib/sesion";
 
 type AppRole = "admin" | "supervisor" | "cobrador";
@@ -112,6 +113,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signOut: async () => {
+    marcarSalida();
     const timer = get().inactivityTimer;
     if (timer) clearTimeout(timer);
     const userId = get().user?.id;
@@ -127,6 +129,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       // Already cleared state above
     }
     olvidarSesion();
+    abrirCandado();
   },
 
   fetchRole: async (userId: string) => {
@@ -166,7 +169,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     const timer = setTimeout(() => {
       // La sesión se recuerda hasta que la persona sale o le bloquean el equipo; quien tiene PIN lo vuelve a escribir.
-      if (get().user && useBoveda.getState().estado === "abierto") bloquear();
+      if (!get().user) return;
+      bloquear();
+      cerrarCandado();
     }, INACTIVITY_TIMEOUT);
     set({ inactivityTimer: timer });
   },

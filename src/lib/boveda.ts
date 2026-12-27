@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { olvidarPinDeFace } from "@/lib/faceId";
 
 /**
  * Almacén del equipo (IndexedDB). Lo pendiente de subir se cifra con una llave del equipo que no se puede
@@ -97,6 +98,7 @@ export async function prepararBoveda(userId: string | null) {
 }
 
 export async function crearPin(userId: string, pin: string) {
+  olvidarPinDeFace();
   const sal = crypto.getRandomValues(new Uint8Array(16));
   const llave = await llaveDePin(pin, sal);
   await borrar("kv", `ruta:${userId}`); // lo guardado con el PIN anterior ya no se puede leer
@@ -124,6 +126,7 @@ export async function probarPin(userId: string, pin: string): Promise<CryptoKey 
 
 /** Borra el PIN y la ruta guardada; lo pendiente de subir se conserva. */
 export async function olvidarPin(userId: string) {
+  olvidarPinDeFace();
   await borrar("kv", `pin:${userId}`, `ruta:${userId}`).catch(() => {});
   if (useBoveda.getState().userId === userId) useBoveda.setState({ llave: null, estado: "sin_pin" });
 }

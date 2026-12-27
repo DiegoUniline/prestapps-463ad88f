@@ -18,6 +18,7 @@ import { iniciarCola } from "@/lib/cola";
 import { prepararAvisos } from "@/lib/avisos";
 import { escucharSw, pantallaNueva } from "@/lib/pwa";
 import { iniciarPrecarga } from "@/lib/precargar";
+import { revisarEquipo } from "@/lib/faceId";
 import { iniciarSinConexion } from "@/lib/sinConexion";
 import { useEmpresaSwitchReset } from "@/hooks/useEmpresaSwitchReset";
 
@@ -151,6 +152,7 @@ function StoreInitializer() {
 
   useEffect(() => iniciarPrecarga(queryClient), []);
   useEffect(() => iniciarSinConexion(queryClient), []);
+  useEffect(() => void revisarEquipo(), []);
   useEffect(() => iniciarCola(queryClient), []);
 
   // Otro usuario en el mismo equipo no debe ver lo que quedó en memoria del anterior.

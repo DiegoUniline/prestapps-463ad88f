@@ -10,13 +10,15 @@ import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/stores/authStore";
 import { isSuperAdmin } from "@/components/SuperAdminGuard";
 import {
-  Download,
+  Download, ScanFace,
   Menu, LayoutDashboard, ClipboardCheck, CreditCard, Users, Wallet,
   HandCoins, Bell, FileText, PieChart, CalendarCheck, CalendarCheck2, Settings, UserCheck,
   Building2, MessageSquare, Users2, Gauge, Star, Receipt, Percent,
   MapPin, ClipboardList, BookOpen, Cog, FileInput, ShieldCheck,
   RefreshCw, ScrollText, Route, LogOut, Moon, Sun, Landmark, type LucideIcon, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
+import { abrirFaceId } from "@/components/FaceId";
+import { nombreFace, useFaceId } from "@/lib/faceId";
 import { useInstalar } from "@/hooks/useInstalar";
 import { aplicarActualizacion, buscarActualizacion } from "@/lib/pwa";
 
@@ -109,6 +111,7 @@ export function MobileMenuSheet({ role }: { role: string }) {
   const { signOut } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const instalar = useInstalar();
+  const face = useFaceId((s) => s.admite);
 
   const verMensajes = useVerMensajes();
   const superAdmin = isSuperAdmin(useAuthStore((s) => s.user?.email));
@@ -170,6 +173,15 @@ export function MobileMenuSheet({ role }: { role: string }) {
                 {theme === "light" ? <Moon className="h-4 w-4 shrink-0" /> : <Sun className="h-4 w-4 shrink-0" />}
                 <span>{theme === "light" ? "Modo oscuro" : "Modo claro"}</span>
               </button>
+              {face && (
+                <button
+                  onClick={() => { setOpen(false); abrirFaceId(); }}
+                  className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors"
+                >
+                  <ScanFace className="h-4 w-4 shrink-0" />
+                  <span>Entrar con {nombreFace()}</span>
+                </button>
+              )}
               {instalar && (
                 <button
                   onClick={() => { setOpen(false); instalar(); }}

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, ScanFace } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/shared/Logo";
 import { useAuth } from "@/contexts/AuthContext";
 import { LARGO_PIN } from "@/lib/boveda";
+import { ligarPin, nombreFace, pinConFace, preferirContrasena, useFaceId } from "@/lib/faceId";
 import { abrirConPin } from "@/lib/sinConexion";
 import { useAuthStore } from "@/stores/authStore";
 import { cn } from "@/lib/utils";
@@ -62,13 +63,21 @@ export function TecladoPin({ titulo, alCompletar }: { titulo: string; alCompleta
 export function PantallaPin() {
   const { signOut } = useAuth();
   const nombre = useAuthStore((s) => s.user?.email);
+  const userId = useAuthStore((s) => s.user?.id);
+  const conFace = useFaceId((s) => s.recordada?.userId === userId && !!s.recordada?.pin);
+  const face = useCallback(async () => {
+    const pin = await pinConFace();
+    if (pin) await abrirConPin(pin);
+  }, []);
+  // Se pide sola al abrir; si se cancela quedan el botón y el teclado.
+  useEffect(() => { if (conFace) void face(); }, [conFace, face]);
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-8 bg-background px-6 py-8">
       <Logo className="h-8 w-auto" />
       <div className="w-full">
         <TecladoPin titulo="Escribe tu PIN" alCompletar={async (pin) => {
           const r = await abrirConPin(pin);
-          if (r === true) return;
+          if (r === true) { if (userId) void ligarPin(userId, pin); return; }
           if (r === 0) {
             toast.error("Demasiados intentos. Entra con tu contraseña");
             await useAuthStore.getState().signOut();
@@ -76,9 +85,12 @@ export function PantallaPin() {
           }
           return `PIN incorrecto. ${r === 1 ? "Queda 1 intento" : `Quedan ${r} intentos`}`;
         }} />
+        {conFace && (
+          <button type="button" onClick={face} className="mx-auto mt-4 flex h-12 items-center gap-2 rounded-xl px-4 text-[15px] font-bold text-primary"><ScanFace className="h-5 w-5" />Usar {nombreFace()}</button>
+        )}
         <p className="mt-4 truncate text-center text-xs text-muted-foreground">{nombre}</p>
       </div>
-      <button type="button" onClick={signOut} className="h-11 px-4 text-[13px] font-semibold text-muted-foreground">Olvidé mi PIN, entrar con contraseña</button>
+      <button type="button" onClick={() => { preferirContrasena(); void signOut(); }} className="h-11 px-4 text-[13px] font-semibold text-muted-foreground">Olvidé mi PIN, entrar con contraseña</button>
     </div>
   );
 }

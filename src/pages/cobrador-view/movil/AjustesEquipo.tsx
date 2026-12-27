@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
+import { FaceIdAjuste } from "@/components/FaceId";
 import { olvidarPin, useBoveda } from "@/lib/boveda";
 import { admiteImpresora, ajustesImpresora, conectarImpresora, guardarAjustes, imprimir } from "@/lib/impresora";
 import { escpos } from "@/lib/ticket";
@@ -30,6 +31,7 @@ export function AjustesEquipo({ crearPin }: { crearPin: () => void }) {
 
   return (
     <>
+      <FaceIdAjuste />
       <section className="rounded-2xl border border-border/70 bg-card p-4">
         <h2 className="text-sm font-bold">Trabajar sin señal</h2>
         <p className="mt-0.5 text-[13px] text-muted-foreground">{estado === "abierto" ? "Tu ruta se guarda cifrada en este teléfono por 24 horas." : "Crea un PIN para guardar tu ruta y abrirla sin internet."}</p>

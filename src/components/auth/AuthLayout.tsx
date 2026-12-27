@@ -35,8 +35,8 @@ interface AuthLayoutProps {
   saludo: string;
   resaltado: string;
   descripcion: string;
-  titulo: string;
-  subtitulo: ReactNode;
+  titulo?: string;
+  subtitulo?: ReactNode;
   children: ReactNode;
 }
 
@@ -59,10 +59,12 @@ export function AuthLayout({ saludo, resaltado, descripcion, titulo, subtitulo, 
           <div className="flex justify-center">
             <Logo className="h-12 w-auto" />
           </div>
-          <div className="space-y-1">
-            <h2 className="text-base font-bold">{titulo}</h2>
-            <p className="text-sm text-muted-foreground">{subtitulo}</p>
-          </div>
+          {titulo && (
+            <div className="space-y-1">
+              <h2 className="text-base font-bold">{titulo}</h2>
+              <p className="text-sm text-muted-foreground">{subtitulo}</p>
+            </div>
+          )}
           {children}
         </section>
       </main>

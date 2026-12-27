@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { bloquear, cifrarJson, descifrarJson, esteEquipo, guardar, leer, olvidarPin, prepararBoveda, probarPin, useBoveda, type Cifrado } from "@/lib/boveda";
+import { abrirCandado, cerrarCandado, marcarUso, recordar } from "@/lib/faceId";
 import { useCola } from "@/lib/cola";
 import { rpc } from "@/lib/supabaseQuery";
 import { useAuthStore } from "@/stores/authStore";
@@ -42,10 +43,11 @@ export async function abrirConPin(pin: string): Promise<true | number> {
     }
   } catch { /* copia dañada: se vuelve a descargar */ }
   if (useBoveda.getState().userId === userId) useBoveda.setState({ llave, estado: "abierto" });
+  abrirCandado();
   return true;
 }
 
-function nombreEquipo() {
+export function nombreEquipo() {
   const ua = navigator.userAgent;
   const so = /iPhone|iPad/.exec(ua)?.[0] ?? (/Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "Mac" : "Otro equipo");
   const modelo = /Android [\d.]+; ([^;)]+)/.exec(ua)?.[1]?.replace(/ Build.*/, "");
@@ -64,6 +66,7 @@ async function latido(forzar = false) {
     });
     if (data !== true || useAuthStore.getState().user?.id !== user.id) return;
     await olvidarPin(user.id);
+    recordar(null);
     await signOut();
     toast.error("Este equipo fue bloqueado. Habla con tu administrador", { duration: 20000 });
   } catch { /* se intenta en la siguiente */ }
@@ -81,8 +84,8 @@ export function iniciarSinConexion(queryClient: QueryClient): () => void {
   if (!useAuthStore.getState().loading) usuario();
   let oculta = 0;
   const visible = () => {
-    if (document.visibilityState === "hidden") { oculta = Date.now(); void guardarCopia(); return; }
-    if (oculta && Date.now() - oculta > OCULTA_MS) bloquear();
+    if (document.visibilityState === "hidden") { oculta = Date.now(); marcarUso(); void guardarCopia(); return; }
+    if (oculta && Date.now() - oculta > OCULTA_MS) { bloquear(); cerrarCandado(); }
     oculta = 0;
     void latido();
   };
