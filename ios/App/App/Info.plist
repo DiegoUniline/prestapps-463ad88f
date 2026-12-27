@@ -47,6 +47,8 @@
 	<string>FINAMEC usa la cámara para tomar la foto de una visita, un recibo, un documento o una imagen que envías a tu cliente.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>FINAMEC usa Face ID para que entres a tu cuenta sin escribir tu contraseña.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>FINAMEC usa tu ubicación solo con la app abierta, al registrar un cobro o una visita y para mostrarte tu ruta en el mapa.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>FINAMEC usa tu ubicación al registrar un cobro o una visita y para mostrarte tu ruta en el mapa.</string>
 	<key>NSMicrophoneUsageDescription</key>
