@@ -1,7 +1,10 @@
 name: CI
 
+# Solo al publicar: en las ramas se prueba antes de subir, para no gastar minutos.
 on:
   push:
+    branches: [main]
+    paths-ignore: ["ios/**", "src/nativo/**", ".github/workflows/ios.yml", "**.md"]
   pull_request:
 
 concurrency:

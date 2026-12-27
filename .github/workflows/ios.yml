@@ -1,10 +1,9 @@
 name: iPhone
-# En cada cambio compila y abre la app en un simulador. Solo sube a TestFlight si se lanza a mano o el commit dice [testflight].
-# Nunca la envía a revisión: eso se hace en App Store Connect.
+# Gasta minutos de Mac, así que solo corre cuando se pide: el mensaje del commit dice [testflight] (firma y sube)
+# o [simulador] (compila y abre la app en un iPhone simulado). Nunca la envía a revisión: eso se hace en App Store Connect.
 on:
   push:
-    branches: [main, "claude/**"]
-    paths: ["ios/**", "src/nativo/**", "vite.app.config.ts", "capacitor.config.json", ".github/workflows/ios.yml"]
+    branches: ["claude/**"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,6 +17,7 @@ env:
   VERSION: "1.0.0"
 jobs:
   web:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[testflight]') || contains(github.event.head_commit.message, '[simulador]')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -41,6 +41,7 @@ jobs:
 
   simulador:
     needs: web
+    if: contains(github.event.head_commit.message, '[simulador]')
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -101,8 +102,9 @@ jobs:
         with: { name: capturas, path: capturas/, retention-days: 7, if-no-files-found: ignore }
 
   testflight:
-    needs: simulador
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[testflight]')
+    needs: [web, simulador]
+    # Si también se pidió el simulador, espera a que pase.
+    if: ${{ !cancelled() && needs.web.result == 'success' && needs.simulador.result != 'failure' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[testflight]')) }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
