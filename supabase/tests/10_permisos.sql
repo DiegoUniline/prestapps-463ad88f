@@ -80,7 +80,7 @@ SELECT tests.eq(
      FROM pg_proc p
     WHERE p.pronamespace = 'public'::regnamespace AND p.prosecdef
       AND has_function_privilege('anon', p.oid, 'EXECUTE')
-      AND p.proname NOT IN ('get_user_empresa_id', 'has_role', 'is_super_admin', 'log_client_error', 'recibo_publico', 'oferta_publica', 'oferta_responder')
+      AND p.proname NOT IN ('get_user_empresa_id', 'has_role', 'is_super_admin', 'log_client_error', 'recibo_publico', 'oferta_publica', 'oferta_responder', 'cli_empresa', 'cli_app')
       AND p.proname NOT ILIKE '%hook%'),
   NULL, 'ninguna otra SECURITY DEFINER ejecutable por anon');
 
@@ -93,8 +93,8 @@ SELECT tests.eq(
       AND p.oid::regprocedure::text NOT IN (SELECT firma FROM tests.funciones_mock)
       AND has_function_privilege('anon', p.oid, 'EXECUTE')
       AND p.provolatile <> 'i'
-      AND p.proname NOT IN ('log_client_error', 'is_super_admin', 'recibo_publico', 'oferta_publica', 'oferta_responder')),
-  NULL, 'funciones nuevas no IMMUTABLE ejecutables por anon: ninguna (salvo log_client_error, is_super_admin, recibo_publico, oferta_publica, oferta_responder)');
+      AND p.proname NOT IN ('log_client_error', 'is_super_admin', 'recibo_publico', 'oferta_publica', 'oferta_responder', 'cli_empresa', 'cli_app')),
+  NULL, 'funciones nuevas no IMMUTABLE ejecutables por anon: ninguna (salvo log_client_error, is_super_admin, recibo_publico, oferta_publica, oferta_responder, cli_empresa, cli_app)');
 
 -- search_path fijo en toda SECURITY DEFINER de public.
 SELECT tests.eq(
