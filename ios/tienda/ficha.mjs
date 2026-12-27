@@ -193,7 +193,7 @@ await paso("TestFlight", async () => {
     await crear("betaTesters", { email: dueno.username, firstName: dueno.firstName, lastName: dueno.lastName }, { betaGroups: { data: [{ type: "betaGroups", id: grupo.id }] } });
   }
   if (build) {
-    const l = (await api("GET", `builds/${build.id}/betaBuildLocalizations`)).data, a = { whatsNew: "Primera versión para iPhone. Entra con tu contraseña, activa Face ID, cierra la app y vuelve a abrirla: debe entrar directo." };
+    const l = (await api("GET", `builds/${build.id}/betaBuildLocalizations`)).data, a = { whatsNew: "Cobro de créditos en jurídico con aviso y aviso de privacidad con titular. Prueba un cobro, una visita y el mapa." };
     const x = l.find((y) => y.attributes.locale === IDIOMA) ?? l[0];
     if (x) await cambiar("betaBuildLocalizations", x.id, a); else await crear("betaBuildLocalizations", { ...a, locale: IDIOMA }, { build: rel("builds", build.id) });
   }
