@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { enviarPorHades, type ResultadoWa } from "../_shared/whatsapp-hades.ts";
+import { enviarProgramados } from "../_shared/programados.ts";
 import { clasificar, clasificarRed, MENSAJE_FALLO, type Fallo } from "../_shared/whatsapp-proxy.ts";
 import { type ReciboDatos, reciboTexto, type TicketConfig } from "../_shared/recibo-imagen.ts";
 import { cargarLogo, reciboPng } from "../_shared/recibo-png.ts";
@@ -171,6 +172,7 @@ Deno.serve(withCors(async (req) => {
           });
         }
       }
+      if (!empresaFiltro) await enviarProgramados(supabase).catch((e) => console.error("[programados]", errorMessage(e)));
       const resumen = await processQueue(supabase, supabaseUrl, empresaFiltro);
       return new Response(JSON.stringify({ success: true, ...resumen }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },

@@ -43,6 +43,10 @@ export interface MensajeWa {
   mediaUrl?: string | null;
   mediaTipo?: string | null;
   mediaNombre?: string | null;
+  /** Nota de voz ya subida a WhatsApp. */
+  vozId?: string | null;
+  /** Id de WhatsApp del mensaje que se está contestando. */
+  respondeA?: string | null;
   plantilla?: string | null;
   variables?: unknown[] | null;
 }
@@ -51,9 +55,12 @@ export interface MensajeWa {
 const variable = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim() || "-";
 
 export function cuerpoMensaje(conexionId: string, m: MensajeWa, ventanaAbierta: boolean, estados: Record<string, string>) {
-  const base = { conexion_id: conexionId, para: m.telefono };
+  const base = { conexion_id: conexionId, para: m.telefono, ...(ventanaAbierta && m.respondeA ? { responde_a: m.respondeA } : {}) };
   if (ventanaAbierta) {
+    if (m.vozId) return { ...base, mensaje: { type: "audio", audio: { id: m.vozId, voice: true } } };
     if (m.mediaUrl && m.mediaTipo === "image") return { ...base, imagen: m.mediaUrl, texto: m.texto };
+    if (m.mediaUrl && m.mediaTipo === "video") return { ...base, video: m.mediaUrl, texto: m.texto };
+    if (m.mediaUrl && m.mediaTipo === "audio") return { ...base, audio: m.mediaUrl };
     if (m.mediaUrl) return { ...base, documento: { url: m.mediaUrl, nombre: m.mediaNombre || "documento.pdf" }, texto: m.texto };
     return { ...base, texto: m.texto };
   }
@@ -94,6 +101,11 @@ export async function enviarPorHades(
     if (!(e instanceof HadesError)) throw e;
     return { success: false, error: e.message, permanente: !e.transitorio };
   }
+}
+
+/** Reacciona a un mensaje; vacío la quita. */
+export async function reaccionarPorHades(conexionId: string, telefono: string, externoId: string, emoji: string) {
+  await hades("/mensajes", { cuerpo: { conexion_id: conexionId, para: telefono, reaccion: { mensaje_id: externoId, emoji } }, clave: `finamec-reaccion-${crypto.randomUUID()}` });
 }
 
 /** Mismo formato para lo que se envía y lo que llega: 521… de México pasa a 52…. */

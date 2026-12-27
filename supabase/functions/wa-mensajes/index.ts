@@ -1,12 +1,14 @@
 // Bandeja de WhatsApp: lo que escribe una persona desde el sistema. Los permisos son los del usuario (RLS).
-//   { action: "enviar", conversacion_id, texto, archivo?: { nombre, tipo, datos(base64) }, clave }
+//   { action: "enviar", conversacion_id, texto, archivo?: { nombre, tipo, datos(base64) }, responde_a?: mensaje_id, clave }
+//   { action: "reaccionar", conversacion_id, mensaje_id, emoji }   emoji vacío quita la reacción
 //   { action: "contacto", conversacion_id }   plantilla para volver a escribirle a quien no ha escrito en 24 h
 //   { action: "archivo", mensaje_id }         → { url } temporal del archivo de un mensaje
 import { AppError, clienteServicio, exigirSesion, json, servir } from "../_shared/http.ts";
+import { hadesSubir, HadesError } from "../_shared/hades.ts";
 import { BUCKET, copiarMedio, extensionDe, mimeSeguro } from "../_shared/medios.ts";
-import { enviarPorHades, type MensajeWa, PLANTILLAS } from "../_shared/whatsapp-hades.ts";
+import { enviarPorHades, type MensajeWa, PLANTILLAS, reaccionarPorHades } from "../_shared/whatsapp-hades.ts";
 
-const MAX_ARCHIVO = 5 * 1024 * 1024;
+const MAX_ARCHIVO = 15 * 1024 * 1024;
 const VENTANA_MS = (24 * 60 - 10) * 60_000;
 
 servir(async (req) => {
@@ -24,7 +26,7 @@ servir(async (req) => {
     if (error) throw error;
     return json({ url: data.signedUrl });
   }
-  if (body.action !== "enviar" && body.action !== "contacto") throw new AppError("Acción desconocida");
+  if (!["enviar", "contacto", "reaccionar"].includes(body.action)) throw new AppError("Acción desconocida");
 
   const [{ data: c }, { data: puede }] = await Promise.all([
     sesion.db.from("wa_conversaciones").select("id, telefono, nombre, numero_id, ultimo_entrante_at").eq("id", body.conversacion_id).maybeSingle(),
@@ -36,8 +38,27 @@ servir(async (req) => {
   if (n.estado !== "activo") throw new AppError("Este número está desconectado de WhatsApp", 409);
 
   const abierta = !!c.ultimo_entrante_at && Date.now() - Date.parse(c.ultimo_entrante_at) < VENTANA_MS;
+  // El mensaje que se contesta o al que se reacciona, solo si es de este chat y WhatsApp lo conoce.
+  const pedido = body.action === "reaccionar" ? body.mensaje_id : body.responde_a;
+  let externo: string | null = null;
+  if (pedido) {
+    const { data: q } = await sesion.db.from("wa_mensajes").select("externo_id").eq("id", pedido).eq("conversacion_id", c.id).neq("direccion", "nota").maybeSingle();
+    if (q?.externo_id && !/^(local|prog|ia)-/.test(q.externo_id)) externo = q.externo_id;
+  }
+  if (body.action === "reaccionar") {
+    if (!externo) throw new AppError("No se puede reaccionar a este mensaje");
+    if (!abierta) throw new AppError("Pasaron 24 horas desde su último mensaje: WhatsApp ya no deja reaccionar", 409);
+    const emoji = String(body.emoji ?? "").slice(0, 16);
+    await reaccionarPorHades(n.conexion_id, c.telefono, externo, emoji).catch((e) => {
+      throw e instanceof HadesError ? new AppError(e.message, 502) : e;
+    });
+    const { error } = await db.rpc("wa_reaccion", { p_externo: externo, p_emoji: emoji, p_lado: "negocio" });
+    if (error) throw error;
+    return json({ ok: true });
+  }
+
   const clave = typeof body.clave === "string" && /^[\w-]{8,64}$/.test(body.clave) ? body.clave : crypto.randomUUID();
-  const m: MensajeWa = { telefono: c.telefono, texto: String(body.texto ?? "").trim().slice(0, 4000) };
+  const m: MensajeWa = { telefono: c.telefono, texto: String(body.texto ?? "").trim().slice(0, 4000), respondeA: externo };
   let archivo: Record<string, unknown> | null = null;
   let tipo = "texto";
 
@@ -50,19 +71,28 @@ servir(async (req) => {
     if (!abierta) throw new AppError("No te ha escrito en las últimas 24 horas. Mándale la plantilla para reabrir el chat.", 409);
     if (body.archivo?.datos) {
       const datos = Uint8Array.from(atob(String(body.archivo.datos)), (x) => x.charCodeAt(0));
-      if (datos.length > MAX_ARCHIVO) throw new AppError("El archivo pesa más de 5 MB");
+      if (datos.length > MAX_ARCHIVO) throw new AppError("El archivo pesa más de 15 MB");
       const mime = mimeSeguro(body.archivo.tipo);
       if (mime === "application/octet-stream") throw new AppError("Ese tipo de archivo no se puede mandar");
       const nombre = String(body.archivo.nombre ?? "archivo").replace(/[^\p{L}\p{N}._ -]+/gu, "_").slice(0, 80);
       const ruta = `${sesion.empresaId}/${c.id}/${clave}.${extensionDe(mime)}`;
       const { error } = await db.storage.from(BUCKET).upload(ruta, datos, { contentType: mime, upsert: true });
       if (error) throw error;
-      const { data: firmada, error: e2 } = await db.storage.from(BUCKET).createSignedUrl(ruta, 3600);
-      if (e2) throw e2;
-      const imagen = mime === "image/jpeg" || mime === "image/png";
-      Object.assign(m, { mediaUrl: firmada.signedUrl, mediaTipo: imagen ? "image" : "file", mediaNombre: nombre });
       archivo = { ruta, mime, nombre };
-      tipo = imagen ? "imagen" : "documento";
+      if (mime === "audio/ogg") {
+        tipo = "audio";
+        m.texto = "";
+        m.vozId = await hadesSubir(n.conexion_id, datos, nombre, mime).catch((e) => {
+          throw e instanceof HadesError ? new AppError(e.message, 502) : e;
+        });
+      } else {
+        const { data: firmada, error: e2 } = await db.storage.from(BUCKET).createSignedUrl(ruta, 3600);
+        if (e2) throw e2;
+        const t = mime === "image/jpeg" || mime === "image/png" ? "image" : mime === "video/mp4" ? "video" : mime.startsWith("audio/") ? "audio" : "file";
+        tipo = { image: "imagen", video: "video", audio: "audio", file: "documento" }[t];
+        if (t === "audio") m.texto = "";
+        Object.assign(m, { mediaUrl: firmada.signedUrl, mediaTipo: t, mediaNombre: nombre });
+      }
     } else if (!m.texto) throw new AppError("Escribe un mensaje");
   }
 
@@ -70,7 +100,7 @@ servir(async (req) => {
   if (!r.success) throw new AppError(r.error || "WhatsApp no aceptó el mensaje", 502);
   const { data: guardado, error } = await db.rpc("wa_guardar_mensaje", { p: {
     numero_id: n.id, telefono: c.telefono, direccion: "saliente", origen: "persona", enviado_por: sesion.userId,
-    externo_id: r.mensajeId ?? `local-${clave}`, tipo, texto: m.texto, archivo,
+    externo_id: r.mensajeId ?? `local-${clave}`, responde_a: externo, tipo, texto: m.texto, archivo,
   } });
   if (error) throw error;
   return json(guardado);

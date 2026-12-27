@@ -61,7 +61,7 @@ export const MODULE_DEFINITIONS: ModuleDef[] = [
       { key: "rechazar_solicitud", label: "Rechazar" },
     ],
   },
-  { key: "mensajes", label: "Mensajes de WhatsApp", actions: [{ key: "ver", label: "Ver" }, { key: "agregar", label: "Contestar" }, { key: "editar", label: "Editar respuestas rápidas" }] },
+  { key: "mensajes", label: "Mensajes de WhatsApp", actions: [{ key: "ver", label: "Ver" }, { key: "agregar", label: "Contestar" }, { key: "editar", label: "Editar respuestas rápidas y etiquetas" }, { key: "eliminar", label: "Eliminar mensajes" }] },
   { key: "clientes", label: "Clientes", actions: baseActions },
   { key: "crm", label: "CRM Cobranza", actions: [...baseActions] },
   { key: "scoring", label: "Lead Scoring", actions: viewOnly },

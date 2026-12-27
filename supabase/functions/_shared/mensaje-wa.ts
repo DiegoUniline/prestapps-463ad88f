@@ -10,6 +10,11 @@ export interface MensajeMeta {
   location?: { latitude?: number; longitude?: number; name?: string; address?: string };
   button?: { text?: string };
   interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } };
+  /** Mensaje que está contestando. */
+  context?: { id?: string };
+  reaction?: { message_id?: string; emoji?: string };
+  revoke?: { original_message_id?: string };
+  edit?: { original_message_id?: string; message?: MensajeMeta };
   contacts?: { name?: { formatted_name?: string }; phones?: { phone?: string }[] }[];
 }
 export interface MensajeLeido {
@@ -21,6 +26,18 @@ export interface MensajeLeido {
 const TIPOS = { image: "imagen", audio: "audio", video: "video", document: "documento", sticker: "sticker" } as const;
 // Ediciones, reacciones y avisos internos: no son un mensaje nuevo.
 const IGNORAR = ["edit", "edited", "revoke", "revoked", "reaction", "system", "ephemeral", "protocol"];
+
+/** Reacciones, borrados y correcciones: cambian un mensaje que ya existe. texto null = lo borró. */
+export function leerCambio(m: MensajeMeta): { externo: string; emoji: string } | { externo: string; texto: string | null } | null {
+  if (m.type === "reaction" && m.reaction?.message_id) return { externo: m.reaction.message_id, emoji: m.reaction.emoji ?? "" };
+  if (m.type === "revoke" && m.revoke?.original_message_id) return { externo: m.revoke.original_message_id, texto: null };
+  if (m.type === "edit" && m.edit?.original_message_id) {
+    const n = m.edit.message;
+    const texto = n?.text?.body ?? n?.image?.caption ?? n?.video?.caption ?? n?.document?.caption;
+    return texto ? { externo: m.edit.original_message_id, texto } : null;
+  }
+  return null;
+}
 
 export function leerMensaje(m: MensajeMeta): MensajeLeido | null {
   const t = m.type ?? "text";

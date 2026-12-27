@@ -80,6 +80,23 @@ export async function hades<T>(ruta: string, o: Opciones = {}): Promise<T> {
   }
 }
 
+/** Sube un archivo a WhatsApp y devuelve su id. Las notas de voz solo salen bien así, no con un enlace. */
+export async function hadesSubir(conexionId: string, datos: Uint8Array, nombre: string, tipo: string): Promise<string> {
+  const base = (Deno.env.get("HADES_BASE_URL") || "https://api.hades.mx/v1").replace(/\/+$/, "");
+  const form = new FormData();
+  form.set("conexion_id", conexionId);
+  form.set("archivo", new File([datos as BlobPart], nombre, { type: tipo }));
+  const res = await fetch(`${base}/medios`, {
+    method: "POST", headers: { Authorization: `Bearer ${Deno.env.get("HADES_API_KEY") ?? ""}` }, body: form, signal: AbortSignal.timeout(60_000),
+  });
+  const j = await res.json().catch(() => null) as { data?: { medio_id?: string }; error?: { codigo?: string; mensaje?: string } } | null;
+  const id = String(j?.data?.medio_id ?? "");
+  if (!res.ok || !/^\d{5,25}$/.test(id)) {
+    throw new HadesError(j?.error?.mensaje || "WhatsApp no aceptó la nota de voz", res.status, j?.error?.codigo ?? null, res.status >= 500 || res.status === 429);
+  }
+  return id;
+}
+
 /** Archivo de un mensaje recibido. Meta lo borra a los pocos días. */
 export async function hadesMedio(id: string, conexionId: string): Promise<{ datos: Uint8Array; tipo: string }> {
   const base = (Deno.env.get("HADES_BASE_URL") || "https://api.hades.mx/v1").replace(/\/+$/, "");

@@ -4,7 +4,7 @@ import { firmaValida } from "../_shared/hades.ts";
 import { sincronizar } from "../_shared/hades-empresa.ts";
 import { type CobroLinea, revisar, verificarCobro } from "../_shared/cobros.ts";
 import { AppError, clienteServicio, despues, json, llamarFuncion, procesarCola, servir, type SupabaseClient } from "../_shared/http.ts";
-import { leerMensaje, type MensajeMeta } from "../_shared/mensaje-wa.ts";
+import { leerCambio, leerMensaje, type MensajeMeta } from "../_shared/mensaje-wa.ts";
 import { copiarMedio } from "../_shared/medios.ts";
 
 interface Evento {
@@ -58,13 +58,21 @@ async function pago(db: SupabaseClient, e: Evento) {
 async function mensaje(db: SupabaseClient, e: Evento) {
   const d = e.datos ?? {};
   const entra = e.tipo === "mensaje.recibido";
+  const cambio = leerCambio(d.mensaje ?? {});
+  if (cambio) {
+    const { error } = "emoji" in cambio
+      ? await db.rpc("wa_reaccion", { p_externo: cambio.externo, p_emoji: cambio.emoji, p_lado: entra ? "cliente" : "negocio" })
+      : await db.rpc("wa_corregido", { p_externo: cambio.externo, p_texto: cambio.texto });
+    if (error) throw error;
+    return;
+  }
   const m = leerMensaje(d.mensaje ?? {});
   const externo_id = d.mensaje?.id ?? d.mensaje_id;
   const telefono = entra ? d.contacto?.wa_id ?? d.mensaje?.from : d.mensaje?.to ?? d.para;
   if (!m || !externo_id || !telefono || !e.conexion?.id) return;
   const p = {
     conexion_id: e.conexion.id, telefono, externo_id, tipo: m.tipo, texto: m.texto, archivo: m.archivo,
-    nombre: d.contacto?.profile?.name, creado_en: e.creado_en,
+    nombre: d.contacto?.profile?.name, creado_en: e.creado_en, responde_a: d.mensaje?.context?.id,
     direccion: entra ? "entrante" : "saliente",
     origen: entra ? "cliente" : e.tipo === "mensaje.desde_app" ? "celular" : "sistema",
   };
