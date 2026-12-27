@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { Plus, Pencil, Building2, UserPlus, Crown, Shield, Users, Eye, CreditCard } from "lucide-react";
 import EmpresaSubscriptionTab from "@/components/EmpresaSubscriptionTab";
+import { fechaNegocio, hoyNegocio } from "@/lib/fechaNegocio";
 
 const PLAN_CONFIG: Record<string, { label: string; maxUsers: number; price: string; icon: React.ReactNode }> = {
   basico: { label: "Básico", maxUsers: 3, price: "$499/mes", icon: <Shield className="h-3.5 w-3.5" /> },
@@ -314,7 +315,7 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
                   if (filtroSub === "todas") return true;
                   const sub = subsMap[emp.id];
                   if (filtroSub === "sin_sub") return !sub;
-                  if (filtroSub === "vencida") return sub?.fecha_vencimiento && new Date(sub.fecha_vencimiento) < new Date();
+                  if (filtroSub === "vencida") return sub?.fecha_vencimiento && fechaNegocio(sub.fecha_vencimiento) < hoyNegocio();
                   return sub?.estado === filtroSub;
                 }).map((e) => {
                   const admins = adminMap[e.id] || [];
@@ -360,7 +361,7 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
                       <TableCell className="text-xs">{fmtDate(e.created_at)}</TableCell>
                       <TableCell className="text-xs">
                         {sub?.fecha_vencimiento ? (
-                          <span className={new Date(sub.fecha_vencimiento) < new Date() ? "text-destructive font-semibold" : ""}>
+                          <span className={fechaNegocio(sub.fecha_vencimiento) < hoyNegocio() ? "text-destructive font-semibold" : ""}>
                             {fmtDate(sub.fecha_vencimiento)}
                           </span>
                         ) : "—"}

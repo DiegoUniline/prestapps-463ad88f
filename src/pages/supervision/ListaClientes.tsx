@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { ChevronRight, MapPinOff, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MOTIVOS } from "@/lib/ruta";
@@ -12,7 +11,7 @@ const detalle = (c: ClienteHoy) => c.estado === "sinPago" ? MOTIVOS.find((m) => 
   : c.promesa ? "Prometió pagar" : c.atraso > 0 ? `${c.atraso} ${c.atraso === 1 ? "día" : "días"} de atraso` : c.estado === "falta" ? "Vence hoy" : "";
 
 /** Quién abonó, quién no y a quién falta visitar. Tocar un renglón lo ubica en el mapa. */
-export function ListaClientes({ clientes, nombres, elegido, elegir }: { clientes: ClienteHoy[]; nombres: Map<string, string>; elegido: string | null; elegir: (id: string) => void }) {
+export function ListaClientes({ clientes, nombres, elegido, elegir, abrir }: { clientes: ClienteHoy[]; nombres: Map<string, string>; elegido: string | null; elegir: (id: string) => void; abrir: (clienteId: string) => void }) {
   const [buscar, setBuscar] = useState("");
   const lista = useMemo(() => { const q = plano(buscar.trim()); return q ? clientes.filter((c) => plano(c.cliente).includes(q)) : clientes; }, [clientes, buscar]);
   const caja = useRef<HTMLUListElement>(null);
@@ -43,7 +42,7 @@ export function ListaClientes({ clientes, nombres, elegido, elegir }: { clientes
                 {c.debe > 0 && <span className={cn("kpi-num tabular-nums", c.cobradoHoy > 0 ? "text-xs text-muted-foreground" : "text-sm font-bold")}>{c.cobradoHoy > 0 ? `Debe ${$$(c.debe)}` : $$(c.debe)}</span>}
               </span>
             </button>
-            <Link to={`/prestamos/${c.id}`} aria-label={`Ver préstamo de ${c.cliente}`} className="flex h-11 w-10 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"><ChevronRight className="h-4 w-4" /></Link>
+            {c.clienteId && <button type="button" onClick={() => abrir(c.clienteId!)} aria-label={`Historia de ${c.cliente}`} title="Ver su historia" className="flex h-11 w-10 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"><ChevronRight className="h-4 w-4" /></button>}
           </li>
         ))}
         {!lista.length && <li className="px-4 py-10 text-center text-sm text-muted-foreground">Nadie en esta lista.</li>}

@@ -55,7 +55,7 @@ function toEntry(r: AuditRow): AuditEntry {
     case "gestion":
       return { id: `gestion-${r.id}`, tipo: "gestion", accion: r.accion, descripcion: `${cliente}${r.detalle ? ` — ${r.detalle}` : ""}`, usuario: r.usuario, fecha: r.fecha || "", icono: r.tipo_gestion === "visita" ? MapPin : r.tipo_gestion === "whatsapp" ? MessageSquare : CreditCard, color: "text-primary" };
     default:
-      return { id: `promesa-${r.id}`, tipo: "promesa", accion: r.accion, descripcion: `${$$(r.monto)} para ${r.fecha_prometida} — ${r.status}`, usuario: r.usuario, fecha: r.fecha || "", monto: Number(r.monto || 0), icono: CalendarCheck, color: "text-purple-500" };
+      return { id: `promesa-${r.id}`, tipo: "promesa", accion: r.accion, descripcion: `${$$(r.monto)} para el ${fmtDate(r.fecha_prometida)} — ${r.status}`, usuario: r.usuario, fecha: r.fecha || "", monto: Number(r.monto || 0), icono: CalendarCheck, color: "text-purple-500" };
   }
 }
 
@@ -219,7 +219,7 @@ export default function AuditoriaPage() {
                       <TableRow key={e.id}>
                         <TableCell className="px-3"><Icon className={cn("h-4 w-4", e.color)} /></TableCell>
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                          {e.fecha ? fmtDate(e.fecha, "dd/MM/yy HH:mm") : "—"}
+                          {e.fecha ? fmtDate(e.fecha, "dd/MM/yyyy HH:mm") : "—"}
                         </TableCell>
                         <TableCell>
                           <Badge variant="outline" className="text-[10px]">{e.accion}</Badge>

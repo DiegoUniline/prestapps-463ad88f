@@ -11,6 +11,7 @@ import { useEmpresa } from "@/contexts/EmpresaContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { guardarArchivo } from "@/lib/archivos";
+import { hoyNegocio } from "@/lib/fechaNegocio";
 
 const CSV_COLUMNS = [
   { key: "nombre_completo", label: "nombre_completo", required: true },
@@ -166,7 +167,7 @@ export default function ClientesBulkImportExport() {
     );
     const csv = [header, ...rows].join("\n");
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
-    void guardarArchivo(blob, `clientes_export_${new Date().toISOString().slice(0, 10)}.csv`);
+    void guardarArchivo(blob, `clientes_export_${hoyNegocio()}.csv`);
     toast.success(`${data.length} clientes exportados`);
   };
 

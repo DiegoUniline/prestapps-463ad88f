@@ -1,3 +1,4 @@
+import { promesas } from "@/lib/promesas";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEmpresa } from "@/contexts/EmpresaContext";
@@ -100,14 +101,7 @@ export function usePromesas(prestamoId: string | undefined) {
     queryKey: ["promesas", prestamoId],
     queryFn: async () => {
       if (!prestamoId) return [];
-      const { data, error } = await supabase
-        .from("promesas_pago")
-        .select("id, prestamo_id, cuota_id, monto_prometido, fecha_prometida, status, notas, created_at")
-        .eq("prestamo_id", prestamoId)
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      return data || [];
+      return (await promesas({ prestamo: prestamoId, limite: 200 })).rows;
     },
     enabled: !!prestamoId,
     staleTime: 1000 * 60 * 5,

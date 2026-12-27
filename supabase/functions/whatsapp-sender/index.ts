@@ -816,7 +816,7 @@ function buildReceiptHtml(
   cliente: { nombre?: string | null } | null | undefined,
   prestamo: { folio?: string | null; num_cuotas?: number | null } | null | undefined,
 ): string {
-  const fecha = new Date().toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const fecha = new Date().toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
   const $$ = (n: number | null | undefined) => `$${(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   return `<!DOCTYPE html>

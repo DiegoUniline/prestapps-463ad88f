@@ -43,6 +43,7 @@ import {
   DonutBreakdown,
   TrendPill,
 } from "@/components/analytics/ChartPrimitives";
+import { hoyNegocio } from "@/lib/fechaNegocio";
 
 // ── Data hooks ─────────────────────────────────────────────────
 function useCaja(cajaId: string) {
@@ -65,7 +66,7 @@ function useCajaStats(cajaId: string) {
     queryKey: ["caja-stats", cajaId],
     enabled: !!cajaId,
     queryFn: async () => {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = hoyNegocio();
       const { data, error } = await rpc<Record<keyof CajaStats, number | string>>("caja_detalle_stats", { p_caja_id: cajaId, p_today: today });
       if (error) throw error;
       const out = {} as CajaStats;
@@ -476,7 +477,7 @@ export default function CajaDetallePage() {
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] font-medium truncate">{r.concepto}</p>
                         <p className="text-[11px] text-muted-foreground mt-0.5">
-                          {r.fecha ? fmtDate(r.fecha, "dd/MM/yy HH:mm") : "—"}
+                          {r.fecha ? fmtDate(r.fecha, "dd/MM/yyyy HH:mm") : "—"}
                           <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-muted">{r.categoria}</span>
                         </p>
                       </div>
@@ -512,7 +513,7 @@ export default function CajaDetallePage() {
                   <TableBody>
                     {manualRows.map(r => (
                       <TableRow key={r.id} className="border-b border-border/50">
-                        <TableCell className="text-[12px] px-3 whitespace-nowrap">{r.fecha ? fmtDate(r.fecha, "dd/MM/yy HH:mm") : "—"}</TableCell>
+                        <TableCell className="text-[12px] px-3 whitespace-nowrap">{r.fecha ? fmtDate(r.fecha, "dd/MM/yyyy HH:mm") : "—"}</TableCell>
                         <TableCell className="text-[13px] px-3 max-w-[250px] truncate">{r.concepto}</TableCell>
                         <TableCell className="text-[12px] px-3">
                           <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground text-[10px] font-medium">{r.categoria}</span>
@@ -596,7 +597,7 @@ export default function CajaDetallePage() {
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] font-medium truncate">{r.concepto}</p>
                         <p className="text-[11px] text-muted-foreground mt-0.5">
-                          {r.fecha ? fmtDate(r.fecha, "dd/MM/yy HH:mm") : "—"}
+                          {r.fecha ? fmtDate(r.fecha, "dd/MM/yyyy HH:mm") : "—"}
                           <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-muted">{r.categoria}</span>
                         </p>
                       </div>
@@ -625,7 +626,7 @@ export default function CajaDetallePage() {
                   <TableBody>
                     {filteredKardex.map(r => (
                       <TableRow key={r.id} className="border-b border-border/50">
-                        <TableCell className="text-[12px] px-3 whitespace-nowrap">{r.fecha ? fmtDate(r.fecha, "dd/MM/yy HH:mm") : "—"}</TableCell>
+                        <TableCell className="text-[12px] px-3 whitespace-nowrap">{r.fecha ? fmtDate(r.fecha, "dd/MM/yyyy HH:mm") : "—"}</TableCell>
                         <TableCell className="text-[13px] px-3 max-w-[250px] truncate">{r.concepto}</TableCell>
                         <TableCell className="text-[12px] px-3">
                           <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground text-[10px] font-medium">{r.categoria}</span>

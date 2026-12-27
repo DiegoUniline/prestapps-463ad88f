@@ -35,7 +35,7 @@ export function MetodoDot({ metodo }: { metodo: string }) {
 // ── Sidebar field component ───────────────────────────────────────
 export function SidebarField({ label, value, full }: { label: string; value: React.ReactNode; full?: boolean }) {
   return (
-    <div className={cn("flex items-baseline gap-1.5", full && "col-span-2")}>
+    <div className={cn("flex min-w-0 flex-wrap items-baseline gap-x-1.5", full && "col-span-2")}>
       <p className="text-[11px] uppercase tracking-wider text-foreground font-semibold whitespace-nowrap">{label}</p>
       <p className="text-[12px] text-muted-foreground">{value}</p>
     </div>

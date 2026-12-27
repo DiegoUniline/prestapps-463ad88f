@@ -9,9 +9,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Loader2, Search, Upload, FileText, FileSearch } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { $$ } from "@/lib/utils";
+import { $$, fmtDate, fmtDateTime } from "@/lib/utils";
 import BuroReporteDialog from "@/components/BuroReporteDialog";
 import { abrirEnlace } from "@/lib/archivos";
+import { hoyNegocio } from "@/lib/fechaNegocio";
 
 interface BuroConsulta {
   id: string;
@@ -103,7 +104,7 @@ export default function BuroCreditoSection({ clienteId, tipoPersona }: { cliente
     // Antes de subir el archivo: si hay consulta vigente, se decide aquí si se paga otra.
     const desde = new Date(Date.now() - REUSO_DIAS * 86400_000).toISOString();
     const vigente = consultas?.find((c) => (c.estatus === "exitosa" || c.estatus === "sin_hit") && c.created_at >= desde);
-    if (vigente && !confirm(`Ya existe una consulta del ${new Date(vigente.created_at).toLocaleDateString()}. ¿Hacer una nueva consulta (con costo)?`)) {
+    if (vigente && !confirm(`Ya existe una consulta del ${fmtDate(vigente.created_at)}. ¿Hacer una nueva consulta (con costo)?`)) {
       toast.info("Se muestra la consulta vigente");
       return;
     }
@@ -157,7 +158,7 @@ export default function BuroCreditoSection({ clienteId, tipoPersona }: { cliente
         <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
           <div>
             <Label className="text-xs text-muted-foreground">Fecha de autorización firmada</Label>
-            <Input type="date" value={fecha} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setFecha(e.target.value)} />
+            <Input type="date" value={fecha} max={hoyNegocio()} onChange={(e) => setFecha(e.target.value)} />
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">Autorización (PDF / imagen)</Label>
@@ -193,7 +194,7 @@ export default function BuroCreditoSection({ clienteId, tipoPersona }: { cliente
           ) : consultas.map((c) => (
             <div key={c.id} className="border rounded-lg p-3 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] text-muted-foreground">{new Date(c.created_at).toLocaleString()} · {c.rfc}</span>
+                <span className="text-[12px] text-muted-foreground">{fmtDateTime(c.created_at)} · {c.rfc}</span>
                 <Badge className={estatusColors[c.estatus]}>{estatusLabel[c.estatus]}</Badge>
               </div>
               {c.estatus === "error" ? (
@@ -213,7 +214,7 @@ export default function BuroCreditoSection({ clienteId, tipoPersona }: { cliente
                 </div>
               )}
               <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>Folio: {c.folio_consulta || "—"} · Autorización: {c.autorizacion_fecha}</span>
+                <span>Folio: {c.folio_consulta || "—"} · Autorización: {fmtDate(c.autorizacion_fecha)}</span>
                 <div className="flex items-center gap-1">
                   {c.estatus === "exitosa" && (
                     <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => setReporte(c)}>

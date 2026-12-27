@@ -110,7 +110,7 @@ export default function SolicitudPrestamoPage() {
     }
     return rows.map((r) => ({
       num: r.numCuota,
-      fecha: fmtDate(new Date(r.fechaVencimiento)),
+      fecha: fmtDate(r.fechaVencimiento),
       capital: r.capital,
       interes: r.interes,
       cuota: r.capitalInteres,

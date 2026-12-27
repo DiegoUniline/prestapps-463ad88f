@@ -499,7 +499,7 @@ export default function ClienteCobranzaDetallePage() {
                   <CalendarCheck className="h-3.5 w-3.5 text-muted-foreground" />
                   <span className="text-xs text-muted-foreground">Próxima cuota:</span>
                   <span className={cn("text-xs font-semibold", totales.proximaCuota.diasAtraso > 0 ? "text-destructive" : "")}>
-                    {format(parseISO(totales.proximaFecha), "dd MMM yyyy", { locale: es })} — {$$(totales.proximoMonto)}
+                    {format(parseISO(totales.proximaFecha), "dd/MM/yyyy", { locale: es })} — {$$(totales.proximoMonto)}
                   </span>
                 </div>
               )}
@@ -767,7 +767,7 @@ export default function ClienteCobranzaDetallePage() {
                   .filter((p) => filtroPrestamo === "todos" || p.prestamo_id === filtroPrestamo)
                   .map((p) => (
                     <TableRow key={p.id} className={cn("text-xs", p.anulado && "opacity-40 line-through")}>
-                      <TableCell>{p.created_at ? fmtDate(p.created_at, "dd/MM/yy HH:mm") : "—"}</TableCell>
+                      <TableCell>{p.created_at ? fmtDate(p.created_at, "dd/MM/yyyy HH:mm") : "—"}</TableCell>
                       <TableCell className="font-medium">{p.idPrestamo}</TableCell>
                       <TableCell className="text-right font-medium">{$$(Number(p.monto_recibido))}</TableCell>
                       <TableCell className="text-right">{$$(Number(p.aplicado_capital || 0))}</TableCell>

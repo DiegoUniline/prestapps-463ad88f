@@ -10,8 +10,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Receipt, FileText, Send, FileDown, Phone, MessageSquare } from "lucide-react";
 import { useEmpresaConfig } from "@/hooks/useEmpresaConfig";
-import { errorMessage } from "@/lib/utils";
+import { errorMessage, fmtDate } from "@/lib/utils";
 import { guardarPdf } from "@/lib/archivos";
+import { hoyNegocio, sumarDias } from "@/lib/fechaNegocio";
 
 // ── Tab: Simulador ──
 export function SimuladorTab() {
@@ -138,8 +139,8 @@ export function SimuladorTab() {
         tipoMora: "porcentaje",
         valorMora: 5,
         estado: "Activo",
-        fechaRegistro: new Date().toISOString().slice(0, 10),
-        fechaPrimerPago: new Date().toISOString().slice(0, 10),
+        fechaRegistro: hoyNegocio(),
+        fechaPrimerPago: hoyNegocio(),
         caja: "Caja Principal",
         ruta: "Ruta Centro",
         notas: "Contrato de prueba generado desde el simulador",
@@ -147,14 +148,12 @@ export function SimuladorTab() {
         empresaNombre: empresa?.nombre || "Mi Empresa",
       };
       const mockCuotas = Array.from({ length: 12 }, (_, i) => {
-        const d = new Date();
-        d.setDate(d.getDate() + (i + 1) * 7);
         return {
           num_cuota: i + 1,
           capital: 83.33,
           interes: 16.67,
           capital_interes: 100,
-          fecha_vencimiento: d.toISOString().slice(0, 10),
+          fecha_vencimiento: sumarDias(hoyNegocio(), (i + 1) * 7),
           dias_atraso: 0,
           mora: 0,
           saldo_total: 100,
@@ -195,8 +194,8 @@ export function SimuladorTab() {
         tipoMora: "porcentaje",
         valorMora: 5,
         estado: "Activo",
-        fechaRegistro: new Date().toISOString().slice(0, 10),
-        fechaPrimerPago: new Date().toISOString().slice(0, 10),
+        fechaRegistro: hoyNegocio(),
+        fechaPrimerPago: hoyNegocio(),
         caja: "Caja Principal",
         ruta: "Ruta Centro",
         notas: "",
@@ -269,7 +268,7 @@ export function SimuladorTab() {
               </div>
               <div className="px-4 py-2 space-y-0.5">
                 <div className="flex justify-between"><span className="text-[#666]">Folio:</span><span className="font-bold">REC-0042</span></div>
-                <div className="flex justify-between"><span className="text-[#666]">Fecha:</span><span className="font-bold">{new Date().toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" })}</span></div>
+                <div className="flex justify-between"><span className="text-[#666]">Fecha:</span><span className="font-bold">{fmtDate(hoyNegocio())}</span></div>
                 <div className="flex justify-between"><span className="text-[#666]">Cliente:</span><span className="font-bold">Juan Pérez</span></div>
               </div>
               <div className="border-t border-dashed border-[#ddd] mx-4" />

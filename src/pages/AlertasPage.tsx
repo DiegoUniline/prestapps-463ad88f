@@ -2,6 +2,8 @@ import { filtraPor } from "@/lib/tarjetaFiltro";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { hoyNegocio, sumarDias } from "@/lib/fechaNegocio";
+import { promesas } from "@/lib/promesas";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -49,17 +51,10 @@ export default function AlertasPage() {
   const [tipo, setTipo] = useState("todas");
 
   // Promesas incumplidas
-  const { data: promesas, isLoading: loadingPromesas } = useQuery({
+  const { data: vencidas, isLoading: loadingPromesas } = useQuery({
     queryKey: ["alertas-promesas", empresaId],
     queryFn: async () => {
-      const hoy = format(new Date(), "yyyy-MM-dd");
-      const { data } = await supabase
-        .from("promesas_pago")
-        .select("id, prestamo_id, cuota_id, monto_prometido, fecha_prometida, status, prestamos!inner(clientes!inner(nombre_completo, id))")
-        .eq("empresa_id", empresaId)
-        .eq("status", "Pendiente")
-        .lt("fecha_prometida", hoy);
-      return data || [];
+      return (await promesas({ situacion: "Vencida", limite: 500 })).rows;
     },
   });
 
@@ -114,7 +109,7 @@ export default function AlertasPage() {
   const { data: venceManana, isLoading: loadingManana } = useQuery({
     queryKey: ["alertas-vence-manana", empresaId],
     queryFn: async () => {
-      const manana = format(new Date(Date.now() + 86400000), "yyyy-MM-dd");
+      const manana = sumarDias(hoyNegocio(), 1);
       const { data } = await supabase
         .from("amortizacion")
         .select("id, prestamo_id, num_cuota, saldo_total, prestamos!inner(clientes!inner(nombre_completo, id, telefono))")
@@ -130,17 +125,16 @@ export default function AlertasPage() {
     const list: Alerta[] = [];
 
     // Promesas incumplidas
-    for (const p of promesas || []) {
-      const cliente = p.prestamos?.clientes;
+    for (const p of vencidas || []) {
       list.push({
         id: `promesa-${p.id}`,
         tipo: "promesa_incumplida",
         severidad: "critica",
-        titulo: `Promesa incumplida: ${cliente?.nombre_completo || "—"}`,
-        descripcion: `Prometió ${$$(p.monto_prometido)} para el ${fmtDate(p.fecha_prometida)}`,
-        prestamoId: p.prestamo_id,
-        clienteId: cliente?.id,
-        monto: p.monto_prometido,
+        titulo: `Promesa vencida: ${p.cliente || "—"}`,
+        descripcion: `Prometió ${$$(p.monto)} para el ${fmtDate(p.fecha)}`,
+        prestamoId: p.prestamoId,
+        clienteId: p.clienteId ?? undefined,
+        monto: p.monto,
       });
     }
 
@@ -182,7 +176,7 @@ export default function AlertasPage() {
     list.sort((a, b) => sevOrder[a.severidad] - sevOrder[b.severidad]);
 
     return list;
-  }, [promesas, sinGestion, venceManana]);
+  }, [vencidas, sinGestion, venceManana]);
 
   const isLoading = loadingPromesas || loadingSinGestion || loadingManana;
 

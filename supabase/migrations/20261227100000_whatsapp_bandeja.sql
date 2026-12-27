@@ -245,7 +245,7 @@ CREATE OR REPLACE FUNCTION public._wa_creditos(p_empresa uuid, p_clientes uuid[]
       'cuotas', a.cuotas, 'pagadas', a.pagadas, 'saldo', a.saldo, 'vencido', a.vencido, 'cuotas_vencidas', a.vencidas, 'recargos', a.mora,
       'dias_atraso', coalesce(h.hoy - a.desde, 0), 'proxima', a.proxima, 'promesa', (
         SELECT jsonb_build_object('fecha', q.fecha_prometida, 'monto', q.monto_prometido) FROM promesas_pago q
-         WHERE q.prestamo_id = p.id AND q.status = 'Pendiente' ORDER BY q.created_at DESC LIMIT 1),
+         WHERE q.prestamo_id = p.id AND public._promesa_situacion(q) IN ('Pendiente', 'Vencida') ORDER BY q.created_at DESC LIMIT 1),
       'pagos', (SELECT coalesce(jsonb_agg(x.j), '[]') FROM (
         SELECT jsonb_build_object('fecha', g.fecha_pago, 'monto', g.monto_recibido, 'metodo', g.metodo_pago, 'recibo', g.codigo) AS j FROM pagos g
          WHERE g.prestamo_id = p.id AND NOT coalesce(g.anulado, false) ORDER BY g.fecha_pago DESC, g.created_at DESC LIMIT 5) x)
@@ -591,7 +591,7 @@ BEGIN
       SELECT jsonb_build_object('hoy', v_hoy, 'promesas', coalesce(jsonb_agg(q.j), '[]')) INTO r FROM (
         SELECT jsonb_build_object('cliente', c.nombre_completo, 'folio', p.id_prestamo, 'monto', m.monto_prometido, 'fecha', m.fecha_prometida, 'vencida', m.fecha_prometida < v_hoy) AS j
           FROM promesas_pago m JOIN prestamos p ON p.id = m.prestamo_id JOIN clientes c ON c.id = p.cliente_id
-         WHERE p.empresa_id = v_emp AND m.status = 'Pendiente' AND public._prestamo_en_alcance(p.id) ORDER BY m.fecha_prometida DESC LIMIT 25) q;
+         WHERE p.empresa_id = v_emp AND public._promesa_situacion(m) IN ('Pendiente', 'Vencida') AND public._prestamo_en_alcance(p.id) ORDER BY m.fecha_prometida DESC LIMIT 25) q;
     END IF;
   ELSE r := jsonb_build_object('error', 'Consulta desconocida');
   END IF;

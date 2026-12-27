@@ -448,7 +448,7 @@ export default function SolicitudesPage() {
                 <div><span className="text-muted-foreground">Cuotas:</span> {detailSol.num_cuotas}</div>
                 <div><span className="text-muted-foreground">Frecuencia:</span> {detailSol.frecuencia}</div>
                 <div><span className="text-muted-foreground">Modalidad:</span> {detailSol.modalidad === "fijo" ? "Cuota Fija" : "Insolutos"}</div>
-                <div><span className="text-muted-foreground">Fecha 1er pago:</span> {detailSol.fecha_primer_pago || "—"}</div>
+                <div><span className="text-muted-foreground">Fecha 1er pago:</span> {fmtDate(detailSol.fecha_primer_pago)}</div>
                 <div><span className="text-muted-foreground">Estado:</span> <StatusBadge status={detailSol.status} /></div>
               </div>
               {detailSol.notas && (

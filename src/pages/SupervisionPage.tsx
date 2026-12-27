@@ -11,6 +11,7 @@ import { tarjetaFiltro } from "@/lib/tarjetaFiltro";
 import { $$, cn } from "@/lib/utils";
 import { useEmpresaStore } from "@/stores/empresaStore";
 import { AvisosPorRevisar } from "./supervision/AvisosPorRevisar";
+import { ClientesDia } from "./supervision/ClientesDia";
 import { CobroDiario, PorQueNo } from "./supervision/CobroDiario";
 import { EquipoHoy } from "./supervision/EquipoHoy";
 import { LimitesCobrador } from "./supervision/LimitesCobrador";
@@ -18,6 +19,7 @@ import { ListaClientes } from "./supervision/ListaClientes";
 import { Anillo, BarraVisitas, Punto } from "./supervision/piezas";
 
 const DiaCobrador = lazy(() => import("./supervision/DiaCobrador"));
+const Historia = lazy(() => import("./supervision/Historia"));
 const MapaVisitas = lazy(() => import("./supervision/MapaVisitas"));
 const ReasignarCartera = lazy(() => import("./supervision/ReasignarCartera"));
 
@@ -48,6 +50,7 @@ export default function SupervisionPage() {
   const [dia, setDia] = useState<{ persona: { id: string; nombre: string }; dia: string } | null>(null);
   const [limites, setLimites] = useState<Integrante | null>(null);
   const [cartera, setCartera] = useState<{ de?: string } | null>(null);
+  const [historia, setHistoria] = useState<string | null>(null);
   const [quien, setQuien] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>(null);
   const [elegido, setElegido] = useState<string | null>(null);
@@ -136,10 +139,12 @@ export default function SupervisionPage() {
                   <h2 className="text-base font-bold">{filtro ? TITULO[filtro] : "Clientes de hoy"} ({visibles.length})</h2>
                   {filtro ? <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setFiltro(null)}>Ver todos</Button> : sinPunto > 0 && <span className="text-xs text-muted-foreground">{sinPunto} sin ubicación</span>}
                 </div>
-                <ListaClientes clientes={visibles} nombres={nombres} elegido={elegido} elegir={setElegido} />
+                <ListaClientes clientes={visibles} nombres={nombres} elegido={elegido} elegir={setElegido} abrir={setHistoria} />
               </div>
             </div>
           </Card>
+
+          <ClientesDia quien={quien} nombres={nombres} abrir={setHistoria} />
 
           {libre && !quien && (
             <Card>
@@ -159,6 +164,7 @@ export default function SupervisionPage() {
       )}
       <Suspense fallback={null}>
         {dia && <DiaCobrador persona={dia.persona} diaInicial={dia.dia} cerrar={() => setDia(null)} />}
+        {historia && <Historia clienteId={historia} cerrar={() => setHistoria(null)} />}
         {cartera && <ReasignarCartera deInicial={cartera.de} cerrar={() => setCartera(null)} />}
       </Suspense>
       {limites && <LimitesCobrador persona={limites} cerrar={() => setLimites(null)} />}

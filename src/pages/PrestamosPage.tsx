@@ -28,6 +28,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { cn, $$, fmtDate, parseLocalDate } from "@/lib/utils";
 import { usePrestamos, useCajasOptions, useRutasOptions, filtrosPorRol, prestamosOpts, cajasOpts, rutasOpts, type PrestamoListItem } from "@/hooks/usePrestamos";
 import { useAtendidos } from "@/hooks/useAtendidos";
+import { hoyNegocio, sumarDias } from "@/lib/fechaNegocio";
 
 // ── Estado badge styles ───────────────────────────────────────────
 const estadoBadge: Record<string, string> = {
@@ -529,11 +530,8 @@ export default function PrestamosPage() {
     if (activeTab === "atrasados") return prestamos.filter((p) => p.tieneAtraso && p.estado !== "Liquidado" && p.estado !== "Cancelado");
     if (activeTab === "liquidados") return prestamos.filter((p) => p.estado === "Liquidado" || p.estado === "Cancelado");
     if (activeTab === "por_vencer") {
-      const today = new Date();
-      const limit = new Date(today);
-      limit.setDate(limit.getDate() + diasPorVencer);
-      const limitStr = limit.toISOString().slice(0, 10);
-      const todayStr = today.toISOString().slice(0, 10);
+      const todayStr = hoyNegocio();
+      const limitStr = sumarDias(todayStr, diasPorVencer);
       return prestamos.filter((p) =>
         p.estado !== "Liquidado" && p.estado !== "Cancelado" &&
         p.proximoVencimiento && p.proximoVencimiento >= todayStr && p.proximoVencimiento <= limitStr
@@ -635,11 +633,8 @@ export default function PrestamosPage() {
   }, [filtered]);
 
   const tabCounts = useMemo(() => {
-    const today = new Date();
-    const limit = new Date(today);
-    limit.setDate(limit.getDate() + diasPorVencer);
-    const limitStr = limit.toISOString().slice(0, 10);
-    const todayStr = today.toISOString().slice(0, 10);
+    const todayStr = hoyNegocio();
+    const limitStr = sumarDias(todayStr, diasPorVencer);
     return {
       todos: prestamos.length,
       vigentes: prestamos.filter((p) => !p.tieneAtraso && p.estado !== "Liquidado" && p.estado !== "Cancelado").length,

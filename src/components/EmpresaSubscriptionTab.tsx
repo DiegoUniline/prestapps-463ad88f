@@ -14,7 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { Plus, CreditCard, Receipt, CheckCircle2, Undo2 } from "lucide-react";
-import { $$ } from "@/lib/utils";
+import { $$, fmtDate } from "@/lib/utils";
 
 interface Props {
   empresaId: string;
@@ -215,11 +215,11 @@ export default function EmpresaSubscriptionTab({ empresaId, empresaNombre }: Pro
               </div>
               <div>
                 <span className="text-muted-foreground text-xs block">Próx. cobro</span>
-                <span className="font-medium">{suscripcion.fecha_proximo_cobro || "—"}</span>
+                <span className="font-medium">{fmtDate(suscripcion.fecha_proximo_cobro)}</span>
               </div>
               <div>
                 <span className="text-muted-foreground text-xs block">Vencimiento</span>
-                <span className="font-medium">{suscripcion.fecha_vencimiento || "Sin vencimiento"}</span>
+                <span className="font-medium">{suscripcion.fecha_vencimiento ? fmtDate(suscripcion.fecha_vencimiento) : "Sin vencimiento"}</span>
               </div>
             </div>
             {suscripcion.notas_admin && (
@@ -264,14 +264,14 @@ export default function EmpresaSubscriptionTab({ empresaId, empresaNombre }: Pro
               {facturas.map((f) => (
                 <TableRow key={f.id}>
                   <TableCell className="font-mono text-xs">{f.numero_factura}</TableCell>
-                  <TableCell className="text-xs">{f.periodo_inicio} — {f.periodo_fin}</TableCell>
+                  <TableCell className="text-xs">{fmtDate(f.periodo_inicio)} — {fmtDate(f.periodo_fin)}</TableCell>
                   <TableCell className="font-semibold">{$$(f.total)}</TableCell>
                   <TableCell>
                     <Badge variant={f.estado === "pagada" ? "default" : f.estado === "pendiente" ? "secondary" : "destructive"} className="text-xs">
                       {f.estado}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-xs">{f.fecha_emision?.split("T")[0]}</TableCell>
+                  <TableCell className="text-xs">{fmtDate(f.fecha_emision)}</TableCell>
                   <TableCell className="text-right">
                     {f.estado === "pagada" ? (
                       <Button

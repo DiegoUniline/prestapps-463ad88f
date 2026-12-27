@@ -1,84 +1,44 @@
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus } from "lucide-react";
-import { cn, $$, fmtDate } from "@/lib/utils";
-import type { PromesaRow } from "./utils";
+import { COLOR_SITUACION, type Promesa } from "@/lib/promesas";
+import { $$, cn, fmtDate } from "@/lib/utils";
 
-// Promesas status badge
-const promesaStatusStyle: Record<string, string> = {
-  Pendiente: "border-[hsl(38,92%,50%)] text-[hsl(38,92%,50%)]",
-  Cumplida: "border-[hsl(142,72%,37%)] text-[hsl(142,72%,37%)]",
-  Incumplida: "border-[hsl(0,72%,51%)] text-[hsl(0,72%,51%)]",
-};
+const Situacion = ({ p }: { p: Promesa }) => <span className={cn("inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold", COLOR_SITUACION[p.situacion])}>{p.situacion}</span>;
 
-interface TabPromesasProps {
-  promesasRaw: PromesaRow[];
-  isCancelado: boolean;
-}
-
-export function TabPromesas({
-  promesasRaw, isCancelado,
-}: TabPromesasProps) {
+export function TabPromesas({ promesas, nueva }: { promesas: Promesa[]; nueva?: () => void }) {
   return (
     <>
-      <div className="flex justify-end px-5 py-2.5 border-b border-border">
-        <Button variant="outline" size="sm" className="h-7 text-[12px]" disabled={isCancelado}><Plus className="h-3 w-3 mr-1" />Nueva Promesa</Button>
-      </div>
-
-      {/* Mobile: Cards */}
-      <div className="md:hidden space-y-2 p-3">
-        {promesasRaw.length === 0 ? (
-          <p className="text-center py-8 text-muted-foreground text-[13px]">Sin promesas</p>
-        ) : promesasRaw.map((pr) => (
-          <div key={pr.id} className="border rounded-lg p-3 bg-card">
-            <div className="flex items-center justify-between mb-2">
-              <span className={cn("inline-flex items-center rounded px-2 py-0.5 text-[10px] font-medium border", promesaStatusStyle[pr.status || "Pendiente"] || promesaStatusStyle.Pendiente)}>
-                {pr.status || "Pendiente"}
-              </span>
-              <span className="text-[14px] font-bold">{$$(Number(pr.monto_prometido))}</span>
-            </div>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
-              <div className="flex justify-between"><span className="text-muted-foreground">F. Prometida</span><span>{fmtDate(pr.fecha_prometida)}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Creado</span><span>{fmtDate(pr.created_at)}</span></div>
-            </div>
-            {pr.notas && <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">{pr.notas}</p>}
-          </div>
-        ))}
-      </div>
-
-      {/* Desktop: Table */}
-      <div className="overflow-x-auto hidden md:block">
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-[hsl(210,20%,98%)]">
-              {["Cuota #", "F. Prometida", "Monto", "Notas", "Status", "Creado", "Acción"].map((h) => (
-                <TableHead key={h} className="text-[11px] uppercase tracking-wider font-semibold text-[hsl(220,9%,42%)] px-3 py-2 whitespace-nowrap border-b border-[hsl(220,14%,91%)]">{h}</TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {promesasRaw.length === 0 ? (
-              <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground text-[13px]">Sin promesas</TableCell></TableRow>
-            ) : promesasRaw.map((pr) => (
-              <TableRow key={pr.id} className="border-b border-[hsl(220,14%,96%)]">
-                <TableCell className="px-3 text-[12px]">{pr.cuota_id ? "—" : "—"}</TableCell>
-                <TableCell className="px-3 text-[12px]">{fmtDate(pr.fecha_prometida)}</TableCell>
-                <TableCell className="px-3 text-[13px] font-medium">{$$(Number(pr.monto_prometido))}</TableCell>
-                <TableCell className="px-3 text-[12px] text-muted-foreground max-w-[200px] truncate">{pr.notas || "—"}</TableCell>
-                <TableCell className="px-3">
-                  <span className={cn("inline-flex items-center rounded px-2 py-0.5 text-[10px] font-medium border", promesaStatusStyle[pr.status || "Pendiente"] || promesaStatusStyle.Pendiente)}>
-                    {pr.status || "Pendiente"}
-                  </span>
-                </TableCell>
-                <TableCell className="px-3 text-[12px] text-muted-foreground">{fmtDate(pr.created_at)}</TableCell>
-                <TableCell className="px-3">
-                  <button className="text-[11px] text-muted-foreground hover:text-primary transition-colors">Editar</button>
-                </TableCell>
-              </TableRow>
+      {nueva && <div className="flex justify-end border-b border-border px-5 py-2.5"><Button variant="outline" size="sm" onClick={nueva}><Plus className="mr-1 h-3.5 w-3.5" />Nueva promesa</Button></div>}
+      {!promesas.length ? <p className="py-8 text-center text-[13px] text-muted-foreground">Sin promesas</p> : (
+        <>
+          <div className="space-y-2 p-3 md:hidden">
+            {promesas.map((p) => (
+              <div key={p.id} className="rounded-lg border bg-card p-3">
+                <div className="mb-1 flex items-center justify-between"><Situacion p={p} /><span className="text-[14px] font-bold">{$$(p.monto)}</span></div>
+                <p className="text-xs">Para el {fmtDate(p.fecha)} <span className="text-muted-foreground">· registrada el {fmtDate(p.creada)}</span></p>
+                {p.notas && <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">{p.notas}</p>}
+              </div>
             ))}
-          </TableBody>
-        </Table>
-      </div>
+          </div>
+          <div className="hidden overflow-x-auto md:block">
+            <Table>
+              <TableHeader><TableRow className="bg-table-header hover:bg-table-header">{["Para el día", "Monto", "Notas", "Situación", "Registrada"].map((h) => <TableHead key={h} className="whitespace-nowrap px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-table-header-foreground">{h}</TableHead>)}</TableRow></TableHeader>
+              <TableBody>
+                {promesas.map((p) => (
+                  <TableRow key={p.id}>
+                    <TableCell className="px-3 text-[13px]">{fmtDate(p.fecha)}</TableCell>
+                    <TableCell className="px-3 text-[13px] font-medium">{$$(p.monto)}</TableCell>
+                    <TableCell className="max-w-[240px] truncate px-3 text-[12px] text-muted-foreground">{p.notas || "—"}</TableCell>
+                    <TableCell className="px-3"><Situacion p={p} /></TableCell>
+                    <TableCell className="px-3 text-[12px] text-muted-foreground">{fmtDate(p.creada)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </>
+      )}
     </>
   );
 }

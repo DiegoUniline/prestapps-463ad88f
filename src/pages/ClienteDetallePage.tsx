@@ -18,7 +18,7 @@ import { rpcSiguienteIdCliente } from "@/lib/rpcIntegridad";
 import { fetchAllRows } from "@/lib/supabaseQuery";
 import { toast } from "sonner";
 import type { ClienteInsert } from "@/types/cliente";
-import { $$, errorMessage } from "@/lib/utils";
+import { $$, errorMessage, fmtDate } from "@/lib/utils";
 import { comprimirImagen } from "@/lib/imagen";
 import { RiesgoClienteCard } from "@/components/RiesgoClienteCard";
 import BuroCreditoSection from "@/components/BuroCreditoSection";
@@ -410,7 +410,7 @@ export default function ClienteDetallePage() {
                 <ReadOrInput label="Correo Electrónico" value={form.correo || ""} formValue={form.correo} onChange={(v) => updateField("correo", v)} editing={editing} />
                 <ReadOrSelect label="Sexo" value={form.sexo || ""} formValue={form.sexo} onChange={(v) => updateField("sexo", v as ClienteInsert["sexo"])} editing={editing}
                   options={[{ value: "Masculino", label: "Masculino" }, { value: "Femenino", label: "Femenino" }, { value: "Otro", label: "Otro" }]} />
-                <ReadOrInput label="Fecha de Nacimiento" value={form.fecha_nacimiento || ""} formValue={form.fecha_nacimiento} onChange={(v) => updateField("fecha_nacimiento", v || null)} editing={editing} type="date" />
+                <ReadOrInput label="Fecha de Nacimiento" value={form.fecha_nacimiento ? fmtDate(form.fecha_nacimiento) : ""} formValue={form.fecha_nacimiento} onChange={(v) => updateField("fecha_nacimiento", v || null)} editing={editing} type="date" />
                 <ReadOrSelect label="Estado Civil" value={form.estado_civil || ""} formValue={form.estado_civil} onChange={(v) => updateField("estado_civil", v as ClienteInsert["estado_civil"])} editing={editing}
                   options={[{ value: "Soltero", label: "Soltero" }, { value: "Casado", label: "Casado" }, { value: "Unión libre", label: "Unión libre" }, { value: "Divorciado", label: "Divorciado" }, { value: "Viudo", label: "Viudo" }]} />
                 <ReadOrInput label="Dependientes" value={String(form.dependientes)} formValue={form.dependientes} onChange={(v) => updateField("dependientes", v ?? 0)} editing={editing} type="number" />
@@ -648,7 +648,7 @@ function ClientePrestamosSection({ clienteId }: { clienteId: string }) {
                 <TableBody>
                   {prestamos.map((p) => (
                     <TableRow key={p.id} className="cursor-pointer border-b border-border/50 transition-colors" onClick={() => navigate(`/prestamos/${p.id}`)}>
-                      <TableCell className="text-[12px] px-3">{p.fecha_registro || "—"}</TableCell>
+                      <TableCell className="text-[12px] px-3">{fmtDate(p.fecha_registro)}</TableCell>
                       <TableCell className="text-[13px] px-3 capitalize">{p.modalidad === "fijo" ? "Interés Fijo" : "Saldos Insolutos"}</TableCell>
                       <TableCell className="text-right font-semibold text-[13px] px-3">{$$(Number(p.monto_solicitado))}</TableCell>
                       <TableCell className="text-center text-[12px] px-3">{p.cuotasPagadas}/{p.totalCuotas}</TableCell>
@@ -669,7 +669,7 @@ function ClientePrestamosSection({ clienteId }: { clienteId: string }) {
               {prestamos.map((p) => (
                 <div key={p.id} className="border rounded-lg p-3 cursor-pointer active:bg-muted/50 space-y-1" onClick={() => navigate(`/prestamos/${p.id}`)}>
                   <div className="flex items-center justify-between">
-                    <span className="text-[12px] text-muted-foreground">{p.fecha_registro}</span>
+                    <span className="text-[12px] text-muted-foreground">{fmtDate(p.fecha_registro)}</span>
                     <Badge className={estadoPrestamoColors[p.estado ?? ""] || "bg-muted text-muted-foreground"}>{p.estado}</Badge>
                   </div>
                   <div className="flex justify-between items-baseline">
@@ -719,7 +719,7 @@ function ClientePagosSection({ clienteId }: { clienteId: string }) {
                 <TableBody>
                   {pagos.map((p) => (
                     <TableRow key={p.id} className="border-b border-border/50 transition-colors">
-                      <TableCell className="text-[12px] px-3">{p.created_at ? new Date(p.created_at).toLocaleDateString() : "—"}</TableCell>
+                      <TableCell className="text-[12px] px-3">{fmtDate(p.created_at)}</TableCell>
                       <TableCell className="text-right font-semibold text-[13px] px-3">{$$(Number(p.monto_recibido))}</TableCell>
                       <TableCell className="text-right text-[12px] px-3">{$$(Number(p.aplicado_capital || 0))}</TableCell>
                       <TableCell className="text-right text-[12px] px-3">{$$(Number(p.aplicado_interes || 0))}</TableCell>
@@ -735,7 +735,7 @@ function ClientePagosSection({ clienteId }: { clienteId: string }) {
               {pagos.map((p) => (
                 <div key={p.id} className="border rounded-lg p-3 space-y-1">
                   <div className="flex justify-between items-center">
-                    <span className="text-[12px] text-muted-foreground">{p.created_at ? new Date(p.created_at).toLocaleDateString() : "—"}</span>
+                    <span className="text-[12px] text-muted-foreground">{fmtDate(p.created_at)}</span>
                     <span className="font-semibold text-sm">{$$(Number(p.monto_recibido))}</span>
                   </div>
                   <div className="flex gap-3 text-xs text-muted-foreground">

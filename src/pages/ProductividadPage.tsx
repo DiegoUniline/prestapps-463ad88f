@@ -372,7 +372,7 @@ export default function ProductividadPage() {
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm" className="h-7 text-[12px] gap-1">
                 <CalendarIcon className="h-3 w-3" />
-                {format(desde, "dd/MM/yy")}
+                {format(desde, "dd/MM/yyyy")}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="end">
@@ -384,7 +384,7 @@ export default function ProductividadPage() {
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm" className="h-7 text-[12px] gap-1">
                 <CalendarIcon className="h-3 w-3" />
-                {format(hasta, "dd/MM/yy")}
+                {format(hasta, "dd/MM/yyyy")}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="end">

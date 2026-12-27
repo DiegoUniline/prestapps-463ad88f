@@ -59,7 +59,7 @@ const DEFAULT_CONFIG: TicketConfig = {
   },
 };
 
-import { getCurrencySymbol, errorMessage } from "@/lib/utils";
+import { getCurrencySymbol, errorMessage, fmtDateTime } from "@/lib/utils";
 
 const $$ = (n: number) =>
   `${getCurrencySymbol()}${(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -105,9 +105,7 @@ function separator(): string {
 function buildReceiptElement(data: ReceiptData, config: TicketConfig): HTMLDivElement {
   const { pago, empresa, cliente, prestamo } = data;
   const c = config.ticket_campos;
-  const fecha = pago.fecha || new Date().toLocaleDateString("es-MX", {
-    day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
-  });
+  const fecha = pago.fecha || fmtDateTime(new Date().toISOString());
 
   const sections: string[] = [];
 

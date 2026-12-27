@@ -1,5 +1,6 @@
 import type { usePrestamoDetalle, useAmortizacion, usePagos, usePromesas } from "@/hooks/usePrestamoDetalle";
 import type { generarReciboPagos } from "@/lib/pdfDocuments";
+import { hoyNegocio } from "@/lib/fechaNegocio";
 
 // ── Badge colors ──────────────────────────────────────────────────
 export const estadoBadge: Record<string, string> = {
@@ -30,10 +31,9 @@ export const defaultCols = ["#", "Capital", "Interés", "Cuota", "F.Venc.", "Dí
 export const optionalCols = ["Cap.Pag.", "Int.Pag.", "Mora Pag.", "S.Cap", "S.Int", "S.Mora", "Desc.Mora", "Avisado"];
 
 // Compute visual status: override "Pendiente" to "Vencida" when past due
-const today = new Date().toISOString().slice(0, 10);
 export function cuotaVisualStatus(c: { status: string | null; fecha_vencimiento: string; saldo_total: number | null }): string {
   const dbStatus = c.status || "Pendiente";
-  if (dbStatus === "Pendiente" && c.fecha_vencimiento < today && Number(c.saldo_total || 0) > 0) {
+  if (dbStatus === "Pendiente" && c.fecha_vencimiento < hoyNegocio() && Number(c.saldo_total || 0) > 0) {
     return "Vencida";
   }
   return dbStatus;

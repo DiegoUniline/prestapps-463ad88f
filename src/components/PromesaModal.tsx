@@ -19,7 +19,7 @@ interface PromesaModalProps {
   saldoTotal: number;
   fechaVencimiento: string;
 }
-import { $$, errorMessage } from "@/lib/utils";
+import { $$, errorMessage, fmtDate } from "@/lib/utils";
 export function PromesaModal({ open, onOpenChange, prestamoId, cuotaNum, cuotaId, saldoTotal, fechaVencimiento }: PromesaModalProps) {
   const [monto, setMonto] = useState(saldoTotal.toString());
   const [fecha, setFecha] = useState("");
@@ -70,7 +70,7 @@ export function PromesaModal({ open, onOpenChange, prestamoId, cuotaNum, cuotaId
             </div>
             <div className="text-right">
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">Vencimiento</p>
-              <p className="text-sm font-medium">{fechaVencimiento}</p>
+              <p className="text-sm font-medium">{fmtDate(fechaVencimiento)}</p>
             </div>
           </div>
 

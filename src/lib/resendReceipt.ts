@@ -1,3 +1,4 @@
+import { fmtDate } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 
 /**
@@ -80,9 +81,7 @@ export async function resendReceiptForPrestamo(opts: {
   const folio = prestamo?.id_prestamo || `PRE-${prestamoId.slice(0, 8)}`;
   const monto = Number(pago.monto_recibido || 0);
   const fechaStr = pago.fecha_pago
-    ? new Date(pago.fecha_pago + "T12:00:00").toLocaleDateString("es-MX", {
-        day: "2-digit", month: "short", year: "numeric",
-      })
+    ? fmtDate(pago.fecha_pago)
     : undefined;
 
   const { sendReceiptAsImage } = await import("@/lib/whatsappReceipt");

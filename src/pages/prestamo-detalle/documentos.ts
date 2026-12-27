@@ -25,10 +25,10 @@ export function buildActividad({ prestamo, pagosRaw, promesasRaw, cobradoresAll 
       fecha: pg.anulado ? (pg.anulado_en || pg.created_at || "") : (pg.created_at || ""),
     })),
     ...promesasRaw.map((pr) => ({
-      tipo: pr.status === "Incumplida" ? "promesa_incumplida" : "promesa",
-      desc: `Promesa de pago — ${$$(Number(pr.monto_prometido))} para ${fmtDate(pr.fecha_prometida)}`,
+      tipo: pr.situacion === "Vencida" ? "promesa_incumplida" : "promesa",
+      desc: `Promesa de pago — ${$$(Number(pr.monto))} para ${fmtDate(pr.fecha)}`,
       usuario: "—",
-      fecha: pr.created_at || "",
+      fecha: pr.creada,
     })),
   ].sort((a, b) => new Date(a.fecha).getTime() - new Date(b.fecha).getTime());
 

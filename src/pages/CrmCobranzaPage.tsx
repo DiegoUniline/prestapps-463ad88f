@@ -508,7 +508,7 @@ export default function CrmCobranzaPage() {
                             <EvidenciaVisita foto={g.foto} lat={g.gps_lat} lng={g.gps_lng} precision={g.gps_precision} />
                             <p className="text-[10px] text-muted-foreground mt-1">
                               {g.created_at ? fmtDateTime(g.created_at) : ""}
-                              {g.fecha_seguimiento ? ` • Seguimiento: ${g.fecha_seguimiento}` : ""}
+                              {g.fecha_seguimiento ? ` • Seguimiento: ${fmtDate(g.fecha_seguimiento)}` : ""}
                             </p>
                           </div>
                         );

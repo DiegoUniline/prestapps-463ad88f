@@ -19,7 +19,7 @@ import {
   RefreshCw, Receipt, ArrowRight, CalendarDays, AlertCircle,
   ShoppingCart, Minus, Plus, ChevronRight, Clock, FileText
 } from "lucide-react";
-import { $$, cn, errorMessage } from "@/lib/utils";
+import { $$, cn, errorMessage, fmtDate } from "@/lib/utils";
 import { format, differenceInDays, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { encolarWhatsApp } from "@/lib/whatsappCola";
@@ -926,11 +926,4 @@ function FacturaBadge({ estado }: { estado: string }) {
   return <Badge variant={c.variant} className="text-[10px]">{c.label}</Badge>;
 }
 
-function formatDateShort(dateStr: string) {
-  try {
-    const d = dateStr.includes("T") ? parseISO(dateStr) : parseISO(dateStr + "T00:00:00");
-    return format(d, "dd MMM yyyy", { locale: es });
-  } catch {
-    return dateStr?.split("T")[0] || "—";
-  }
-}
+const formatDateShort = (f: string) => fmtDate(f);

@@ -368,7 +368,7 @@ export default function PrestamoDetallePage() {
 
                 {/* ── TAB: Promesas ───────────────────────────────── */}
                 <TabsContent value="promesas" className="m-0">
-                  <TabPromesas promesasRaw={promesasRaw} isCancelado={isCancelado} />
+                  <TabPromesas promesas={promesasRaw} nueva={!isCancelado && proximaCuota ? () => { setSelectedCuota(proximaCuota); setPromesaOpen(true); } : undefined} />
                 </TabsContent>
 
                 {/* ── TAB: Actividad ──────────────────────────────── */}
@@ -438,7 +438,7 @@ export default function PrestamoDetallePage() {
           cuotaNum={selectedCuota.num_cuota}
           cuotaId={selectedCuota.id}
           saldoTotal={Number(selectedCuota.saldo_total || 0)}
-          fechaVencimiento={fmtDate(selectedCuota.fecha_vencimiento)}
+          fechaVencimiento={selectedCuota.fecha_vencimiento}
         />
       )}
 
