@@ -3,7 +3,7 @@ import { Boveda } from "./plugins";
 
 /**
  * La sesión se lee del llavero antes de abrir la app y se trabaja en memoria (supabase-js la consulta a cada rato).
- * Con Face ID activo queda protegida: al abrir desde cero no hay sesión hasta que el iPhone reconoce a la persona.
+ * Con Face ID o huella queda protegida: al abrir desde cero no hay sesión hasta que el teléfono reconoce a la persona.
  */
 const SESION = "sesion", PIN = "pin";
 const esSesion = (clave: string) => clave.endsWith("-auth-token");
@@ -19,7 +19,7 @@ const deQuien = (v: string | null) => { try { return (JSON.parse(v ?? "null") as
 const recordada = () => { try { return JSON.parse(localStorage.getItem("finamec-face") || "null") as { userId: string; pedir: boolean } | null; } catch { return null; } };
 const conFace = (v: string | null) => { const r = recordada(); return !!r && !!v && r.userId === deQuien(v) ? r : null; };
 
-/** Con el iPhone bloqueado el llavero no deja guardar: se repite al volver. */
+/** Con el teléfono bloqueado el llavero no deja guardar: se repite al volver. */
 let falto: { v: string; fuera: boolean } | null = null;
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible" || !falto) return;
@@ -70,10 +70,12 @@ export const sesion: Puente["sesion"] = {
 const MOTIVOS = ["cancelada", "bloqueada", "sin_registrar", "sin_permiso", "no_reconocida"] as const;
 const motivoDe = (c: unknown) => MOTIVOS.find((m) => m === c) ?? "fallo";
 
+const NOMBRES = { face: "Face ID", touch: "Touch ID", huella: "huella", rostro: "rostro", ninguna: "Face ID" } as const;
+
 export const face: Puente["face"] = {
   async disponible() {
     const { tipo, motivo } = await Boveda.disponible();
-    return { nombre: tipo === "touch" ? "Touch ID" : "Face ID", motivo: tipo === "ninguna" ? "sin_registrar" : motivo ? motivoDe(motivo) : "" };
+    return { nombre: NOMBRES[tipo], motivo: tipo === "ninguna" ? "sin_registrar" : motivo ? motivoDe(motivo) : "" };
   },
   async abrir() {
     try {

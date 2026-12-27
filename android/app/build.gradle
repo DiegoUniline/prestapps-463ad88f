@@ -1,0 +1,66 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace = "com.uniline.finamec"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.uniline.finamec"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode((System.getenv("VERSION_CODE") ?: "1").toInteger())
+        versionName "1.0.0"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // La llave para subir a Play nunca va en el repositorio.
+    signingConfigs {
+        subir {
+            def llave = System.getenv("ANDROID_LLAVE_ARCHIVO")
+            if (llave) {
+                storeFile file(llave)
+                storePassword System.getenv("ANDROID_CLAVE")
+                keyAlias "finamec"
+                keyPassword System.getenv("ANDROID_CLAVE")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv("ANDROID_LLAVE_ARCHIVO")) signingConfig signingConfigs.subir
+        }
+    }
+    lint {
+        abortOnError true
+        checkReleaseBuilds false
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    implementation "androidx.activity:activity:$androidxActivityVersion"
+    implementation "androidx.biometric:biometric:1.1.0"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+// Sin este archivo Google no entrega avisos: la versión para la tienda no se arma sin él.
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+} else if (gradle.startParameter.taskNames.any { it.toLowerCase().contains('bundlerelease') }) {
+    throw new GradleException('Falta android/app/google-services.json')
+}

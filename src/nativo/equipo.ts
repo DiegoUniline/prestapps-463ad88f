@@ -1,4 +1,5 @@
 import { App } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Geolocation } from "@capacitor/geolocation";
@@ -8,8 +9,10 @@ import type { Puente } from "@/lib/puente";
 import { Marco } from "./plugins";
 
 const anotar = (e: unknown) => console.error("app:", e);
+const android = Capacitor.getPlatform() === "android";
+export const equipo: Puente["equipo"] = android ? "teléfono" : "iPhone";
 
-/** Sin rutas ni caracteres que iOS no acepta en un archivo. */
+/** Sin rutas ni caracteres que el teléfono no acepta en un archivo. */
 export const nombreSeguro = (n: string) => n.replace(/[\\/:*?"<>|\p{Cc}]/gu, " ").replace(/\s+/g, " ").trim().replace(/^\.+/, "").slice(-120) || "archivo";
 
 const enBase64 = (b: Blob) => new Promise<string>((ok, mal) => {
@@ -52,7 +55,7 @@ export const avisos: Puente["avisos"] = {
       return await new Promise<string>((ok, mal) => {
         const reloj = setTimeout(() => mal(new Error("El teléfono tardó en responder. Intenta de nuevo")), ESPERA_MS);
         const oidos = Promise.all([
-          PushNotifications.addListener("registration", (t) => ok(t.value.toLowerCase())),
+          PushNotifications.addListener("registration", (t) => ok(android ? t.value : t.value.toLowerCase())),
           PushNotifications.addListener("registrationError", (e) => mal(new Error(e.error))),
         ]);
         soltar = () => { clearTimeout(reloj); void oidos.then((l) => l.forEach((x) => void x.remove())); };
@@ -119,6 +122,19 @@ function colorDeArriba() {
   }).observe(raiz, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true });
 }
 
+/** Botón o gesto de volver de Android: cierra lo que esté encima, regresa una pantalla o deja la app en segundo plano. */
+function botonVolver() {
+  if (!android) return;
+  App.addListener("backButton", ({ canGoBack }) => {
+    const encima = [...document.querySelectorAll('[data-state="open"]:is([role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"])')].pop();
+    if (encima) (encima.contains(document.activeElement) ? document.activeElement! : encima).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    else if (canGoBack && !document.querySelector("[data-acceso]") && location.pathname !== "/") history.back();
+    else void App.minimizeApp().catch(anotar);
+  }).catch(anotar);
+  // Canal de los avisos: con sonido y a la vista. Su nombre sale en los ajustes del teléfono.
+  PushNotifications.createChannel({ id: "avisos", name: "Avisos de FINAMEC", importance: 4, visibility: 0 }).catch(anotar);
+}
+
 export const version = async () => { const i = await App.getInfo(); return `${i.version} (${i.build})`; };
 
 export function prepararEquipo() {
@@ -126,6 +142,7 @@ export function prepararEquipo() {
   ubicacionDelTelefono();
   enlacesDelTelefono();
   colorDeArriba();
+  botonVolver();
   App.addListener("appUrlOpen", ({ url }) => { const m = /^finamec:\/\/(.*)$/.exec(url); if (m) ir(`/${m[1]}`); }).catch(anotar);
   PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => ir((notification.data as { url?: unknown })?.url)).catch(anotar);
   PushNotifications.addListener("pushNotificationReceived", () => { window.dispatchEvent(new Event("app:avisos")); }).catch(anotar);

@@ -31,7 +31,7 @@ const PRIVACIDAD: Documento = {
       "Google (Gemini): respuestas del asistente de inteligencia artificial, solo si la empresa lo activa.",
       "Círculo de Crédito: consulta de historial, solo si la empresa la usa y con autorización de la persona consultada.",
       "OpenStreetMap: imágenes de los mapas.",
-      "Apple: entrega de los avisos a tu iPhone.",
+      "Apple y Google: entrega de los avisos a tu teléfono.",
     ], "También se entregan datos cuando una autoridad lo pide conforme a la ley."],
     ["Asistente de inteligencia artificial", "Cuando una empresa lo activa, los mensajes de la conversación y los datos necesarios para contestar, como saldo y fechas de pago, se envían a Google Gemini para redactar la respuesta. El asistente no aprueba préstamos, no perdona recargos y no cambia saldos. En la app se te pide permiso antes de usar las conversaciones."],
     ["Cuánto tiempo se guardan", `Mientras la cuenta de la empresa esté abierta. Si eliminas tu usuario se borran tu nombre, correo, teléfono, foto y accesos; los pagos y préstamos que registraste se quedan en la empresa sin tus datos personales, porque son su contabilidad.`],
@@ -69,8 +69,8 @@ const SOPORTE: Documento = {
   secciones: [
     ["Olvidé mi contraseña", "En la pantalla de entrada toca Olvidé mi contraseña y abre el enlace que llega a tu correo. Si no tienes acceso a ese correo, pide a tu administrador que la cambie."],
     ["No tengo cuenta", `Las cuentas las crea el administrador de cada empresa. Si eres cliente de una empresa que te prestó, comunícate con ella: ${N} no otorga préstamos ni ve tu solicitud.`],
-    ["Entrar con Face ID", `Entra una vez con tu contraseña, abre Mi cuenta y toca Entrar con Face ID. Si cambias el rostro o la huella registrados en tu iPhone, tendrás que activarlo de nuevo.`],
-    ["No me llegan avisos", `Toca la campana y actívalos. Si dice que están bloqueados, permítelos en Ajustes de tu iPhone, ${N}, Notificaciones.`],
+    ["Entrar con Face ID o huella", `Entra una vez con tu contraseña, abre Mi cuenta y activa Entrar con Face ID o con huella. Si cambias el rostro o la huella registrados en tu teléfono, tendrás que activarlo de nuevo.`],
+    ["No me llegan avisos", `Toca la campana y actívalos. Si dice que están bloqueados, permítelos en Ajustes de tu teléfono, ${N}, Notificaciones.`],
     ["Eliminar mi cuenta", "Abre Mi cuenta y toca Eliminar mi cuenta. También puedes pedirlo por correo."],
   ],
 };

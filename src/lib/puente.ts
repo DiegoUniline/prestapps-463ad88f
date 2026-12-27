@@ -5,6 +5,8 @@
 export type MotivoFace = "cancelada" | "bloqueada" | "sin_registrar" | "sin_permiso" | "no_reconocida" | "fallo";
 
 export interface Puente {
+  /** Como se le dice al teléfono en los mensajes. */
+  equipo: "iPhone" | "teléfono";
   /** Sesión de Supabase: vive en el llavero del teléfono, no en el navegador. */
   sesion: {
     getItem(clave: string): string | null;
@@ -37,7 +39,7 @@ let actual: Puente | null = null;
 export const puente = () => actual;
 export const registrarPuente = (p: Puente | null) => { actual = p; };
 
-/** Dirección para enlaces que se abren fuera: la app vive en capacitor://localhost, que nadie más puede abrir. */
+/** Dirección para enlaces que se abren fuera: la app vive en una dirección interna que nadie más puede abrir. */
 export const origenPublico = () => (actual ? "https://finamec.com" : window.location.origin);
 
 /** Pantallas del operador y de la suscripción: solo en la web. */

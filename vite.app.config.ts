@@ -1,6 +1,6 @@
 // Compilación para la app del teléfono: `npm run app:web` deja dist-app/, que Capacitor mete en la app.
 // Es el mismo código del sitio menos lo que no debe ir en una tienda: venta, registro, suscripción y panel del operador.
-import { rmSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, mergeConfig, type Plugin, type UserConfig } from "vite";
 import base from "./vite.config";
@@ -32,6 +32,11 @@ const POLITICA = [
   "base-uri 'none'",
 ].join("; ");
 
+/** server.errorPath: la ve un Android con el visor web muy atrasado. */
+const ACTUALIZA = `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FINAMEC</title>
+<body style="margin:0;min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:32px;box-sizing:border-box;font:17px/1.5 sans-serif;color:#161619;background:#F6F7F9">
+<h1 style="font-size:24px;margin:0 0 12px">No se pudo abrir</h1><p style="margin:0">Actualiza Chrome y Android System WebView en Play Store, y vuelve a abrir FINAMEC.</p></body></html>`;
+
 function app(): Plugin {
   const salida = path.resolve(__dirname, "dist-app");
   return {
@@ -51,7 +56,10 @@ function app(): Plugin {
         .replace(/^\s*<meta (?:name="(?:apple-mobile-web-app|mobile-web-app|twitter)|property="og)[^>]*>\n/gm, "")
         .replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${POLITICA}" />`),
     },
-    closeBundle: { sequential: true, order: "post", handler() { for (const a of SOLO_WEB) rmSync(path.join(salida, a), { recursive: true, force: true }); } },
+    closeBundle: { sequential: true, order: "post", handler() {
+      for (const a of SOLO_WEB) rmSync(path.join(salida, a), { recursive: true, force: true });
+      writeFileSync(path.join(salida, "actualiza.html"), ACTUALIZA);
+    } },
   };
 }
 
@@ -62,6 +70,6 @@ export default defineConfig((env) => {
   return mergeConfig({ ...web, plugins }, {
     plugins: [app()],
     resolve: { alias: { "virtual:pwa-register": path.resolve(__dirname, "src/test/pwa-register.ts") } },
-    build: { outDir: "dist-app", target: "safari16.4", emptyOutDir: true },
+    build: { outDir: "dist-app", target: ["safari16.4", "chrome108"], emptyOutDir: true },
   });
 });

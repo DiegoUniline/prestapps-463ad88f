@@ -157,7 +157,7 @@ function Ajustes() {
         <Switch checked={recordada.pedir} onCheckedChange={pedirAlAbrir} />
       </label>
       {enApp && (
-        <Button type="button" variant="ghost" className="h-11 w-full text-destructive" onClick={() => { if (!confirm("La próxima vez entrarás con tu contraseña. ¿Quitar?")) return; recordar(null); void puente()?.sesion.acomodar(); toast.success("Quitado"); }}>Quitar de este iPhone</Button>
+        <Button type="button" variant="ghost" className="h-11 w-full text-destructive" onClick={() => { if (!confirm("La próxima vez entrarás con tu contraseña. ¿Quitar?")) return; recordar(null); void puente()?.sesion.acomodar(); toast.success("Quitado"); }}>Quitar de este {puente()?.equipo}</Button>
       )}
       {isLoading && <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />}
       <ul className="divide-y divide-border/60">

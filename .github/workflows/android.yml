@@ -1,0 +1,46 @@
+name: Android
+# Solo a mano o con [android] en el commit: compila y prueba la app en dos versiones de Android. Corre en Linux.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+permissions:
+  contents: read
+concurrency:
+  group: android
+  cancel-in-progress: true
+jobs:
+  prueba:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[android]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Compilar
+        run: |
+          npm ci --no-audit --no-fund
+          npm run app:android
+          sed -i 's/"webContentsDebuggingEnabled": false/"webContentsDebuggingEnabled": true/' android/app/src/main/assets/capacitor.config.json
+          cd android && ./gradlew assembleDebug lintDebug --console=plain -q
+      - name: Probar
+        run: |
+          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          yes | sdkmanager --install emulator "system-images;android-29;google_apis;x86_64" "system-images;android-35;google_apis;x86_64" > /dev/null
+          probar() {
+            echo no | avdmanager create avd -n "a$1" -k "system-images;android-$1;google_apis;x86_64" -d pixel_5 --force > /dev/null
+            printf 'hw.fingerprint=yes\nhw.keyboard=no\n' >> ~/.android/avd/a$1.avd/config.ini
+            emulator -avd "a$1" -port "$2" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 2 > "/tmp/a$1.txt" 2>&1 &
+            timeout 300 adb -s "emulator-$2" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done; sleep 8'
+            timeout 540 node android/prueba/prueba.mjs "emulator-$2" android/app/build/outputs/apk/debug/app-debug.apk
+          }
+          adb start-server
+          probar 29 5556 > /tmp/r29.txt 2>&1 & uno=$!
+          probar 35 5558 > /tmp/r35.txt 2>&1 & dos=$!
+          mal=0; wait $uno || mal=1; wait $dos || mal=1
+          cat /tmp/r29.txt /tmp/r35.txt
+          exit $mal

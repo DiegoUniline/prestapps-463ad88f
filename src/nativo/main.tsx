@@ -1,10 +1,10 @@
 // Entrada de la app del teléfono (vite.app.config.ts la usa en lugar de src/main.tsx).
 import "../index.css";
 import { registrarPuente } from "@/lib/puente";
-import { avisos, compartir, prepararEquipo, version, yaAbrio } from "./equipo";
+import { avisos, compartir, equipo, prepararEquipo, version, yaAbrio } from "./equipo";
 import { cargarSesion, face, sesion } from "./sesion";
 
-registrarPuente({ sesion, face, avisos, compartir, version });
+registrarPuente({ equipo, sesion, face, avisos, compartir, version });
 prepararEquipo();
 
 // La sesión se lee del llavero antes de cargar lo que la usa.

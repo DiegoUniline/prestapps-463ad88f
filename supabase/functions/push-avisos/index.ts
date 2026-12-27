@@ -2,6 +2,7 @@
 // No recibe ni devuelve datos: llamarla de más solo adelanta lo que ya estaba en cola.
 import { AppError, clienteServicio, json, servir } from "../_shared/http.ts";
 import { APNS, enviarApns, type LlaveApns } from "../_shared/apns.ts";
+import { enviarFcm, FCM, type LlaveFcm } from "../_shared/fcm.ts";
 import { enviarAviso, type LlaveVapid } from "../_shared/webpush.ts";
 
 interface Fila { suscripcion_id: string; endpoint: string; p256dh: string; auth: string; avisos: string[]; titulo: string; mensaje: string; link: string; sin_leer: number }
@@ -13,6 +14,7 @@ servir(async (req) => {
   const vapid = JSON.parse(Deno.env.get("VAPID_KEYS") || "null") as LlaveVapid | null;
   if (!vapid?.d) throw new AppError("Avisos sin configurar", 503);
   const apns = JSON.parse(Deno.env.get("APNS_LLAVE") || "null") as LlaveApns | null;
+  const fcm = JSON.parse(Deno.env.get("FCM_LLAVE") || "null") as LlaveFcm | null;
   const db = clienteServicio();
   for (let vuelta = 0; vuelta < 5; vuelta++) {
     const { data, error } = await db.rpc("push_tomar");
@@ -27,6 +29,7 @@ servir(async (req) => {
         const aviso = { titulo: f.titulo, mensaje: (f.mensaje ?? "").slice(0, 300), link: f.link, sin_leer: f.sin_leer };
         const r = f.endpoint.startsWith(APNS)
           ? apns ? await enviarApns(f.endpoint, aviso, apns) : "sin_llave" // sin llave no se acumulan en la cola
+          : f.endpoint.startsWith(FCM) ? fcm ? await enviarFcm(f.endpoint, aviso, fcm) : "sin_llave"
           : await enviarAviso(f, { ...aviso, tag: f.avisos.length === 1 ? f.avisos[0] : "avisos" }, vapid, CONTACTO);
         if (r === "caduca") caducas.push(f.suscripcion_id);
         f.avisos.forEach((a) => (r === "falla" ? fallidos : listos).add(a));

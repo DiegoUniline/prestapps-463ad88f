@@ -10,6 +10,16 @@
   "plugins": {
     "PushNotifications": {
       "presentationOptions": []
+    },
+    "SystemBars": {
+      "insetsHandling": "disable"
     }
+  },
+  "android": {
+    "webContentsDebuggingEnabled": false,
+    "minWebViewVersion": 108
+  },
+  "server": {
+    "errorPath": "actualiza.html"
   }
 }

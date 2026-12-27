@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FINAMEC</string>
+    <string name="title_activity_main">FINAMEC</string>
+    <string name="package_name">com.uniline.finamec</string>
+    <string name="custom_url_scheme">finamec</string>
+</resources>

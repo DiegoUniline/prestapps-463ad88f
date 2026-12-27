@@ -25,8 +25,9 @@ async function registrar(s: PushSubscription, g: Guardado) {
   useAvisos.setState({ estado: "activo", pagos: g.pagos });
 }
 
-// ── App del teléfono: avisos de Apple en vez de los del navegador ──
-const APNS = "https://api.push.apple.com/3/device/";
+// ── App del teléfono: avisos de Apple o de Google en vez de los del navegador ──
+/** Igual que en push_suscribir_app. */
+const destino = (token: string) => (/^[0-9a-f]+$/.test(token) ? "https://api.push.apple.com/3/device/" : "https://fcm.googleapis.com/v1/") + token;
 const EN_APP = "avisos_app", TOKEN_APP = "avisos_token";
 /** Cada persona que usa este teléfono conserva su preferencia aunque cierre sesión. */
 const preferencias = (): Record<string, { pagos: boolean }> => { try { return JSON.parse(localStorage.getItem(EN_APP) || "{}"); } catch { return {}; } };
@@ -54,7 +55,7 @@ async function quitarApp() {
   const token = localStorage.getItem(TOKEN_APP);
   if (!token) return;
   localStorage.removeItem(TOKEN_APP);
-  await rpc("push_baja", { p_endpoint: APNS + token }).then(() => {}, () => {});
+  await rpc("push_baja", { p_endpoint: destino(token) }).then(() => {}, () => {});
 }
 
 async function quitar() {
@@ -90,7 +91,7 @@ export async function activarAvisos(userId: string, pagos = false) {
   if (app) {
     if ((await app.avisos.permiso(true)) === "granted") return registrarApp(userId, pagos);
     useAvisos.setState({ estado: "bloqueado" });
-    throw new Error("Permite los avisos en Ajustes de tu iPhone, FINAMEC");
+    throw new Error(`Permite los avisos en Ajustes de tu ${app.equipo}, FINAMEC`);
   }
   if ((await Notification.requestPermission()) !== "granted") {
     const negado = Notification.permission === "denied";

@@ -107,12 +107,13 @@ const MENSAJES: Record<string, string> = {
 };
 const mensaje = (e: { code?: string }) => MENSAJES[e.code ?? ""] ?? FALLO;
 
-// ── App del teléfono: el llavero de iOS guarda la sesión y solo la entrega al reconocer la cara ──
+// ── App del teléfono: el llavero del teléfono guarda la sesión y solo la entrega al reconocer la cara ──
+const telefono = () => puente()?.equipo ?? "teléfono";
 const EN_APP: Record<MotivoFace, (n: string) => string | null> = {
   cancelada: () => null,
-  bloqueada: (n) => `${n} está en pausa por varios intentos. Bloquea tu iPhone y desbloquéalo con tu código.`,
-  sin_registrar: (n) => `Configura ${n} en Ajustes de tu iPhone.`,
-  sin_permiso: (n) => `Permite ${n} en Ajustes de tu iPhone, FINAMEC.`,
+  bloqueada: (n) => `Entrar con ${n} está en pausa por varios intentos. Bloquea tu ${telefono()} y desbloquéalo con tu código.`,
+  sin_registrar: (n) => `Configura ${n} en Ajustes de tu ${telefono()}.`,
+  sin_permiso: (n) => `Permite ${n} en Ajustes de tu ${telefono()}, FINAMEC.`,
   no_reconocida: () => "No te reconoció. Intenta otra vez.",
   fallo: () => "No se pudo usar. Intenta otra vez.",
 };
@@ -142,7 +143,7 @@ async function activarEnApp(quien: { userId: string; email: string; nombre: stri
   } catch {
     recordar(null);
     await app.sesion.acomodar().catch(() => {});
-    return { error: "Tu iPhone necesita un código de desbloqueo para guardar tu entrada." };
+    return { error: `Tu ${telefono()} necesita un código de desbloqueo para guardar tu entrada.` };
   }
 }
 async function entrarEnApp(): Promise<Resultado> {

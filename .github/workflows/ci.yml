@@ -4,7 +4,7 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: ["ios/**", "src/nativo/**", ".github/workflows/ios.yml", "**.md"]
+    paths-ignore: ["ios/**", "src/nativo/**", "android/**", ".github/workflows/android.yml", ".github/workflows/ios.yml", "**.md"]
   pull_request:
 
 concurrency:

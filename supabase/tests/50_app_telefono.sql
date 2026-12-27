@@ -20,6 +20,17 @@ SELECT public.push_baja('https://api.push.apple.com/3/device/' || repeat('ab', 3
 SELECT tests.as_postgres();
 SELECT tests.eq((SELECT count(*) FROM push_suscripciones WHERE user_id = tests.id('admin_a')), 0::bigint, 'al salir se quita');
 
+-- Android: el identificador de Google distingue mayúsculas y no se toca.
+SELECT tests.as_user(tests.id('admin_a'));
+SELECT tests.lives(format('SELECT public.push_suscribir_app(%L)', 'cAbC_1-x:APA91b' || repeat('Zz9', 40)), 'registra su Android');
+SELECT tests.throws(format('SELECT public.push_suscribir_app(%L)', repeat('a', 80) || '/../x'), 'P0001', NULL, 'rechaza uno con otra dirección');
+SELECT tests.as_postgres();
+SELECT tests.eq((SELECT endpoint FROM push_suscripciones WHERE user_id = tests.id('admin_a')), 'https://fcm.googleapis.com/v1/cAbC_1-x:APA91b' || repeat('Zz9', 40), 'queda con la dirección de Google');
+SELECT tests.as_user(tests.id('admin_a'));
+SELECT public.push_baja('https://fcm.googleapis.com/v1/cAbC_1-x:APA91b' || repeat('Zz9', 40));
+SELECT tests.as_postgres();
+SELECT tests.eq((SELECT count(*) FROM push_suscripciones WHERE user_id = tests.id('admin_a')), 0::bigint, 'al salir se quita también en Android');
+
 -- Un cobrador se va: la empresa sigue y sus registros quedan sin datos personales.
 UPDATE profiles SET telefono = '3170000000' WHERE id = tests.id('cob_a');
 CREATE TEMP TABLE antes ON COMMIT DROP AS SELECT (SELECT count(*) FROM pagos WHERE empresa_id = tests.id('emp_a')) p, (SELECT count(*) FROM prestamos WHERE cobrador_id = tests.id('cob_a')) c;
