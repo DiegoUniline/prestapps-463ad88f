@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "npm:stripe@18.5.0";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
+import { pagoDeFactura, suscripcionDeFactura } from "../_shared/facturaStripe.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
@@ -46,10 +47,6 @@ function getReadableError(code: string, message: string): string {
 }
 
 // Pre-"basil" top-level fields; the current Stripe typings no longer declare them.
-type InvoiceLegacy = Stripe.Invoice & {
-  subscription?: string | Stripe.Subscription | null;
-  payment_intent?: string | Stripe.PaymentIntent | null;
-};
 type ChargeLegacy = Stripe.Charge & { invoice?: string | Stripe.Invoice | null };
 
 interface AdminProfile {
@@ -197,8 +194,11 @@ serve(withCors(async (req) => {
       // ── Invoice paid: keep subscription active, log factura ──
       case "invoice.paid": {
         const invoice = event.data.object as Stripe.Invoice;
-        const subscriptionId = (invoice as InvoiceLegacy).subscription as string;
-        if (!subscriptionId) break;
+        const subscriptionId = suscripcionDeFactura(invoice);
+        if (!subscriptionId) {
+          logStep("Invoice without subscription, skipping", { invoice: invoice.id });
+          break;
+        }
 
         logStep("Invoice paid", { subscriptionId, amount: invoice.amount_paid });
 
@@ -236,7 +236,7 @@ serve(withCors(async (req) => {
         const facNum = `FAC-${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}${String(Math.floor(Math.random() * 9999)).padStart(4, "0")}`;
 
         const periodoInicio = periodStart ? new Date(periodStart * 1000).toISOString().split("T")[0] : now.toISOString().split("T")[0];
-        const piId = (invoice as InvoiceLegacy).payment_intent as string || null;
+        const piId = pagoDeFactura(invoice);
         let facturaNumero = facNum;
 
         // Idempotent on stripe_invoice_id: reuse the row billing-cycle/billing-fix-drafts may have created
@@ -393,8 +393,7 @@ serve(withCors(async (req) => {
             const invoiceId = ((charge as ChargeLegacy).invoice as string) || null;
             if (invoiceId) {
               const inv = await stripe.invoices.retrieve(invoiceId);
-              chargeSubId = ((inv as InvoiceLegacy).subscription as string) ||
-                (inv.parent?.subscription_details?.subscription as string) || null;
+              chargeSubId = suscripcionDeFactura(inv);
             }
           } catch (e) {
             logStep("Could not resolve invoice for charge", { error: String(e) });
