@@ -45,7 +45,6 @@ function guardarRol(userId: string, rol: RolSesion) {
   try { localStorage.setItem(ROL_KEY, JSON.stringify({ userId, ...rol })); } catch { /* sin espacio */ }
 }
 
-let porInactividad = false;
 const INACTIVITY_TIMEOUT = 30 * 60 * 1000; // 30 minutes
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -117,13 +116,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (timer) clearTimeout(timer);
     const userId = get().user?.id;
     if (userId) await olvidarPin(userId);
-    // Con la sesión aún vigente. Si se cerró por inactividad, el equipo sigue recibiendo avisos.
-    if (userId && !porInactividad) await Promise.race([apagarAvisos().catch(() => {}), new Promise((ok) => setTimeout(ok, 3000))]);
-    porInactividad = false;
+    // Con la sesión aún vigente.
+    if (userId) await Promise.race([apagarAvisos().catch(() => {}), new Promise((ok) => setTimeout(ok, 3000))]);
     ponerInsignia(0);
     set({ session: null, user: null, role: "admin", roleLoading: false, cobradorId: null, rutaIds: [], inactivityTimer: null, _roleFetchedFor: null });
     try {
-      await supabase.auth.signOut();
+      // Solo este equipo: el valor de fábrica cierra la sesión en todos.
+      await supabase.auth.signOut({ scope: "local" });
     } catch {
       // Already cleared state above
     }
@@ -166,10 +165,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!get().user) return;
 
     const timer = setTimeout(() => {
-      if (!get().user) return;
-      // Con PIN basta bloquear: cerrar la sesión impediría volver a entrar sin señal.
-      if (useBoveda.getState().estado === "abierto") bloquear();
-      else if (useBoveda.getState().estado !== "bloqueado" && navigator.onLine) { porInactividad = true; get().signOut(); }
+      // La sesión se recuerda hasta que la persona sale o le bloquean el equipo; quien tiene PIN lo vuelve a escribir.
+      if (get().user && useBoveda.getState().estado === "abierto") bloquear();
     }, INACTIVITY_TIMEOUT);
     set({ inactivityTimer: timer });
   },
