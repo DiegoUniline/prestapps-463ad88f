@@ -47,14 +47,14 @@ export function veredicto(d: DetalleScore): Veredicto {
   const usual = Math.max(1, Math.round(r.ultimo?.semanas ?? 12));
   const interes = r.ultimo?.interes ?? 0.2;
   const antes = evaluar(r, { semanas: usual, interes, monto: 0 });
-  const plazo = Math.min(usual, Math.max(1, antes.semanasMax));
+  const plazo = antes.yaCumplio ? usual : Math.min(usual, Math.max(1, antes.semanasMax));
   const e = plazo === usual ? antes : evaluar(r, { semanas: plazo, interes, monto: 0 });
   const base = { monto: null, semanas: usual };
   const luego = antes.alTerminar ? ` Cuando termine: hasta ${$$(antes.alTerminar)}.` : "";
 
   if (r.vencido > 0 && r.atraso > 3) return { ...base, respuesta: "no", titulo: "No por ahora: primero que se ponga al corriente", detalle: `Debe ${$$(r.vencido)} vencidos y lleva ${plural(r.atraso, "día", "días")} de atraso.` };
   if (c.score >= 0 && c.score < 30) return { ...base, respuesta: "no", titulo: "No se le recomienda prestar", detalle: "Su historial contigo tiene más atrasos que pagos cumplidos." };
-  if (antes.semanasMax < 1) return { ...base, respuesta: "no", titulo: "No por ahora: el riesgo pasa tu límite", detalle: "Con cualquier plazo, la probabilidad de que se atrase es más alta que la que aceptas." };
+  if (antes.semanasMax < 1 && !antes.yaCumplio) return { ...base, respuesta: "no", titulo: "No por ahora: el riesgo pasa tu límite", detalle: "Con cualquier plazo, la probabilidad de que se atrase es más alta que la que aceptas." };
   if (e.hasta === 0) return { ...base, respuesta: "no", titulo: "No le prestes más hasta que termine lo que debe",
     detalle: r.pagoMax == null ? "Tiene un crédito en curso y aún no lleva suficientes cuotas para saber cómo paga." : `Ya paga ${$$(r.carga)} por semana, cerca de lo más que ha demostrado que puede pagar.${luego}` };
 
@@ -63,9 +63,9 @@ export function veredicto(d: DetalleScore): Veredicto {
   const conMonto = { monto: hasta, semanas: plazo };
   if (!r.creditos) return { ...conMonto, respuesta: "condicion", titulo: "Sí, pero empieza con poco", detalle: `${hastaTexto}${hasta ? ", lo que sueles prestar la primera vez" : ""}. No tiene historia contigo.` };
   if (c.score >= 0 && c.score < 50) return { ...conMonto, respuesta: "condicion", titulo: "Sí, solo con aval o garantía", detalle: `${hastaTexto}. Ha fallado seguido y conviene que alguien más responda.` };
-  if (plazo < usual) return { ...conMonto, respuesta: "condicion", titulo: "Sí, pero a menos plazo", detalle: `${hastaTexto}. A ${semanas(usual)}, como la última vez, pasa tu límite de riesgo.` };
+  if (plazo < usual) return { ...conMonto, respuesta: "condicion", titulo: "Sí, pero a menos plazo", detalle: `${hastaTexto}. A ${semanas(usual)}, como la última vez, pasa tu límite de riesgo${r.ultimo && r.abiertos ? " y ese crédito todavía no lo termina" : ""}.` };
   if (c.score < 70) return { ...conMonto, respuesta: "condicion", titulo: "Sí, con cuidado", detalle: `${hastaTexto}. ${c.score < 0 ? "Aún tiene poca historia contigo." : "Paga, pero se ha atrasado; no le subas de ahí."}` };
-  return { ...conMonto, respuesta: "si", titulo: "Sí se le puede prestar", detalle: `${hastaTexto}. Ha cumplido y el riesgo está dentro de tu límite.` };
+  return { ...conMonto, respuesta: "si", titulo: "Sí se le puede prestar", detalle: `${hastaTexto}. ${antes.yaCumplio ? `Ya terminó bien un crédito de ${semanas(Math.round(r.largo!))}, así que se respeta ese plazo.` : "Ha cumplido y el riesgo está dentro de tu límite."}` };
 }
 
 export interface Razon { texto: string; dato?: string }
@@ -80,7 +80,7 @@ export function razones(d: DetalleScore): { favor: Razon[]; contra: Razon[] } {
   const n = c.cuotasTotales, ultimas = d.cuotas.filter((q) => q.estado !== "por_pagar").sort((a, b) => a.vence.localeCompare(b.vence)).slice(-6), bien = ultimas.filter((q) => q.estado === "a_tiempo").length;
   if (n) (c.cuotasATiempo / n >= 0.7 ? favor : contra).push({ texto: `Pagó a tiempo ${c.cuotasATiempo} de ${n} cuotas`, dato: pct(c.cuotasATiempo, n) });
   if (n > 6 && ultimas.length === 6) (bien / 6 >= 0.7 ? favor : contra).push({ texto: `De sus últimas 6 cuotas, ${bien} a tiempo`, dato: pct(bien, 6) });
-  if (r.terminados) favor.push({ texto: `Ya terminó de pagar ${plural(r.terminados, "crédito", "créditos")}` });
+  if (r.terminados) favor.push({ texto: `Ya terminó de pagar ${plural(r.terminados, "crédito", "créditos")}`, ...(r.largo ? { dato: `hasta ${semanas(Math.max(1, Math.round(r.largo)))}` } : {}) });
   else if (r.creditos) contra.push({ texto: "Todavía no termina ningún crédito contigo" });
   if (r.pagoMax) favor.push({ texto: "Lo más que ha demostrado pagar por semana", dato: $$(r.pagoMax) });
   else if (r.n >= 3) contra.push({ texto: "No ha llevado bien ningún crédito completo: no se sabe cuánto aguanta" });
