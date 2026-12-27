@@ -26,7 +26,7 @@ servir(async (req) => {
       await Promise.all(filas.slice(i, i + 20).map(async (f) => {
         const aviso = { titulo: f.titulo, mensaje: (f.mensaje ?? "").slice(0, 300), link: f.link, sin_leer: f.sin_leer };
         const r = f.endpoint.startsWith(APNS)
-          ? await enviarApns(f.endpoint, aviso, apns)
+          ? apns ? await enviarApns(f.endpoint, aviso, apns) : "sin_llave" // sin llave no se acumulan en la cola
           : await enviarAviso(f, { ...aviso, tag: f.avisos.length === 1 ? f.avisos[0] : "avisos" }, vapid, CONTACTO);
         if (r === "caduca") caducas.push(f.suscripcion_id);
         f.avisos.forEach((a) => (r === "falla" ? fallidos : listos).add(a));
