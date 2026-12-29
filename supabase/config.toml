@@ -80,3 +80,9 @@ verify_jwt = false
 
 [functions.cli-push]
 verify_jwt = false
+
+[functions.evolution-conexion]
+verify_jwt = false
+
+[functions.evolution-webhook]
+verify_jwt = false

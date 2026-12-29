@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "npm:stripe@18.5.0";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
+import { configSistema, enviarSistema } from "../_shared/wa-sistema.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
@@ -80,23 +81,6 @@ const logStep = (step: string, details?: unknown) => {
 const DIAS_GRACIA = 3;
 
 // ── WhatsApp helpers ──────────────────────────────
-function getPhoneCandidates(phone: string): string[] {
-  const digits = String(phone || "").replace(/\D/g, "");
-  const candidates = new Set<string>();
-  if (digits) candidates.add(digits);
-  if (digits.length === 10) {
-    candidates.add(`52${digits}`);
-    candidates.add(`521${digits}`);
-  }
-  if (digits.length === 12 && digits.startsWith("52")) {
-    candidates.add(`521${digits.slice(2)}`);
-  }
-  if (digits.length === 13 && digits.startsWith("521")) {
-    candidates.add(`52${digits.slice(3)}`);
-  }
-  return Array.from(candidates);
-}
-
 // Pre-"basil" top-level invoice fields; the current Stripe typings no longer declare them.
 type InvoiceLegacy = Stripe.Invoice & { charge?: unknown; payment_intent?: unknown };
 
@@ -123,52 +107,6 @@ function errorMessage(e: unknown): string | undefined {
   return undefined;
 }
 
-const WA_BACKOFFS_MS = [0, 1500, 4000];
-
-// Retries transient failures (network, 5xx, 429, connection closed) with backoff; never throws.
-async function postWhatsApp(apiUrl: string, apiToken: string, phone: string, message: string) {
-  let lastError: string | null = null;
-  let transient = false;
-  for (let attempt = 0; attempt < WA_BACKOFFS_MS.length; attempt++) {
-    if (WA_BACKOFFS_MS[attempt] > 0) await new Promise((r) => setTimeout(r, WA_BACKOFFS_MS[attempt]));
-    try {
-      const res = await fetch(apiUrl, {
-        method: "POST",
-        headers: { "x-api-token": apiToken, "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "send-text", phone, message }),
-      });
-      const raw = await res.text().catch(() => "");
-      if (res.ok) return { success: true, error: null, transient: false };
-      lastError = `HTTP ${res.status}: ${raw.slice(0, 300)}`;
-      const errStr = raw.toLowerCase();
-      transient = res.status >= 500 || res.status === 429 ||
-        errStr.includes("connection closed") || errStr.includes("timeout") || errStr.includes("econn");
-      if (!transient) break;
-    } catch (e) {
-      lastError = errorMessage(e) || "Network error";
-      transient = true;
-    }
-  }
-  return { success: false, error: lastError, transient };
-}
-
-async function sendWhatsAppWithFallback(
-  apiUrl: string,
-  apiToken: string,
-  mensaje: string,
-  candidates: string[],
-) {
-  let lastError: string | null = null;
-  for (const candidate of candidates) {
-    const r = await postWhatsApp(apiUrl, apiToken, candidate, mensaje);
-    if (r.success) return { success: true, phoneUsed: candidate, error: null };
-    lastError = r.error;
-    logStep("WA attempt failed", { phone: candidate, error: r.error });
-    if (r.transient) break;
-  }
-  return { success: false, phoneUsed: candidates[0] || null, error: lastError };
-}
-
 async function getEmpresaAdmins(supabase: SupabaseClient, empresaId: string): Promise<AdminProfile[]> {
   const { data: profiles } = await supabase
     .from("profiles")
@@ -185,33 +123,6 @@ async function getEmpresaAdmins(supabase: SupabaseClient, empresaId: string): Pr
   return (profiles || []).filter((p: AdminProfile) => adminSet.has(p.id));
 }
 
-async function getSystemWaConfig(supabase: SupabaseClient) {
-  try {
-    // Get system token
-    const { data } = await supabase
-      .from("system_notification_templates")
-      .select("message_template")
-      .eq("template_key", "__system_wa_config")
-      .maybeSingle();
-    if (!data?.message_template) return null;
-    const cfg = JSON.parse(data.message_template);
-    if (!cfg.api_token) return null;
-
-    // Get shared API URL from any empresa's whatsapp_config
-    const { data: anyWa } = await supabase
-      .from("whatsapp_config")
-      .select("api_url")
-      .limit(1)
-      .maybeSingle();
-
-    const api_url = cfg.api_url || anyWa?.api_url;
-    if (!api_url) return null;
-
-    return { api_url, api_token: cfg.api_token };
-  } catch {}
-  return null;
-}
-
 async function notifyEmpresaAdmins(
   supabase: SupabaseClient,
   empresaId: string,
@@ -220,15 +131,14 @@ async function notifyEmpresaAdmins(
 ) {
   try {
     // Use SYSTEM WA config (API central del sistema)
-    const waConfig = await getSystemWaConfig(supabase);
+    const waConfig = await configSistema(supabase);
     if (!waConfig) return;
 
     const profiles = await getEmpresaAdmins(supabase, empresaId);
 
     for (const profile of profiles) {
       if (!profile.telefono) continue;
-      const candidates = getPhoneCandidates(profile.telefono);
-      const result = await sendWhatsAppWithFallback(waConfig.api_url, waConfig.api_token, mensaje, candidates);
+      const result = await enviarSistema(waConfig, profile.telefono, mensaje);
 
       logStep("WA notification", { phone: result.phoneUsed, success: result.success, tipo });
 

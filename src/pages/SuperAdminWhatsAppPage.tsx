@@ -42,7 +42,7 @@ type SaWaConfig = Tables<"whatsapp_config"> & {
   empresas: { nombre: string; telefono: string | null } | null;
 };
 type SaSystemTemplate = Tables<"system_notification_templates">;
-interface SaSystemWaConfig { api_url: string; api_token: string }
+interface SaSystemWaConfig { api_url: string; api_token: string; numeros?: { id: string; nombre: string | null; numero: string | null; sistema: boolean; estado: string; empresas: { nombre: string } | null }[] }
 
 /* ── helper to call the SA edge function ── */
 async function saFetch<T = unknown>(action: string, method: "GET" | "POST" = "GET", body?: Record<string, unknown>): Promise<T> {
@@ -434,6 +434,31 @@ export default function SuperAdminWhatsAppPage({ embedded }: { embedded?: boolea
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="sys-numero" className="text-sm font-medium">Número conectado por QR</Label>
+                <p className="text-xs text-muted-foreground">Conéctalo en Configuración → WhatsApp y elígelo aquí. Manda los códigos de registro, los de la app del cliente y los avisos de facturación.</p>
+                <select
+                  id="sys-numero"
+                  className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                  value={systemWaConfig?.numeros?.find((n) => n.sistema)?.id ?? ""}
+                  disabled={savingConfig || !systemWaConfig}
+                  onChange={async (e) => {
+                    setSavingConfig(true);
+                    try {
+                      await saFetch("save-system-wa-numero", "POST", { numero_id: e.target.value || null });
+                      await queryClient.invalidateQueries({ queryKey: ["sa-system-wa-config"] });
+                      toast.success("Número del sistema guardado");
+                    } catch (x) {
+                      toast.error("Error: " + errorMessage(x));
+                    } finally {
+                      setSavingConfig(false);
+                    }
+                  }}
+                >
+                  <option value="">Ninguno (usar el token)</option>
+                  {systemWaConfig?.numeros?.map((n) => <option key={n.id} value={n.id}>{[n.empresas?.nombre, n.nombre, n.numero].filter(Boolean).join(" · ")}{n.estado === "activo" ? "" : " (desconectado)"}</option>)}
+                </select>
+              </div>
               <div className="space-y-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="sys-token" className="text-sm font-medium">API Token del Sistema</Label>
@@ -477,7 +502,7 @@ export default function SuperAdminWhatsAppPage({ embedded }: { embedded?: boolea
                   <Save className="h-4 w-4 mr-2" />
                   {savingConfig ? "Guardando..." : "Guardar"}
                 </Button>
-                {systemWaConfig?.api_token ? (
+                {systemWaConfig?.api_token || systemWaConfig?.numeros?.some((n) => n.sistema) ? (
                   <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20">
                     <Wifi className="h-3 w-3 mr-1" /> Configurado
                   </Badge>

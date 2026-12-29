@@ -4,9 +4,11 @@
 //   { action: "contacto", conversacion_id }   plantilla para volver a escribirle a quien no ha escrito en 24 h
 //   { action: "archivo", mensaje_id }         → { url } temporal del archivo de un mensaje
 import { AppError, clienteServicio, exigirSesion, json, servir } from "../_shared/http.ts";
+import { esQr, EvolutionError, reaccionarPorQr } from "../_shared/evolution.ts";
 import { hadesSubir, HadesError } from "../_shared/hades.ts";
 import { BUCKET, copiarMedio, extensionDe, mimeSeguro } from "../_shared/medios.ts";
-import { enviarPorHades, type MensajeWa, PLANTILLAS, reaccionarPorHades } from "../_shared/whatsapp-hades.ts";
+import { type MensajeWa, PLANTILLAS, reaccionarPorHades } from "../_shared/whatsapp-hades.ts";
+import { enviarWa } from "../_shared/whatsapp.ts";
 
 const MAX_ARCHIVO = 15 * 1024 * 1024;
 const VENTANA_MS = (24 * 60 - 10) * 60_000;
@@ -37,22 +39,27 @@ servir(async (req) => {
   if (eN) throw eN;
   if (n.estado !== "activo") throw new AppError("Este número está desconectado de WhatsApp", 409);
 
-  const abierta = !!c.ultimo_entrante_at && Date.now() - Date.parse(c.ultimo_entrante_at) < VENTANA_MS;
+  // La regla de las 24 horas es de Meta: por QR no existe.
+  const qr = esQr(n.conexion_id);
+  const abierta = qr || !!c.ultimo_entrante_at && Date.now() - Date.parse(c.ultimo_entrante_at) < VENTANA_MS;
   // El mensaje que se contesta o al que se reacciona, solo si es de este chat y WhatsApp lo conoce.
   const pedido = body.action === "reaccionar" ? body.mensaje_id : body.responde_a;
-  let externo: string | null = null;
+  let externo: string | null = null, mio = false;
   if (pedido) {
-    const { data: q } = await sesion.db.from("wa_mensajes").select("externo_id").eq("id", pedido).eq("conversacion_id", c.id).neq("direccion", "nota").maybeSingle();
-    if (q?.externo_id && !/^(local|prog|ia)-/.test(q.externo_id)) externo = q.externo_id;
+    const { data: q } = await sesion.db.from("wa_mensajes").select("externo_id, direccion").eq("id", pedido).eq("conversacion_id", c.id).neq("direccion", "nota").maybeSingle();
+    if (q?.externo_id && !/^(local|prog|ia)-/.test(q.externo_id)) {
+      externo = q.externo_id;
+      mio = q.direccion === "saliente";
+    }
   }
   if (body.action === "reaccionar") {
     if (!externo) throw new AppError("No se puede reaccionar a este mensaje");
     if (!abierta) throw new AppError("Pasaron 24 horas desde su último mensaje: WhatsApp ya no deja reaccionar", 409);
     const emoji = String(body.emoji ?? "").slice(0, 16);
-    await reaccionarPorHades(n.conexion_id, c.telefono, externo, emoji).catch((e) => {
-      throw e instanceof HadesError ? new AppError(e.message, 502) : e;
+    await (qr ? reaccionarPorQr(n.conexion_id, c.telefono, externo, mio, emoji) : reaccionarPorHades(n.conexion_id, c.telefono, externo, emoji)).catch((e) => {
+      throw e instanceof HadesError || e instanceof EvolutionError ? new AppError(e.message, 502) : e;
     });
-    const { error } = await db.rpc("wa_reaccion", { p_externo: externo, p_emoji: emoji, p_lado: "negocio" });
+    const { error } = await db.rpc("wa_reaccion", { p_externo: externo, p_emoji: emoji, p_lado: "negocio", p_empresa: sesion.empresaId });
     if (error) throw error;
     return json({ ok: true });
   }
@@ -79,7 +86,7 @@ servir(async (req) => {
       const { error } = await db.storage.from(BUCKET).upload(ruta, datos, { contentType: mime, upsert: true });
       if (error) throw error;
       archivo = { ruta, mime, nombre };
-      if (mime === "audio/ogg") {
+      if (mime === "audio/ogg" && !qr) {
         tipo = "audio";
         m.texto = "";
         m.vozId = await hadesSubir(n.conexion_id, datos, nombre, mime).catch((e) => {
@@ -88,15 +95,15 @@ servir(async (req) => {
       } else {
         const { data: firmada, error: e2 } = await db.storage.from(BUCKET).createSignedUrl(ruta, 3600);
         if (e2) throw e2;
-        const t = mime === "image/jpeg" || mime === "image/png" ? "image" : mime === "video/mp4" ? "video" : mime.startsWith("audio/") ? "audio" : "file";
-        tipo = { image: "imagen", video: "video", audio: "audio", file: "documento" }[t];
-        if (t === "audio") m.texto = "";
-        Object.assign(m, { mediaUrl: firmada.signedUrl, mediaTipo: t, mediaNombre: nombre });
+        const t = mime === "audio/ogg" ? "voz" : mime === "image/jpeg" || mime === "image/png" ? "image" : mime === "video/mp4" ? "video" : mime.startsWith("audio/") ? "audio" : "file";
+        tipo = { image: "imagen", video: "video", audio: "audio", voz: "audio", file: "documento" }[t];
+        if (tipo === "audio") m.texto = "";
+        Object.assign(m, { mediaUrl: firmada.signedUrl, mediaTipo: t, mediaNombre: nombre, mediaMime: mime });
       }
     } else if (!m.texto) throw new AppError("Escribe un mensaje");
   }
 
-  const r = await enviarPorHades(n.conexion_id, m, body.action === "enviar", n.plantillas ?? {}, `finamec-chat-${clave}`);
+  const r = await enviarWa(db, n.conexion_id, m, body.action === "enviar", n.plantillas ?? {}, `finamec-chat-${clave}`);
   if (!r.success) throw new AppError(r.error || "WhatsApp no aceptó el mensaje", 502);
   const { data: guardado, error } = await db.rpc("wa_guardar_mensaje", { p: {
     numero_id: n.id, telefono: c.telefono, direccion: "saliente", origen: "persona", enviado_por: sesion.userId,

@@ -70,7 +70,8 @@ export default function WhatsAppConfigPage() {
   const queryClient = useQueryClient();
 
   const { data: hades } = useHadesConfig();
-  const conHades = !!hades?.wa_conexion_id;
+  // Con un número conectado ya no hace falta el token de antes; solo lo ve quien todavía lo usa.
+  const conectado = !!hades?.wa_conexion_id || !!panel?.numeros.some((n) => n.estado === "activo");
 
   // ── Config ────────────────────────────────
   const { data: config, isLoading: loadingConfig } = useQuery({
@@ -87,6 +88,8 @@ export default function WhatsAppConfigPage() {
       return data && { ...data, api_token: token.data };
     },
   });
+
+  const verToken = !conectado && !!config?.api_token;
 
   const [form, setForm] = useState({
     api_token: "",
@@ -235,7 +238,7 @@ export default function WhatsAppConfigPage() {
   const sendTestMessage = async () => {
     const phone = testPhone.trim();
     if (!phone) { toast.error("Ingresa un número de teléfono"); return; }
-    if (!conHades && !form.api_token) { toast.error("Configura primero el API Token"); return; }
+    if (!conectado && !form.api_token) { toast.error("Conecta primero tu WhatsApp"); return; }
     setSendingTest(true);
     try {
       const { data, error } = await supabase.functions.invoke("whatsapp-sender", {
@@ -245,7 +248,7 @@ export default function WhatsAppConfigPage() {
           phone,
           message: testMessage,
           tipo: "prueba",
-          ...(conHades ? {} : { override_api_token: form.api_token }),
+          ...(conectado ? {} : { override_api_token: form.api_token }),
         },
       });
       if (error) throw error;
@@ -369,11 +372,11 @@ export default function WhatsAppConfigPage() {
           <NumerosCard conIa={!!panel?.ia} />
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">{conHades ? "Opciones de envío" : "Conexión WhatsAPI"}</CardTitle>
-              <CardDescription>{conHades ? "Elige qué mensajes se envían solos" : "Ingresa tu API Token y configura las opciones de envío"}</CardDescription>
+              <CardTitle className="text-base">{verToken ? "Conexión anterior" : "Opciones de envío"}</CardTitle>
+              <CardDescription>{verToken ? "Sigue funcionando mientras conectas tu número arriba" : "Elige qué mensajes se envían solos"}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              {!conHades && <><div className="space-y-4">
+              {verToken && <><div className="space-y-4">
                 <div>
                   <Label>API Token</Label>
                   {config?.api_token && (
@@ -493,7 +496,7 @@ export default function WhatsAppConfigPage() {
                     />
                   </div>
                 </div>
-                <Button onClick={sendTestMessage} disabled={sendingTest || (!conHades && !form.api_token)} size="sm">
+                <Button onClick={sendTestMessage} disabled={sendingTest || (!conectado && !form.api_token)} size="sm">
                   {sendingTest ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Send className="h-3.5 w-3.5 mr-1.5" />}
                   Enviar mensaje de prueba
                 </Button>

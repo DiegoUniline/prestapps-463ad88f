@@ -142,7 +142,20 @@ serve(withCors(async (req) => {
       if (error) throw error;
       let config = { api_url: "", api_token: "" };
       try { config = JSON.parse(data?.message_template || "{}"); } catch {}
-      return new Response(JSON.stringify(config), {
+      // Números por QR que pueden mandar los avisos y códigos de FINAMEC.
+      const { data: numeros, error: eNum } = await supabase.from("wa_numeros")
+        .select("id, nombre, numero, sistema, estado, empresas(nombre)").eq("proveedor", "qr").neq("estado", "conectando").order("created_at");
+      if (eNum) throw eNum;
+      return new Response(JSON.stringify({ ...config, numeros }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "save-system-wa-numero" && req.method === "POST") {
+      const { numero_id } = await req.json();
+      const { error } = await supabase.rpc("wa_numero_sistema", { p_id: numero_id || null });
+      if (error) throw error;
+      return new Response(JSON.stringify({ success: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

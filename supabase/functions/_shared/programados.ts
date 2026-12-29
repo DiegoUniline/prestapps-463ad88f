@@ -1,19 +1,20 @@
 // Mensajes que alguien dejó programados desde la bandeja de WhatsApp.
-import { enviarPorHades } from "./whatsapp-hades.ts";
+import { enviarWa } from "./whatsapp.ts";
 
 interface Programado {
   id: string; texto: string; creado_por: string | null; telefono: string; numero_id: string; conexion_id: string; conectado: boolean; ventana: boolean;
 }
-type Rpc = { rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string } | null }> };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = { from(t: string): any; rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string } | null }> };
 
 /** Manda los que ya tocan. Repetirlo no duplica: la clave del envío es la del programado. */
-export async function enviarProgramados(db: Rpc) {
+export async function enviarProgramados(db: Db) {
   const { data, error } = await db.rpc("wa_programados_tomar", { p_limite: 20 });
   if (error) throw new Error(error.message);
   for (const p of (data ?? []) as Programado[]) {
     const r = !p.conectado ? { success: false, error: "El número está desconectado de WhatsApp", permanente: false, mensajeId: null }
       : !p.ventana ? { success: false, error: "Pasaron 24 horas desde su último mensaje", permanente: true, mensajeId: null }
-      : await enviarPorHades(p.conexion_id, { telefono: p.telefono, texto: p.texto }, true, {}, `finamec-prog-${p.id}`)
+      : await enviarWa(db, p.conexion_id, { telefono: p.telefono, texto: p.texto }, true, {}, `finamec-prog-${p.id}`)
         .catch((e) => ({ success: false, error: e instanceof Error ? e.message : "No se pudo enviar", permanente: false, mensajeId: null }));
     if (r.success) {
       const { error: e1 } = await db.rpc("wa_guardar_mensaje", { p: {

@@ -7,7 +7,7 @@ import { $$, fmtDate } from "@/lib/utils";
 /** Las tablas wa_* todavía no están en los tipos generados. */
 export const waDb = supabase as unknown as SupabaseClient;
 
-export interface Numero { id: string; nombre: string | null; numero: string | null; estado: string; cobrador_id: string | null; principal: boolean; contacto: string | null }
+export interface Numero { id: string; proveedor?: "oficial" | "qr"; nombre: string | null; numero: string | null; estado: string; cobrador_id: string | null; principal: boolean; contacto: string | null }
 export interface Panel { ia: boolean; asistente: string | null; numeros: Numero[] }
 export interface Conversacion {
   id: string; numero_id: string; telefono: string; nombre: string; tipo: "cliente" | "equipo" | "desconocido"; cliente_id: string | null; atiende: "ia" | "persona"; asignado_a: string | null;
@@ -67,7 +67,7 @@ export function textoEspera(c: Conversacion, conIa: boolean, ahora: number): str
 const VENTANA_MS = (24 * 60 - 10) * 60_000;
 /** WhatsApp solo deja escribir libre las 24 horas siguientes a su último mensaje. */
 export const cierraVentana = (c: Pick<Conversacion, "ultimo_entrante_at">) => (c.ultimo_entrante_at ? Date.parse(c.ultimo_entrante_at) + VENTANA_MS : 0);
-export const ventanaAbierta = (c: Pick<Conversacion, "ultimo_entrante_at">, ahora = Date.now()) => !!c.ultimo_entrante_at && ahora - Date.parse(c.ultimo_entrante_at) < VENTANA_MS;
+export const ventanaAbierta = (c: Pick<Conversacion, "ultimo_entrante_at">, ahora = Date.now(), qr = false) => qr || !!c.ultimo_entrante_at && ahora - Date.parse(c.ultimo_entrante_at) < VENTANA_MS;
 
 const ZONA = "America/Mexico_City";
 export const horaMsj = (f: string) => new Date(f).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: ZONA });

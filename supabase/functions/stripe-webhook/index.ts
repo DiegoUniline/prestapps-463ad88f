@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "npm:stripe@18.5.0";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
+import { configSistema, enviarSistema } from "../_shared/wa-sistema.ts";
 import { pagoDeFactura, suscripcionDeFactura } from "../_shared/facturaStripe.ts";
 
 const corsHeaders = {
@@ -478,86 +479,6 @@ serve(withCors(async (req) => {
 }));
 
 // ── WhatsApp alert helper ──────────────────────────
-function normalizePhone(phone: string): string {
-  return String(phone || "").replace(/\D/g, "");
-}
-
-function getPhoneCandidates(phone: string, ladaPais: string = "52"): string[] {
-  const raw = String(phone || "").trim();
-  const digits = normalizePhone(raw);
-  const lada = normalizePhone(ladaPais);
-  const candidates = new Set<string>();
-
-  if (raw) candidates.add(raw);
-  if (digits) candidates.add(digits);
-
-  // If phone looks like a local number (no country code), prepend lada
-  // Common local lengths: 10 (MX, CO), 9 (PE, CL), 8, 11 (BR)
-  if (digits.length >= 8 && digits.length <= 11 && !digits.startsWith(lada)) {
-    candidates.add(`${lada}${digits}`);
-    // MX special: also try with 1 after country code
-    if (lada === "52") {
-      candidates.add(`521${digits}`);
-    }
-  }
-
-  // If already has lada + local, also try MX variant with 1
-  if (lada === "52" && digits.startsWith("52") && !digits.startsWith("521")) {
-    candidates.add(`521${digits.slice(2)}`);
-  }
-  if (lada === "52" && digits.startsWith("521")) {
-    candidates.add(`52${digits.slice(3)}`);
-  }
-
-  return Array.from(candidates);
-}
-
-const WA_BACKOFFS_MS = [0, 1500, 4000];
-
-// Retries transient failures (network, 5xx, 429, connection closed) with backoff; never throws.
-async function postWhatsApp(apiUrl: string, apiToken: string, phone: string, message: string) {
-  let lastError: string | null = null;
-  let transient = false;
-  for (let attempt = 0; attempt < WA_BACKOFFS_MS.length; attempt++) {
-    if (WA_BACKOFFS_MS[attempt] > 0) await new Promise((r) => setTimeout(r, WA_BACKOFFS_MS[attempt]));
-    try {
-      const res = await fetch(apiUrl, {
-        method: "POST",
-        headers: { "x-api-token": apiToken, "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "send-text", phone, message }),
-      });
-      const raw = await res.text().catch(() => "");
-      if (res.ok) return { success: true, error: null, transient: false };
-      lastError = `HTTP ${res.status}: ${raw.slice(0, 300)}`;
-      const errStr = raw.toLowerCase();
-      transient = res.status >= 500 || res.status === 429 ||
-        errStr.includes("connection closed") || errStr.includes("timeout") || errStr.includes("econn");
-      if (!transient) break;
-    } catch (e) {
-      lastError = errorMessage(e) || "Network error";
-      transient = true;
-    }
-  }
-  return { success: false, error: lastError, transient };
-}
-
-async function sendWhatsAppWithFallback(
-  apiUrl: string,
-  apiToken: string,
-  mensaje: string,
-  candidates: string[],
-) {
-  let lastError: string | null = null;
-  for (const candidate of candidates) {
-    const r = await postWhatsApp(apiUrl, apiToken, candidate, mensaje);
-    if (r.success) return { success: true, phoneUsed: candidate, error: null };
-    lastError = r.error;
-    logStep("WhatsApp attempt failed", { phone: candidate, error: r.error });
-    if (r.transient) break;
-  }
-  return { success: false, phoneUsed: candidates[0] || null, error: lastError };
-}
-
 async function getEmpresaAdmins(supabase: SupabaseClient, empresaId: string): Promise<AdminProfile[]> {
   const { data: profiles } = await supabase
     .from("profiles")
@@ -574,33 +495,6 @@ async function getEmpresaAdmins(supabase: SupabaseClient, empresaId: string): Pr
   return (profiles || []).filter((p: AdminProfile) => adminSet.has(p.id));
 }
 
-async function getSystemWaConfig(supabase: SupabaseClient) {
-  try {
-    // Get system token
-    const { data } = await supabase
-      .from("system_notification_templates")
-      .select("message_template")
-      .eq("template_key", "__system_wa_config")
-      .maybeSingle();
-    if (!data?.message_template) return null;
-    const cfg = JSON.parse(data.message_template);
-    if (!cfg.api_token) return null;
-
-    // Get shared API URL from any empresa's whatsapp_config
-    const { data: anyWa } = await supabase
-      .from("whatsapp_config")
-      .select("api_url")
-      .limit(1)
-      .maybeSingle();
-
-    const api_url = cfg.api_url || anyWa?.api_url;
-    if (!api_url) return null;
-
-    return { api_url, api_token: cfg.api_token };
-  } catch {}
-  return null;
-}
-
 async function sendWhatsAppAlert(
   supabase: SupabaseClient,
   empresaId: string,
@@ -608,7 +502,7 @@ async function sendWhatsAppAlert(
 ) {
   try {
     // Use SYSTEM WA config (API central del sistema)
-    const waConfig = await getSystemWaConfig(supabase);
+    const waConfig = await configSistema(supabase);
 
     if (!waConfig) {
       logStep("System WA config not set, skipping", { empresaId });
@@ -633,15 +527,7 @@ async function sendWhatsAppAlert(
     for (const profile of profiles) {
       if (!profile.telefono) continue;
 
-      const phoneCandidates = getPhoneCandidates(profile.telefono, ladaPais);
-      if (!phoneCandidates.length) continue;
-
-      const result = await sendWhatsAppWithFallback(
-        waConfig.api_url,
-        waConfig.api_token,
-        opts.mensaje,
-        phoneCandidates,
-      );
+      const result = await enviarSistema(waConfig, profile.telefono, opts.mensaje, ladaPais);
 
       logStep("WhatsApp alert sent", {
         originalPhone: profile.telefono,

@@ -1,4 +1,5 @@
 // Archivos de la bandeja: se copian de WhatsApp (que los borra) al almacén privado de FINAMEC.
+import { esQr, medioQr } from "./evolution.ts";
 import { hadesMedio } from "./hades.ts";
 import type { SupabaseClient } from "./http.ts";
 
@@ -26,7 +27,8 @@ export async function copiarMedio(db: SupabaseClient, mensajeId: string): Promis
   if (m.archivo?.ruta) return m.archivo.ruta;
   const c = m.wa_conversaciones as unknown as { id: string; wa_numeros: { conexion_id: string } };
   if (!m.archivo?.id) return null;
-  const { datos, tipo } = await hadesMedio(m.archivo.id, c.wa_numeros.conexion_id);
+  const conexion = c.wa_numeros.conexion_id;
+  const { datos, tipo } = esQr(conexion) ? await medioQr(conexion, m.archivo.id) : await hadesMedio(m.archivo.id, conexion);
   const mime = mimeSeguro(tipo || m.archivo.mime);
   const ruta = `${m.empresa_id}/${c.id}/${m.id}.${extensionDe(mime)}`;
   const { error: e1 } = await db.storage.from(BUCKET).upload(ruta, datos, { contentType: mime, upsert: true });

@@ -58,7 +58,7 @@ export function Chat({ c, panel, yo, equipo, escribe, elimina, ahora, acciones, 
   const [programando, setProgramando] = useState<{ texto: string; limpiar: () => void } | null>(null);
   const zona = useRef<HTMLDivElement>(null), abajo = useRef(true), alto = useRef(0), caja = useRef<ManejoCompositor>(null);
   const numero = panel.numeros.find((n) => n.id === c.numero_id);
-  const conectado = !numero || numero.estado === "activo", abierta = ventanaAbierta(c, ahora), asistente = panel.asistente;
+  const conectado = !numero || numero.estado === "activo", qr = numero?.proveedor === "qr", abierta = ventanaAbierta(c, ahora, qr), asistente = panel.asistente;
   const nombreDe = (id: string | null) => (id === yo ? "Tú" : equipo.find((p) => p.id === id)?.nombre ?? null);
   const { quienes, avisar } = useEscribiendo(c.id, yo);
   const escribiendo = quienes.map(nombreDe).filter(Boolean);
@@ -225,14 +225,14 @@ export function Chat({ c, panel, yo, equipo, escribe, elimina, ahora, acciones, 
         {escribe && !conectado && <p className="border-t bg-card px-4 py-2 text-center text-xs text-destructive">Este número está desconectado de WhatsApp.</p>}
         {escribiendo.length > 0 && <p aria-live="polite" className="px-4 py-1 text-xs italic text-muted-foreground">{escribiendo.length === 1 ? `${escribiendo[0]} está escribiendo…` : `${escribiendo.join(" y ")} están escribiendo…`}</p>}
         {escribe && <div className="pt-2"><Compositor manejo={caja} bloqueo={bloqueo} citado={citado} quitarCita={() => setCitado(null)} respuestas={respuestas} administrar={administrar} datosCredito={credito.datos} teclea={avisar}
-          aviso={abierta ? <span title="Tiempo que queda para escribirle por WhatsApp" className="inline-flex items-center gap-1 whitespace-nowrap"><Clock3 className="h-3.5 w-3.5" /><span className="hidden min-[1500px]:inline">Ventana abierta: </span>{faltan >= 60 ? `${Math.floor(faltan / 60)} h` : `${Math.max(1, faltan)} min`}</span> : null}
+          aviso={abierta && !qr ? <span title="Tiempo que queda para escribirle por WhatsApp" className="inline-flex items-center gap-1 whitespace-nowrap"><Clock3 className="h-3.5 w-3.5" /><span className="hidden min-[1500px]:inline">Ventana abierta: </span>{faltan >= 60 ? `${Math.floor(faltan / 60)} h` : `${Math.max(1, faltan)} min`}</span> : null}
           enviar={(t, a) => void enviar(t, a)} programar={(texto, limpiar) => setProgramando({ texto, limpiar })}
           anotar={async (t) => { await pedirWa("wa_nota", { p_id: c.id, p_texto: t }); abajo.current = true; await refetch(); }} /></div>}
       </div>
       {credito.dialogos}
       {viendo && <Visor medios={medios} inicial={viendo} cerrar={() => setViendo(null)} />}
-      {reenviando && <Reenviar m={reenviando} desde={c.id} chats={chats} cerrar={() => setReenviando(null)} />}
-      {programando && <Programar inicial={programando.texto} cierra={cierraVentana(c)} cerrar={() => setProgramando(null)} programar={async (t, cuando) => { await pedirWa("wa_programar", { p_id: c.id, p_texto: t, p_cuando: cuando.toISOString() }); programando.limpiar(); await programados.refetch(); }} />}
+      {reenviando && <Reenviar m={reenviando} desde={c.id} chats={chats} porQr={new Set(panel.numeros.filter((n) => n.proveedor === "qr").map((n) => n.id))} cerrar={() => setReenviando(null)} />}
+      {programando && <Programar inicial={programando.texto} cierra={qr ? null : cierraVentana(c)} cerrar={() => setProgramando(null)} programar={async (t, cuando) => { await pedirWa("wa_programar", { p_id: c.id, p_texto: t, p_cuando: cuando.toISOString() }); programando.limpiar(); await programados.refetch(); }} />}
     </section>
   );
 }

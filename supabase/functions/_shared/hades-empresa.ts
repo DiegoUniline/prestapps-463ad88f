@@ -54,7 +54,7 @@ export async function sincronizar(db: SupabaseClient, empresaId: string): Promis
       .map((c) => ({ id: c.id, numero: c.numero ?? null, estado: c.estado })),
   });
   if (eNum) throw eNum;
-  const { data: numeros, error: eLista } = await db.from("wa_numeros").select("id, conexion_id, numero, estado, plantillas, principal").eq("empresa_id", empresaId);
+  const { data: numeros, error: eLista } = await db.from("wa_numeros").select("id, conexion_id, numero, estado, plantillas, principal").eq("empresa_id", empresaId).eq("proveedor", "oficial");
   if (eLista) throw eLista;
   // Cada número pertenece a su propia cuenta de Meta: las plantillas se aprueban por separado.
   await Promise.all(numeros.filter((n) => n.estado === "activo").map(async (n) => {
@@ -62,7 +62,7 @@ export async function sincronizar(db: SupabaseClient, empresaId: string): Promis
     const { error } = await db.from("wa_numeros").update({ plantillas: n.plantillas }).eq("id", n.id);
     if (error) throw error;
   }));
-  const wa = numeros.find((n) => n.principal);
+  const wa = numeros.find((n) => n.principal) ?? numeros.find((n) => n.estado === "activo");
   const cambios: Partial<HadesConfig> = {
     wa_conexion_id: wa?.conexion_id ?? null,
     wa_numero: wa?.numero ?? null,
