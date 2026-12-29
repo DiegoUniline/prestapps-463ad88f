@@ -52,6 +52,18 @@ SELECT tests.throws($$SELECT public.cli_codigo_pedir('empresa-a','5551112222','h
 SELECT tests.as_postgres();
 SELECT tests.ok(NOT EXISTS (SELECT 1 FROM cli_sesiones WHERE token_hash = repeat('x', 64)), 'el token no se guarda, solo su huella');
 
+-- Acceso de muestra
+INSERT INTO clientes (id, empresa_id, id_cliente, nombre_completo, telefono) VALUES (md5('demo')::uuid, tests.id('emp_a'), 'CLI-DEMO', 'Muestra', '5500000077');
+INSERT INTO cli_demo (empresa_id, telefono, codigo_hash) VALUES (tests.id('emp_a'), '525500000077', 'fijo');
+SELECT tests.as_service();
+SELECT tests.eq(public.cli_codigo_pedir('empresa-a', '5500000077', 'otro', 'ip2')->>'enviar', 'false', 'al de muestra no se le manda WhatsApp');
+SELECT tests.eq(public.cli_entrar('empresa-a', '5500000077', 'otro', repeat('d', 64)), false, 'solo sirve su código fijo');
+SELECT tests.eq(public.cli_entrar('empresa-a', '5500000077', 'fijo', repeat('d', 64)), true, 'entra con el código fijo');
+SELECT tests.as_user(tests.id('admin_a'));
+SELECT tests.throws($$SELECT * FROM public.cli_demo$$, '42501', NULL, 'el acceso de muestra no se lee');
+SELECT tests.as_postgres();
+DELETE FROM cli_sesiones WHERE telefono = '525500000077'; DELETE FROM cli_codigos WHERE telefono = '525500000077'; DELETE FROM cli_demo; DELETE FROM cli_ajustes WHERE cliente_id = md5('demo')::uuid; DELETE FROM clientes WHERE id = md5('demo')::uuid;
+
 -- Lo que ve
 CREATE TEMP TABLE v ON COMMIT DROP AS SELECT public.cli_app(repeat('x', 64), 'inicio') AS j;
 GRANT SELECT ON v TO authenticated;
