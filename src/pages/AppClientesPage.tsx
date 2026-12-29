@@ -12,6 +12,7 @@ import { invalidateFinanceQueries } from "@/lib/invalidateFinance";
 import { rpc } from "@/lib/supabaseQuery";
 import { procesarColaWhatsApp } from "@/lib/whatsappCola";
 import { Clientes, type ClienteApp } from "./app-clientes/Clientes";
+import { Promociones } from "./app-clientes/Promociones";
 import { Configurar, type ConfigApp, type PlanApp } from "./app-clientes/Configurar";
 import { Transferencias, type Transferencia } from "./app-clientes/Transferencias";
 
@@ -40,7 +41,7 @@ export default function AppClientesPage() {
       const r = await m.mutateAsync({ fn, args });
       toast.success(typeof ok === "string" ? ok : ok(r));
       if (fn === "app_cliente_transferencia") invalidateFinanceQueries(qc);
-      if (fn !== "app_cliente_guardar") void procesarColaWhatsApp();
+      if (fn === "app_cliente_invitar" || fn === "app_cliente_transferencia") void procesarColaWhatsApp();
       await qc.invalidateQueries({ queryKey: llave });
       return true;
     } catch (e) { toast.error((e as Error).message); return false; }
@@ -67,9 +68,10 @@ export default function AppClientesPage() {
         </>
       )} />
       <Tabs value={tab} onValueChange={(t) => setQ({ tab: t }, { replace: true })}>
-        <TabsList className="grid h-auto w-full max-w-xl grid-cols-3"><TabsTrigger value="transferencias">Transferencias{porRevisar > 0 && ` (${porRevisar})`}</TabsTrigger><TabsTrigger value="clientes">Clientes</TabsTrigger><TabsTrigger value="configurar">Configurar</TabsTrigger></TabsList>
+        <TabsList className="grid h-auto w-full max-w-2xl grid-cols-2 sm:grid-cols-4"><TabsTrigger value="transferencias">Transferencias{porRevisar > 0 && ` (${porRevisar})`}</TabsTrigger><TabsTrigger value="clientes">Clientes</TabsTrigger><TabsTrigger value="promociones">Promociones</TabsTrigger><TabsTrigger value="configurar">Configurar</TabsTrigger></TabsList>
         <TabsContent value="transferencias" className="mt-4"><Transferencias lista={data.transferencias} cajas={data.cajas} conCuenta={!!data.config.cuenta} ocupado={m.isPending} hacer={hacer} /></TabsContent>
         <TabsContent value="clientes" className="mt-4"><Clientes lista={data.clientes} whatsapp={data.whatsapp} activa={data.config.activa} ocupado={m.isPending} hacer={hacer} /></TabsContent>
+        <TabsContent value="promociones" className="mt-4"><Promociones color={data.config.color} activa={data.config.activa} ocupado={m.isPending} hacer={hacer} /></TabsContent>
         <TabsContent value="configurar" className="mt-4"><Configurar key={JSON.stringify(data.config)} c={data.config} planes={data.planes} tarjeta={data.tarjeta} ocupado={m.isPending} hacer={hacer} /></TabsContent>
       </Tabs>
     </div>

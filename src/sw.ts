@@ -36,14 +36,33 @@ self.addEventListener("message", (e) => {
 
 // ── Avisos con la app cerrada ──
 const ventanas = () => self.clients.matchAll({ type: "window", includeUncontrolled: true });
-const mostrar = (titulo: string, cuerpo: string, url: string, tag: string) =>
-  self.registration.showNotification(titulo, { body: cuerpo, tag, lang: "es-MX", icon: "/marca/icon-192.png?v=1", badge: "/marca/insignia-96.png?v=1", data: { url } });
+const mostrar = (titulo: string, cuerpo: string, url: string, tag: string, extra: { icon?: string; image?: string; badge?: string } = {}) =>
+  self.registration.showNotification(titulo, { body: cuerpo, tag, lang: "es-MX", icon: "/marca/icon-192.png?v=1", badge: "/marca/insignia-96.png?v=1", data: { url }, ...extra } as NotificationOptions);
+
+/** App del cliente: el aviso lleva la inicial y el color de su empresa. */
+async function iconoEmpresa(letra: string, color: string): Promise<string | undefined> {
+  try {
+    const c = new OffscreenCanvas(192, 192), x = c.getContext("2d")!;
+    x.fillStyle = color;
+    x.fillRect(0, 0, 192, 192);
+    x.fillStyle = "#fff";
+    x.font = "700 100px system-ui, sans-serif";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillText(letra, 96, 104);
+    const b = new Uint8Array(await (await c.convertToBlob({ type: "image/png" })).arrayBuffer());
+    return `data:image/png;base64,${btoa(b.reduce((s, n) => s + String.fromCharCode(n), ""))}`;
+  } catch { return undefined; } // sin dibujo se usa el icono de siempre
+}
+/** "/c/empresa" si es de la app de un cliente; "" si es del equipo. */
+const zona = (ruta: string) => /^\/c\/[^/?]+/.exec(ruta)?.[0] ?? "";
 
 self.addEventListener("push", (e) => {
-  let d: { titulo?: string; mensaje?: string; link?: string; tag?: string; sin_leer?: number } = {};
+  let d: { titulo?: string; mensaje?: string; link?: string; tag?: string; sin_leer?: number; letra?: string; color?: string; imagen?: string } = {};
   try { d = e.data?.json() ?? {}; } catch { /* aviso sin contenido */ }
   e.waitUntil((async () => {
-    await mostrar(d.titulo || "FINAMEC", d.mensaje || "Tienes un aviso nuevo", d.link || "/dashboard", d.tag || "aviso");
+    const icon = d.letra ? await iconoEmpresa(d.letra, d.color || "#161619") : undefined;
+    await mostrar(d.titulo || "FINAMEC", d.mensaje || "Tienes un aviso nuevo", d.link || "/dashboard", d.tag || "aviso", { ...(icon && { icon }), ...(d.imagen && { image: d.imagen }) });
     const abiertas = await ventanas();
     abiertas.forEach((v) => v.postMessage({ tipo: "avisos" }));
     // Con la app abierta la insignia la pone la campana, que ya sabe cuáles se leyeron.
@@ -56,7 +75,7 @@ self.addEventListener("notificationclick", (e) => {
   const pedida = new URL(String(e.notification.data?.url || "/dashboard"), self.location.origin);
   const destino = pedida.origin === self.location.origin ? pedida.pathname + pedida.search : "/dashboard";
   e.waitUntil((async () => {
-    const [v] = await ventanas();
+    const v = (await ventanas()).find((w) => zona(new URL(w.url).pathname) === zona(destino));
     if (!v) return void (await self.clients.openWindow(destino));
     await v.focus().catch(() => {});
     v.postMessage({ tipo: "abrir", url: destino });

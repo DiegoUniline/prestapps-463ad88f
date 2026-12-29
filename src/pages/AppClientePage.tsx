@@ -5,7 +5,9 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useMarcaEmpresa } from "@/hooks/useMarcaEmpresa";
 import { cliApp, SesionVencida, type EmpresaCli, type InicioCli } from "@/lib/appCliente";
+import { cliBandeja, confirmarEquipo, olvidarEquipo, type Bandeja } from "@/lib/avisosCliente";
 import { rpc } from "@/lib/supabaseQuery";
+import { Avisos, Promo } from "./app-cliente/Avisos";
 import { Credito } from "./app-cliente/Credito";
 import { Entrada } from "./app-cliente/Entrada";
 import { Inicio } from "./app-cliente/Inicio";
@@ -40,16 +42,27 @@ export default function AppClientePage() {
     queryKey: llave, enabled: !!token && !!empresa.data, staleTime: 30_000, refetchOnWindowFocus: true, refetchOnReconnect: true,
     retry: (n, e) => !(e instanceof SesionVencida) && n < 1, queryFn: () => cliApp(token!, "inicio"),
   });
+  const llaveB = useMemo(() => ["cli", slug, token?.slice(0, 12), "avisos"], [slug, token]);
+  const bandeja = useQuery({ queryKey: llaveB, enabled: !!token && !!empresa.data, staleTime: 30_000, refetchOnWindowFocus: true, retry: 1, queryFn: () => cliBandeja(token!) });
+  // El navegador pudo cambiar o perder su dirección de avisos desde la última vez.
+  const listaB = !!bandeja.data;
+  useEffect(() => { if (token && listaB) void confirmarEquipo(slug, token, () => qc.getQueryData<Bandeja>(llaveB)).then((b) => b && qc.setQueryData(llaveB, b)); }, [token, listaB, slug, qc, llaveB]);
+  useEffect(() => {
+    const alLlegar = () => void qc.invalidateQueries({ queryKey: ["cli", slug] });
+    window.addEventListener("app:avisos", alLlegar);
+    return () => window.removeEventListener("app:avisos", alLlegar);
+  }, [qc, slug]);
   useMarcaEmpresa(empresa.data);
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
 
-  const quitar = useCallback(() => { guardarToken(slug, null); setToken(null); qc.removeQueries({ queryKey: ["cli", slug] }); }, [qc, slug]);
+  const quitar = useCallback(() => { guardarToken(slug, null); olvidarEquipo(slug); setToken(null); qc.removeQueries({ queryKey: ["cli", slug] }); }, [qc, slug]);
   const vencida = useCallback(() => { quitar(); toast("Vuelve a entrar con tu celular"); }, [quitar]);
   useEffect(() => { if (inicio.error instanceof SesionVencida) vencida(); }, [inicio.error, vencida]);
 
   const d = inicio.data;
   const app = useMemo<App | null>(() => (d && token ? {
-    d, token, base, vencida,
+    d, token, base, slug, vencida, b: bandeja.data ?? null,
+    ponerB: (b) => qc.setQueryData(llaveB, b),
     salir: () => { void cliApp(token, "salir").catch(() => {}); quitar(); },
     actualizar: async () => (await qc.fetchQuery({ queryKey: llave, queryFn: () => cliApp(token, "inicio"), staleTime: 0 }).catch(() => undefined)) as InicioCli | undefined,
     hacer: async (accion, datos) => {
@@ -58,7 +71,7 @@ export default function AppClientePage() {
         return false;
       }
     },
-  } : null), [d, token, base, vencida, quitar, qc, llave]);
+  } : null), [d, token, base, slug, vencida, quitar, qc, llave, llaveB, bandeja.data]);
 
   if (empresa.isLoading) return <Cargando />;
   if (empresa.error) return <Aviso titulo="No se pudo abrir" texto="Revisa tu conexión e intenta otra vez." reintentar={() => void empresa.refetch()} />;
@@ -81,6 +94,8 @@ export default function AppClientePage() {
                 <Route path="visita" element={<Visita />} />
                 <Route path="nivel" element={<Nivel />} />
                 <Route path="renovar" element={<Renovar />} />
+                <Route path="avisos" element={<Avisos />} />
+                <Route path="promo/:id" element={<Promo />} />
                 <Route path="*" element={<Navigate to={base} replace />} />
               </Routes>
             </AppCtx.Provider>

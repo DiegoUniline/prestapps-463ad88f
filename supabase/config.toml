@@ -77,3 +77,6 @@ verify_jwt = false
 
 [functions.app-cliente]
 verify_jwt = false
+
+[functions.cli-push]
+verify_jwt = false
