@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
+import { configSistema, enviarSistema } from "../_shared/wa-sistema.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
@@ -36,11 +37,6 @@ async function sha256(t: string) {
   return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
-interface WaConfig {
-  api_url: string;
-  api_token: string;
-}
-
 interface OtpRow {
   id: string;
   code_hash: string;
@@ -48,48 +44,15 @@ interface OtpRow {
   usado: boolean;
 }
 
-async function getWaConfig(supabase: SupabaseClient): Promise<WaConfig | null> {
-  const { data } = await supabase.from("system_notification_templates")
-    .select("message_template").eq("template_key", "__system_wa_config").maybeSingle();
+/** false = no salió. Solo el código detiene el registro; el aviso al administrador no. */
+async function mandarWa(supabase: SupabaseClient, telefono: string, mensaje: string): Promise<boolean> {
   try {
-    const cfg: Partial<WaConfig> = JSON.parse(data?.message_template || "{}");
-    if (cfg.api_url && cfg.api_token) return cfg as WaConfig;
-  } catch {}
-  return null;
-}
-
-async function sendWa(supabase: SupabaseClient, phones: string[], message: string) {
-  const cfg = await getWaConfig(supabase);
-  if (!cfg) return false;
-  for (const phone of phones) {
-    try {
-      const r = await fetch(cfg.api_url, {
-        method: "POST",
-        headers: { "x-api-token": cfg.api_token, "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "send-text", phone, message }),
-      });
-      const t = await r.text();
-      logStep("WA send", { phone, status: r.status, body: t.slice(0, 200) });
-      if (r.ok) return true;
-    } catch (e) { logStep("WA error", { phone, e: String(e) }); }
+    const cfg = await configSistema(supabase);
+    return !!cfg && (await enviarSistema(cfg, telefono, mensaje)).success;
+  } catch (e) {
+    logStep("WA error", { error: e instanceof Error ? e.message : String(e) });
+    return false;
   }
-  return false;
-}
-
-async function sendWaRetry(supabase: SupabaseClient, phones: string[], message: string, tries = 3) {
-  for (let i = 0; i < tries; i++) {
-    if (await sendWa(supabase, phones, message)) return true;
-    if (i < tries - 1) {
-      logStep("WA retry", { attempt: i + 1 });
-      await new Promise((r) => setTimeout(r, 800 * (i + 1)));
-    }
-  }
-  return false;
-}
-
-function phoneCandidates(lada: string, tel: string) {
-  const d = tel.replace(/\D/g, "");
-  return lada === "52" ? [`52${d}`, `521${d}`] : [`${lada}${d}`];
 }
 
 class AppError extends Error {}
@@ -139,7 +102,7 @@ serve(withCors(async (req) => {
         expires_at: new Date(Date.now() + 10 * 60000).toISOString(),
       });
       if (otpInsErr) throw otpInsErr;
-      const ok = await sendWaRetry(supabase, phoneCandidates(lada_pais, telDigits),
+      const ok = await mandarWa(supabase, `${lada_pais}${telDigits}`,
         `🔐 Tu código de verificación de ${APP_NAME} es: *${code}*\n\nVence en 10 minutos. No lo compartas con nadie.`);
       if (!ok) throw new AppError("No pudimos enviar el código por WhatsApp. Verifica tu número.");
       return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -306,7 +269,7 @@ serve(withCors(async (req) => {
     else logStep("Default caja created");
 
     const fecha = new Date().toLocaleString("es-MX", { timeZone: "America/Mexico_City" });
-    const alertaAdmin = await sendWaRetry(supabase, [ADMIN_PHONE], `🆕 *Nueva empresa registrada en ${APP_NAME}*\n\n🏢 Empresa: ${nombre_empresa}\n👤 Responsable: ${nombre_completo}\n📧 Correo: ${email}\n📱 Teléfono: +${lada_pais} ${telDigits} (verificado ✅)\n🎁 Plan: Prueba ${TRIAL_DAYS} días (vence ${trialEnd.toISOString().split("T")[0]})\n🆔 ID: ${empresaId}\n🕒 Fecha: ${fecha}`);
+    const alertaAdmin = await mandarWa(supabase, ADMIN_PHONE, `🆕 *Nueva empresa registrada en ${APP_NAME}*\n\n🏢 Empresa: ${nombre_empresa}\n👤 Responsable: ${nombre_completo}\n📧 Correo: ${email}\n📱 Teléfono: +${lada_pais} ${telDigits} (verificado ✅)\n🎁 Plan: Prueba ${TRIAL_DAYS} días (vence ${trialEnd.toISOString().split("T")[0]})\n🆔 ID: ${empresaId}\n🕒 Fecha: ${fecha}`);
     if (!alertaAdmin) logStep("WARNING: alerta de alta no llegó al administrador", { empresaId });
 
     logStep("Registration complete", { userId, empresaId });

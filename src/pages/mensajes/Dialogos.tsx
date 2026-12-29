@@ -94,17 +94,17 @@ export function Posponer({ ahora, cerrar, posponer }: { ahora: number; cerrar: (
   );
 }
 
-export function Programar({ inicial, cierra, cerrar, programar }: { inicial: string; cierra: number; cerrar: () => void; programar: (texto: string, cuando: Date) => Promise<unknown> }) {
+export function Programar({ inicial, cierra, cerrar, programar }: { inicial: string; /** null = número por QR, sin límite de 24 horas. */ cierra: number | null; cerrar: () => void; programar: (texto: string, cuando: Date) => Promise<unknown> }) {
   const [ahora] = useState(() => Date.now());
   const paso = 5 * 60_000, redondo = (ms: number) => Math.ceil(ms / paso) * paso;
   // WhatsApp cierra a las 24 horas; se deja margen porque salen cada 5 minutos.
-  const limite = cierra - paso;
+  const limite = cierra === null ? ahora + 89 * 86_400_000 : cierra - paso;
   const atajos = [{ nombre: "En 1 hora", hasta: redondo(ahora + 3_600_000) }, { nombre: "En 3 horas", hasta: redondo(ahora + 3 * 3_600_000) }, opcionesPosponer(ahora)[1]].filter((x) => x.hasta < limite);
   const [texto, setTexto] = useState(inicial);
   const [fecha, setFecha] = useState(() => (atajos[0] ? aCampo(atajos[0].hasta) : ""));
   const guardar = useMutation({ mutationFn: () => programar(texto.trim(), deCampo(fecha)), onSuccess: cerrar, onError: (e: Error) => toast.error(e.message) });
   return (
-    <Marco titulo="Programar mensaje" detalle={`Se puede hasta ${cuandoSera(new Date(limite).toISOString(), ahora)}, cuando WhatsApp cierra la conversación.`} cerrar={cerrar}>
+    <Marco titulo="Programar mensaje" detalle={cierra === null ? "Sale solo a la hora que elijas." : `Se puede hasta ${cuandoSera(new Date(limite).toISOString(), ahora)}, cuando WhatsApp cierra la conversación.`} cerrar={cerrar}>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); guardar.mutate(); }}>
         <Textarea autoFocus rows={4} maxLength={4000} value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Mensaje" placeholder="Escribe el mensaje" />
         {atajos.length > 0 && <div role="group" aria-label="Atajos de hora" className="flex flex-wrap gap-1.5">{atajos.map((a) => <button key={a.nombre} type="button" aria-pressed={fecha === aCampo(a.hasta)} onClick={() => setFecha(aCampo(a.hasta))} className={cn("min-h-9 rounded-full border px-3 text-xs font-semibold", fecha === aCampo(a.hasta) ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground")}>{a.nombre}</button>)}</div>}
@@ -147,12 +147,12 @@ export function Etiquetar({ c, etiquetas, crear, cerrar, guardar }: { c?: Conver
 }
 
 /** Manda el mismo texto a otra conversación que siga abierta en WhatsApp. */
-export function Reenviar({ m, desde, chats, cerrar }: { m: Mensaje; desde: string; chats: Conversacion[]; cerrar: () => void }) {
+export function Reenviar({ m, desde, chats, porQr, cerrar }: { m: Mensaje; desde: string; chats: Conversacion[]; /** Números sin límite de 24 horas. */ porQr: Set<string>; cerrar: () => void }) {
   const [q, setQ] = useState("");
   const enviar = useMutation({ mutationFn: (c: Conversacion) => llamarFuncion("wa-mensajes", { action: "enviar", conversacion_id: c.id, texto: m.texto, clave: crypto.randomUUID() }), onSuccess: (_r, c) => { toast.success(`Reenviado a ${c.nombre}`); cerrar(); }, onError: (e: Error) => toast.error(e.message) });
-  const lista = chats.filter((c) => c.id !== desde && ventanaAbierta(c) && `${c.nombre} ${c.telefono}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 30);
+  const lista = chats.filter((c) => c.id !== desde && ventanaAbierta(c, undefined, porQr.has(c.numero_id)) && `${c.nombre} ${c.telefono}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 30);
   return (
-    <Marco titulo="Reenviar" detalle="Solo aparecen los clientes que te escribieron en las últimas 24 horas." cerrar={cerrar}>
+    <Marco titulo="Reenviar" detalle={porQr.size ? "Elige a quién mandárselo." : "Solo aparecen los clientes que te escribieron en las últimas 24 horas."} cerrar={cerrar}>
       <p className="line-clamp-3 whitespace-pre-wrap rounded-lg bg-muted px-3 py-2 text-sm">{m.texto}</p>
       <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar conversación" placeholder="Buscar" />
       <ul className="max-h-64 space-y-1.5 overflow-y-auto">{lista.map((c) => <li key={c.id}><button type="button" disabled={enviar.isPending} onClick={() => enviar.mutate(c)} className={cn(OPCION, "justify-start py-2")}><Cara c={c} insignia={false} className="h-8 w-8" /><span className="min-w-0"><b className="block truncate font-medium">{c.nombre}</b><span className="text-xs text-muted-foreground">{telefonoBonito(c.telefono)}</span></span></button></li>)}

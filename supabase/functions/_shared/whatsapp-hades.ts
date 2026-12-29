@@ -53,6 +53,7 @@ export interface MensajeWa {
   mediaUrl?: string | null;
   mediaTipo?: string | null;
   mediaNombre?: string | null;
+  mediaMime?: string | null;
   /** Nota de voz ya subida a WhatsApp. */
   vozId?: string | null;
   /** Id de WhatsApp del mensaje que se está contestando. */

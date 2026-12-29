@@ -4,7 +4,8 @@
 import { type Respuesta, repite, responder, type Turno } from "../_shared/asistente.ts";
 import { hades } from "../_shared/hades.ts";
 import { AppError, clienteServicio, despues, esServicio, exigirSesion, json, servir, type SupabaseClient } from "../_shared/http.ts";
-import { enviarPorHades } from "../_shared/whatsapp-hades.ts";
+import { enviarWa } from "../_shared/whatsapp.ts";
+import { esQr, leidoYEscribiendo } from "../_shared/evolution.ts";
 
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Se espera por si la persona sigue escribiendo: solo se contesta el último mensaje. */
@@ -31,7 +32,7 @@ async function contestar(db: SupabaseClient, conversacion_id: string, mensaje_id
   if (data.no) return;
   const t = data as Turno & { numero_id: string; conexion_id: string; externo_id: string };
   // Palomitas azules y «escribiendo…» (WhatsApp lo quita a los 25 s). Si falla no importa.
-  const escribiendo = () => hades("/mensajes/leido", { cuerpo: { conexion_id: t.conexion_id, mensaje_id: t.externo_id, escribiendo: true } }).catch(() => {});
+  const escribiendo = () => esQr(t.conexion_id) ? leidoYEscribiendo(t.conexion_id, t.telefono, t.externo_id) : hades("/mensajes/leido", { cuerpo: { conexion_id: t.conexion_id, mensaje_id: t.externo_id, escribiendo: true } }).catch(() => {});
   void escribiendo();
   const reloj = setInterval(escribiendo, 20_000);
   const r = await correr(db, t).finally(() => clearInterval(reloj));
@@ -40,7 +41,7 @@ async function contestar(db: SupabaseClient, conversacion_id: string, mensaje_id
   if (r.ok && !repite(r.texto, t.historial)) {
     const { data: c } = await db.from("wa_conversaciones").select("atiende").eq("id", conversacion_id).single();
     if (c?.atiende !== "ia") return anotar(db, t.empresa_id, r, false); // una persona contestó mientras tanto
-    const e = await enviarPorHades(t.conexion_id, { telefono: t.telefono, texto: r.texto }, true, {}, `finamec-ia-${mensaje_id}`);
+    const e = await enviarWa(db, t.conexion_id, { telefono: t.telefono, texto: r.texto }, true, {}, `finamec-ia-${mensaje_id}`);
     enviado = e.success;
     if (e.success) {
       const { error: e2 } = await db.rpc("wa_guardar_mensaje", { p: {

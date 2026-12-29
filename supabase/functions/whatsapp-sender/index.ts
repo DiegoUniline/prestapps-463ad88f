@@ -1,5 +1,8 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
-import { enviarPorHades, type ResultadoWa } from "../_shared/whatsapp-hades.ts";
+import { esQr } from "../_shared/evolution.ts";
+import { revisarNumeros, revisarTrasFallo } from "../_shared/qr-conexion.ts";
+import { enviarWa } from "../_shared/whatsapp.ts";
+import type { ResultadoWa } from "../_shared/whatsapp-hades.ts";
 import { enviarProgramados } from "../_shared/programados.ts";
 import { clasificar, clasificarRed, MENSAJE_FALLO, type Fallo } from "../_shared/whatsapp-proxy.ts";
 import { type ReciboDatos, reciboTexto, type TicketConfig } from "../_shared/recibo-imagen.ts";
@@ -82,16 +85,18 @@ interface ColaRow {
   media_tipo: string | null;
   media_nombre: string | null;
   referencia_id: string | null;
-  // Solo del servidor: plantilla y variables para Hades, y datos del comprobante de pago.
+  ultimo_error: string | null;
+  created_at: string;
+  // Solo del servidor: plantilla y variables para Meta, y datos del comprobante de pago.
   datos: { plantilla?: string; variables?: unknown[]; recibo?: ReciboDatos; cuotas?: string[] } | null;
 }
 
-/** Número de Hades por el que sale el mensaje: el del cobrador del cliente o el principal. null = proveedor actual. */
-interface NumeroHades {
+/** Número por el que sale el mensaje: el del cobrador del cliente o el principal. null = conexión anterior con token. */
+interface Numero {
   id: string;
   conexion_id: string;
   plantillas: Record<string, string>;
-  /** El cliente escribió a ese número en las últimas 24 h. */
+  /** El cliente escribió a ese número en las últimas 24 h (por QR siempre se puede). */
   ventana: boolean;
 }
 
@@ -173,7 +178,10 @@ Deno.serve(withCors(async (req) => {
         }
       }
       if (!empresaFiltro) await enviarProgramados(supabase).catch((e) => console.error("[programados]", errorMessage(e)));
-      const resumen = await processQueue(supabase, supabaseUrl, empresaFiltro);
+      const [resumen] = await Promise.all([
+        processQueue(supabase, supabaseUrl, empresaFiltro),
+        empresaFiltro ? null : revisarNumeros(supabase).catch((e) => console.error("[whatsapp-qr]", errorMessage(e))),
+      ]);
       return new Response(JSON.stringify({ success: true, ...resumen }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -530,7 +538,9 @@ async function processQueue(supabase: SupabaseClient, supabaseUrl: string, empre
 
   let sent = 0, retry = 0, failed = 0;
   const pendientes: string[] = [];
-  const pausadas = new Map<string, { error: string; ids: string[] }>();
+  // Por QR se pausa solo ese número; con la conexión anterior, toda la empresa.
+  const pausadas = new Map<string, { empresa: string; qr: string | null; error: string; ids: string[] }>();
+  const usados = new Set<string>();
   let llamadas = 0, dibujados = 0, sinCupo = false;
 
   for (const row of (rows || []) as ColaRow[]) {
@@ -538,15 +548,17 @@ async function processQueue(supabase: SupabaseClient, supabaseUrl: string, empre
       pendientes.push(row.id);
       continue;
     }
-    if (pausadas.has(row.empresa_id)) {
-      pausadas.get(row.empresa_id)!.ids.push(row.id);
-      continue;
-    }
     try {
       const { config, lada } = await getConfig(row.empresa_id);
       const phone = normalizePhone(row.telefono || "", lada);
-      const hades = await numeroPara(supabase, row.empresa_id, phone, row.referencia_id);
-      if (!hades && (sinCupo || llamadas >= LLAMADAS_POR_VUELTA)) {
+      const numero = await numeroPara(supabase, row.empresa_id, phone, row.referencia_id);
+      const qr = numero && esQr(numero.conexion_id) ? numero.conexion_id : null;
+      const pausada = pausadas.get(qr ?? row.empresa_id);
+      if (pausada && (qr || !numero)) {
+        pausada.ids.push(row.id);
+        continue;
+      }
+      if (!numero && (sinCupo || llamadas >= LLAMADAS_POR_VUELTA)) {
         pendientes.push(row.id);
         continue;
       }
@@ -557,8 +569,8 @@ async function processQueue(supabase: SupabaseClient, supabaseUrl: string, empre
         continue;
       }
 
-      // Con Hades y sin ventana sale por plantilla, que es solo texto: no se genera la imagen.
-      const conImagen = row.datos?.recibo && (!hades || hades.ventana);
+      // Por el oficial y sin ventana sale por plantilla, que es solo texto: no se genera la imagen.
+      const conImagen = row.datos?.recibo && (!numero || numero.ventana);
       // Dibujar gasta CPU y la función tiene un tope por vuelta.
       if (conImagen && dibujados >= RECIBOS_POR_VUELTA) {
         pendientes.push(row.id);
@@ -575,13 +587,14 @@ async function processQueue(supabase: SupabaseClient, supabaseUrl: string, empre
           ? { action: "send-file", phone, url: row.media_url, fileName: row.media_nombre || "documento.pdf" }
           : { action: "send-text", phone, message: row.mensaje || "" };
 
-      if (!hades && llamadas > 0) await ritmo();
-      const result: ResultadoWa & { fallo?: Fallo | null; attempts?: number } = await enviar(supabase, config, hades, payload, {
-        plantilla: row.datos?.plantilla, variables: row.datos?.variables, clave: `finamec-cola-${row.id}`,
+      if ((!numero && llamadas > 0) || (qr && usados.has(qr))) await ritmo();
+      if (qr) usados.add(qr);
+      const result: ResultadoWa & { fallo?: Fallo | null; attempts?: number } = await enviar(supabase, config, numero, payload, {
+        plantilla: row.datos?.plantilla, variables: row.datos?.variables, clave: `finamec-cola-${row.id}`, desde: row.ultimo_error ? row.created_at : undefined,
       });
       llamadas += result.attempts ?? 0;
       if (result.fallo === "desconectado" || result.fallo === "token") {
-        pausadas.set(row.empresa_id, { error: result.error || "WhatsApp está desconectado.", ids: [row.id] });
+        pausadas.set(qr ?? row.empresa_id, { empresa: row.empresa_id, qr, error: result.error || "WhatsApp está desconectado.", ids: [row.id] });
         continue;
       }
       if (result.fallo === "limite") {
@@ -589,7 +602,7 @@ async function processQueue(supabase: SupabaseClient, supabaseUrl: string, empre
         pendientes.push(row.id);
         continue;
       }
-      const estado = await finishRow(supabase, supabaseUrl, row, result, phone, result.permanente === true, !!hades);
+      const estado = await finishRow(supabase, supabaseUrl, row, result, phone, result.permanente === true, !!numero);
       if (estado === "enviado") sent++;
       else if (estado === "error") failed++;
       else retry++;
@@ -603,10 +616,13 @@ async function processQueue(supabase: SupabaseClient, supabaseUrl: string, empre
   }
 
   let enEspera = 0;
-  for (const [empresa, p] of pausadas) {
-    const { data, error: pausaErr } = await supabase.rpc("whatsapp_cola_pausar", { p_empresa: empresa, p_ids: p.ids, p_error: p.error });
-    if (pausaErr) console.error("[whatsapp-queue] pausar:", empresa, pausaErr.message);
+  for (const p of pausadas.values()) {
+    const { data, error: pausaErr } = await supabase.rpc("whatsapp_cola_pausar", {
+      p_empresa: p.empresa, p_ids: p.ids, p_error: p.error, ...(p.qr ? { p_solo_ids: true, p_minutos: 2 } : {}),
+    });
+    if (pausaErr) console.error("[whatsapp-queue] pausar:", p.empresa, pausaErr.message);
     enEspera += data ?? 0;
+    if (p.qr) revisarTrasFallo(supabase, p.qr);
   }
   if (pendientes.length) {
     await supabase.rpc("whatsapp_cola_liberar", { p_ids: pendientes });
@@ -650,7 +666,7 @@ async function finishRow(
       ...conMensajeId(result),
     });
     if (logErr) console.error("[whatsapp-queue] log error:", logErr.message);
-    // Con Hades, Meta descarga el archivo después de aceptar el mensaje: lo borra limpieza-storage.
+    // Meta o el servidor del QR descargan el archivo después de aceptar el mensaje: lo borra limpieza-storage.
     if (!conservarArchivo) await cleanupStorage(supabase, tempPaths(supabaseUrl, row));
   }
   return estado ?? null;
@@ -668,26 +684,27 @@ function tempPaths(supabaseUrl: string, row: ColaRow): string[] {
 }
 
 // ── Proveedor de la empresa ────────────────────────
-async function numeroPara(supabase: SupabaseClient, empresaId: string, telefono: string, referencia?: string | null): Promise<NumeroHades | null> {
+async function numeroPara(supabase: SupabaseClient, empresaId: string, telefono: string, referencia?: string | null): Promise<Numero | null> {
   const { data, error } = await supabase.rpc("wa_numero_para", { p_empresa: empresaId, p_telefono: telefono, p_referencia: referencia || null });
   if (error) throw error;
-  return data as NumeroHades | null;
+  return data as Numero | null;
 }
 
 async function enviar(
   supabase: SupabaseClient,
   config: WhatsappConfigRow,
-  hades: NumeroHades | null,
+  numero: Numero | null,
   payload: WaPayload,
-  extra: { plantilla?: string; variables?: unknown[]; clave?: string } = {},
-): Promise<ResultadoWa> {
-  if (!hades) {
+  extra: { plantilla?: string; variables?: unknown[]; clave?: string; desde?: string } = {},
+): Promise<ResultadoWa & { fallo?: Fallo | null }> {
+  if (!numero) {
+    if (!config.api_token) return { success: false, error: "WhatsApp está desconectado. Conecta tu número en Configuración → WhatsApp.", fallo: "desconectado" };
     const { caption, ...resto } = payload; // el proveedor actual solo acepta pie en imágenes
     return sendWhatsApp(config.api_url, config.api_token, payload.action === "send-image" ? payload : resto);
   }
   const telefono = String(payload.phone);
   const texto = String(payload.message ?? payload.caption ?? "");
-  const r = await enviarPorHades(hades.conexion_id, {
+  const r = await enviarWa(supabase, numero.conexion_id, {
     telefono,
     texto,
     mediaUrl: payload.url as string | undefined,
@@ -695,13 +712,13 @@ async function enviar(
     mediaNombre: payload.fileName as string | undefined,
     plantilla: extra.plantilla,
     variables: extra.variables,
-  }, hades.ventana, hades.plantillas ?? {}, extra.clave ?? `finamec-directo-${crypto.randomUUID()}`);
+  }, numero.ventana, numero.plantillas ?? {}, extra.clave ?? `finamec-directo-${crypto.randomUUID()}`, extra.desde);
   if (r.mensajeId) {
     // Que se vea en la bandeja; si no se pudo anotar, el mensaje ya salió.
     const { error } = await supabase.rpc("wa_guardar_mensaje", { p: {
-      numero_id: hades.id, telefono, direccion: "saliente", origen: "sistema", externo_id: r.mensajeId, texto: texto || payload.fileName,
+      numero_id: numero.id, telefono, direccion: "saliente", origen: "sistema", externo_id: r.mensajeId, texto: texto || payload.fileName,
       tipo: payload.action === "send-image" ? "imagen" : payload.action === "send-file" ? "documento" : "texto",
-      archivo: payload.url && hades.ventana ? { url: payload.url, nombre: payload.fileName } : null,
+      archivo: payload.url && numero.ventana ? { url: payload.url, nombre: payload.fileName } : null,
     } });
     if (error) console.error("[whatsapp] bandeja:", error.message);
   }
