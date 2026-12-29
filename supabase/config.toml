@@ -74,3 +74,6 @@ verify_jwt = false
 
 [functions.enlace-pago]
 verify_jwt = false
+
+[functions.app-cliente]
+verify_jwt = false

@@ -71,7 +71,8 @@ export function TarjetaParada({ p, hoy, km, numero, onCobrar, onVisita, onVer, o
   p: Parada; hoy: string; km?: number | null; numero?: number; onCobrar: () => void; onVisita: () => void; onVer: (prestamoId: string) => void; onRenovar?: (p: Parada) => void;
 }) {
   const e = estado(p, hoy);
-  const hora = p.hora != null && !p.cobradoHoy && !p.visita ? p.hora : null;
+  const falta = !p.cobradoHoy && !p.visita, pidio = falta ? p.app?.hora ?? null : null;
+  const hora = pidio ?? (falta ? p.hora ?? null : null);
   const buena = hora != null && esBuenaHora(hora);
   const renovable = onRenovar && (p.creditos ?? [p]).filter((c) => c.renueva).sort((a, b) => b.renueva! - a.renueva!)[0];
   return (
@@ -84,7 +85,8 @@ export function TarjetaParada({ p, hoy, km, numero, onCobrar, onVisita, onVer, o
           </span>
           <span className={cn("mt-1 block text-xs font-semibold", e.clase)}>{e.texto}</span>
           {p.encargo?.mio && !p.cobradoHoy && !p.visita && <span className="mt-1.5 inline-block rounded-md bg-[#2563EB] px-2 py-0.5 text-[11px] font-bold text-white">Te lo encargó supervisión{p.encargo.de && p.encargo.de !== p.encargo.a ? ` · Era de ${p.encargo.de.split(" ")[0]}` : ""}</span>}
-          {hora != null && <span className={cn("mt-1 flex items-center gap-1 text-xs", buena ? "font-semibold text-success" : "text-muted-foreground")}><Clock className="h-3.5 w-3.5 shrink-0" />{buena ? "Buena hora: suele pagar" : "Suele pagar"} {textoHora(hora)}</span>}
+          {hora != null && <span className={cn("mt-1 flex items-center gap-1 text-xs", buena ? "font-semibold text-success" : "text-muted-foreground")}><Clock className="h-3.5 w-3.5 shrink-0" />{pidio != null ? "Te espera" : buena ? "Buena hora: suele pagar" : "Suele pagar"} {textoHora(hora)}</span>}
+          {falta && p.app && <span className="mt-1.5 inline-block rounded-md bg-foreground px-2 py-0.5 text-xs font-bold tabular-nums text-background">Clave para el cliente: {p.app.clave}</span>}
         </span>
         <span className="kpi-num shrink-0 text-lg font-bold tabular-nums">{$$(montoSugerido(p, hoy))}</span>
       </button>

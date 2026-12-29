@@ -15,7 +15,7 @@ import {
   HandCoins, Bell, FileText, PieChart, CalendarCheck, CalendarCheck2, Settings, UserCheck,
   Building2, MessageSquare, Users2, Gauge, Star, Receipt, Percent,
   MapPin, ClipboardList, BookOpen, Cog, FileInput, ShieldCheck,
-  RefreshCw, ScrollText, Route, LogOut, Moon, Sun, Landmark, type LucideIcon, MessageCircle } from "lucide-react";
+  RefreshCw, ScrollText, Route, LogOut, Moon, Sun, Landmark, type LucideIcon, MessageCircle, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { abrirFaceId } from "@/components/FaceId";
 import { nombreFace, useFaceId } from "@/lib/faceId";
@@ -57,6 +57,7 @@ const allMenuItems: { section: string; items: NavTab[] }[] = [
     items: [
       { title: "Mensajes", url: "/mensajes", icon: MessageCircle, roles: ["admin", "supervisor", "cobrador"] },
       { title: "Clientes", url: "/clientes", icon: Users, roles: ["admin", "supervisor"] },
+      { title: "App de clientes", url: "/app-clientes", icon: Smartphone, roles: ["admin"] },
       { title: "CRM Cobranza", url: "/crm", icon: Users2, roles: ["admin", "supervisor"] },
       { title: "Riesgo", url: "/riesgo", icon: Gauge, roles: ["admin", "supervisor"] },
       { title: "Lead Scoring", url: "/scoring", icon: Star, roles: ["admin", "supervisor"] },
