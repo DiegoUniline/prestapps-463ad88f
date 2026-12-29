@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
-import { Clock, MessageCircle, Phone, RefreshCw, Scale } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { BellRing, Check, Clock, MessageCircle, Phone, RefreshCw, Scale } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { rpc } from "@/lib/supabaseQuery";
 import { $$, cn, fmtDate } from "@/lib/utils";
 import { enlaceWhatsApp, esBuenaHora, montoSugerido, MOTIVOS, textoDistancia, textoHora, type Parada } from "@/lib/ruta";
 
@@ -67,6 +69,19 @@ function estado(p: Parada, hoy: string): { texto: string; clase: string } {
   return { texto: p.vence ? `Al corriente. Próxima ${fmtDate(p.vence)}` : "Sin saldo pendiente", clase: "text-muted-foreground" };
 }
 
+/** Le avisa al cliente en su app que el cobrador va para allá. Una vez al día. */
+function VoyEnCamino({ clienteId, avisado }: { clienteId: string; avisado: boolean }) {
+  const [estado, setEstado] = useState<"" | "enviando" | "listo">(avisado ? "listo" : "");
+  if (estado === "listo") return <p className="mt-3 flex min-h-11 items-center gap-2 rounded-xl bg-success/10 px-3 text-[13px] font-semibold text-success"><Check className="h-4 w-4 shrink-0" />Ya sabe que vas en camino</p>;
+  const avisar = async () => {
+    setEstado("enviando");
+    const { error } = await rpc("cli_en_camino", { p_cliente: clienteId });
+    if (error) toast.error((error as { code?: string }).code === "P0001" ? error.message : "No se pudo avisar. Revisa tu señal.");
+    setEstado(error ? "" : "listo");
+  };
+  return <button type="button" disabled={estado === "enviando"} onClick={() => void avisar()} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-muted px-3 text-[13px] font-semibold active:opacity-80 disabled:opacity-60"><BellRing className="h-4 w-4 shrink-0" />Avisar que voy en camino</button>;
+}
+
 export function TarjetaParada({ p, hoy, km, numero, onCobrar, onVisita, onVer, onRenovar }: {
   p: Parada; hoy: string; km?: number | null; numero?: number; onCobrar: () => void; onVisita: () => void; onVer: (prestamoId: string) => void; onRenovar?: (p: Parada) => void;
 }) {
@@ -108,6 +123,7 @@ export function TarjetaParada({ p, hoy, km, numero, onCobrar, onVisita, onVer, o
           <RefreshCw className="h-4 w-4 shrink-0" /><span className="flex-1">Puede renovar hasta {$$(renovable.renueva!)}</span><span>Proponer</span>
         </button>
       )}
+      {falta && p.app?.puede && <VoyEnCamino key={String(p.app.camino)} clienteId={p.clienteId} avisado={!!p.app.camino} />}
       <div className="mt-3 flex gap-2">
         {p.saldo > 0 && (
           <>

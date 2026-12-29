@@ -2,11 +2,14 @@ import { createContext, useContext, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CalendarDays, ChevronLeft, CreditCard, Home, Loader2, Star } from "lucide-react";
 import { dinero, type InicioCli } from "@/lib/appCliente";
+import type { Bandeja } from "@/lib/avisosCliente";
 import { cn } from "@/lib/utils";
 
 /** Datos y acciones del cliente que ya entró. */
 export interface App {
-  d: InicioCli; token: string; base: string;
+  d: InicioCli; token: string; base: string; slug: string;
+  /** Avisos y promociones; null mientras carga. */
+  b: Bandeja | null; ponerB: (b: Bandeja) => void;
   /** Cambia algo en la base y deja la pantalla con lo que responde. */
   hacer: (accion: string, datos: Record<string, unknown>) => Promise<boolean>;
   actualizar: () => Promise<InicioCli | undefined>;

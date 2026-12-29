@@ -31,7 +31,7 @@ export interface Parada {
   /** Hora en que empieza la franja de 2 horas en que casi siempre paga; null si no tiene costumbre clara. */
   hora?: number | null;
   /** Usa la app de clientes: la clave que le va a pedir y la hora que eligió. */
-  app?: { clave: string; hora: number | null } | null;
+  app?: { clave: string; hora: number | null; camino?: boolean; puede?: boolean } | null;
   /** En cobranza legal: no sale en la ruta, pero se le puede recibir un pago. */
   juridico?: boolean;
   /** Hasta cuánto se le puede proponer una renovación; null si todavía no. */

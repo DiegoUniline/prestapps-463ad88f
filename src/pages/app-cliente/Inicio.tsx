@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, Clock, LogOut, Smartphone, X, XCircle } from "lucide-react";
+import { Bell, ChevronRight, Clock, LogOut, Smartphone, X, XCircle } from "lucide-react";
 import { cuando, franja, loQueToca, mayuscula, porPagar, primerNombre, tira, unidad, type PrestamoCli } from "@/lib/appCliente";
 import { esIos, instalar, usePwa } from "@/lib/pwa";
 import { cn, fmtDate } from "@/lib/utils";
+import { PedirAvisos, TarjetaPromo } from "./Avisos";
 import { Barras, Cabeza, Cifra, claseBoton, COLOR_OSCURO, enlaceOficina, GRIS, Hoja, Menu, useApp } from "./piezas";
 
 export function TarjetaPrestamo({ p }: { p: PrestamoCli }) {
@@ -31,7 +32,7 @@ function Instalar() {
   return (
     <section className="flex items-center gap-3 rounded-3xl bg-white p-4">
       <Smartphone className="h-6 w-6 shrink-0" />
-      <p className="min-w-0 flex-1 text-sm leading-snug"><b className="block text-[15px]">Ten {d.empresa.nombre} a la mano</b>{evento ? "Ponla en tu pantalla de inicio" : <>Toca Compartir y luego <b>Agregar a inicio</b></>}</p>
+      <p className="min-w-0 flex-1 text-sm leading-snug"><b className="block text-[15px]">Ten {d.empresa.nombre} a la mano</b>{evento ? "Ponla en tu pantalla de inicio" : <>Toca Compartir y luego <b>Agregar a inicio</b>. Así te avisa antes de cada pago</>}</p>
       {evento && <button type="button" onClick={() => void instalar()} className="h-11 rounded-xl bg-[#161619] px-4 text-sm font-bold text-white">Agregar</button>}
       <button type="button" onClick={cerrar} aria-label="Ahora no" className="-mr-1 flex h-11 w-8 items-center justify-center"><X className={cn("h-5 w-5", GRIS)} /></button>
     </section>
@@ -39,7 +40,8 @@ function Instalar() {
 }
 
 export function Inicio() {
-  const { d, base, $, salir } = useApp();
+  const { d, b, base, $, salir } = useApp();
+  const nuevos = b?.avisos.filter((a) => !a.leido).length ?? 0, promo = b?.avisos.find((a) => a.promo && !a.promo.cerrada);
   const toca = loQueToca(d), v = d.visita, r = d.renovar, oficina = enlaceOficina(d);
   const promesa = toca && d.prestamos.filter((p) => toca.prestamos.includes(p.id)).map((p) => p.promesa).filter(Boolean).sort()[0];
   const conPago = new Set(d.prestamos.filter((p) => !p.oficina).flatMap((p) => porPagar(p).map((c) => c.fecha)));
@@ -50,6 +52,8 @@ export function Inicio() {
         <header className="flex h-20 items-center gap-3">
           <span aria-hidden className={cn("flex h-[46px] w-[46px] items-center justify-center rounded-2xl text-lg font-bold", COLOR_OSCURO)}>{d.nombre.charAt(0)}</span>
           <div className="min-w-0 flex-1"><h1 className="truncate text-lg font-bold">Hola, {d.nombre}</h1><p className="truncate text-sm text-[#B4B5BD]">{d.empresa.nombre}</p></div>
+          <Link to={`${base}/avisos`} aria-label={nuevos ? `Avisos: ${nuevos} sin leer` : "Avisos"} className="relative flex h-[46px] w-[46px] items-center justify-center rounded-2xl bg-[#26262B]"><Bell className="h-5 w-5" />
+            {nuevos > 0 && <span className={cn("absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold ring-2 ring-[#161619]", COLOR_OSCURO)}>{nuevos > 9 ? "9+" : nuevos}</span>}</Link>
           <button type="button" aria-label="Cerrar sesión" onClick={() => confirm("¿Cerrar tu sesión en este teléfono?") && salir()} className="flex h-[46px] w-[46px] items-center justify-center rounded-2xl bg-[#26262B]"><LogOut className="h-5 w-5" /></button>
         </header>
         {toca ? (
@@ -81,6 +85,7 @@ export function Inicio() {
         ) : <p className="pb-2 text-[38px] font-bold leading-[1.05] tracking-[-0.03em]">No debes nada</p>}
       </Cabeza>
       <div className="flex flex-col gap-3 px-4 pt-4">
+        <PedirAvisos />
         {d.revision.map((t) => (
           <div key={t.id} className="flex items-start gap-3 rounded-3xl bg-white p-[18px]">
             {t.estado === "pendiente" ? <Clock className="mt-0.5 h-6 w-6 shrink-0 text-[#B45309]" /> : <XCircle className="mt-0.5 h-6 w-6 shrink-0 text-[#B91C1C]" />}
@@ -95,6 +100,7 @@ export function Inicio() {
             <ChevronRight className={cn("h-5 w-5", GRIS)} />
           </Link>
         )}
+        {promo && <TarjetaPromo a={promo} />}
         {d.prestamos.length > 0 && <h2 className="mx-1 mt-2 text-lg font-bold">Tus préstamos</h2>}
         {d.prestamos.map((p) => <TarjetaPrestamo key={p.id} p={p} />)}
         {d.solicitud ? (

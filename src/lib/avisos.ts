@@ -14,8 +14,15 @@ interface Guardado { userId: string; pagos: boolean }
 const leer = (): Guardado | null => { try { return JSON.parse(localStorage.getItem(LOCAL) || "null"); } catch { return null; } };
 const anotar = (g: Guardado | null) => { try { if (g) localStorage.setItem(LOCAL, JSON.stringify(g)); else localStorage.removeItem(LOCAL); } catch { /* sin espacio */ } };
 
-const suscripcion = async () => (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription() ?? null;
+export const suscripcion = async () => (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription() ?? null;
 const bytes = (b: string) => Uint8Array.from(atob(b.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+/** Con el permiso ya dado, la dirección de avisos de este navegador. */
+export async function suscribir(): Promise<PushSubscription> {
+  const r = await navigator.serviceWorker.getRegistration();
+  if (!r) throw new Error("La app aún se está preparando. Intenta en unos segundos");
+  return (await r.pushManager.getSubscription()) ?? (await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(LLAVE) }));
+}
 
 async function registrar(s: PushSubscription, g: Guardado) {
   const { endpoint, keys } = s.toJSON();
@@ -98,10 +105,7 @@ export async function activarAvisos(userId: string, pagos = false) {
     if (negado) throw new Error("El teléfono tiene bloqueados los avisos de FINAMEC. Permítelos en los ajustes de la app");
     return;
   }
-  const r = await navigator.serviceWorker.getRegistration();
-  if (!r) throw new Error("La app aún se está preparando. Intenta en unos segundos");
-  const s = (await r.pushManager.getSubscription()) ?? (await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(LLAVE) }));
-  await registrar(s, { userId, pagos });
+  await registrar(await suscribir(), { userId, pagos });
 }
 
 /** `userId`: la persona los apagó con el botón. Sin él, solo sale de este equipo y al volver a entrar se encienden. */
