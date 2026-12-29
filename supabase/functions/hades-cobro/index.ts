@@ -4,7 +4,7 @@
 //   { action: "conciliar" }  solo servicio (whatsapp-cron): aplica lo pagado y cierra links que ya no van
 import { HadesError, hadesConfigurado } from "../_shared/hades.ts";
 import { leerConfig, sincronizar } from "../_shared/hades-empresa.ts";
-import { actualizarCobro, cancelarCobro, type CobroLinea, crearEnHades, verificarCobro } from "../_shared/cobros.ts";
+import { cancelarCobro, type CobroLinea, completar, verificarCobro } from "../_shared/cobros.ts";
 import { AppError, clienteServicio, esServicio, exigirSesion, json, procesarCola, type Sesion, servir, type SupabaseClient } from "../_shared/http.ts";
 
 const CERRADOS = ["Liquidado", "Cancelado", "Reestructurado"];
@@ -15,17 +15,6 @@ async function abiertoDe(db: SupabaseClient, prestamoId: string): Promise<CobroL
     .eq("prestamo_id", prestamoId).in("estado", ["creando", "pendiente"]).maybeSingle();
   if (error) throw error;
   return data as CobroLinea | null;
-}
-
-/** Pide el link a Hades; si lo rechaza de forma definitiva, la fila se cierra para poder crear otro. */
-async function completar(db: SupabaseClient, c: CobroLinea): Promise<CobroLinea> {
-  if (c.estado !== "creando") return c;
-  try {
-    return await crearEnHades(db, c);
-  } catch (e) {
-    if (e instanceof HadesError && !e.transitorio) await actualizarCobro(db, c.id, { estado: "error", revisar: e.message });
-    throw e;
-  }
 }
 
 async function crear(db: SupabaseClient, s: Sesion, body: { prestamo_id?: string; cuota_id?: string; enviar?: boolean }) {
@@ -131,9 +120,9 @@ async function conciliar(db: SupabaseClient) {
       let estado = await verificarCobro(db, c);
       if (estado === "pendiente") {
         // Se cobró por otro lado: el link ya no debe poder pagarse.
-        const { data: cuota, error } = await db.from("amortizacion").select("saldo_total").eq("id", c.cuota_id).maybeSingle();
+        const { data: cabe, error } = await db.rpc("cobro_linea_cabe", { p_id: c.id });
         if (error) throw error;
-        if (Number(cuota?.saldo_total ?? 0) < Number(c.monto) - 0.009) estado = await cancelarCobro(db, c);
+        if (!cabe) estado = await cancelarCobro(db, c);
       }
       if (estado === "pagado") res.pagados++;
       if (estado === "cancelado") res.cancelados++;

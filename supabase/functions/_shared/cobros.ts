@@ -1,5 +1,5 @@
 // Cobros en línea: consulta a Hades y aplicación del pago, usadas por el webhook y la revisión periódica.
-import { hades } from "./hades.ts";
+import { hades, HadesError } from "./hades.ts";
 import type { SupabaseClient } from "./http.ts";
 
 export interface CobroLinea {
@@ -14,6 +14,9 @@ export interface CobroLinea {
   link: string | null;
   estado: "creando" | "pendiente" | "pagado" | "cancelado" | "error";
   pago_id: string | null;
+  /** Un cobro para varios préstamos (app del cliente). */
+  reparto?: { prestamo: string; monto: number }[] | null;
+  cliente_telefono?: string | null;
 }
 
 export async function actualizarCobro(db: SupabaseClient, id: string, cambios: Record<string, unknown>) {
@@ -64,6 +67,17 @@ export async function crearEnHades(db: SupabaseClient, c: CobroLinea): Promise<C
   const cambios = { cobro_id: r.cobro_id, link: r.link, estado: "pendiente" as const };
   await actualizarCobro(db, c.id, cambios);
   return { ...c, ...cambios };
+}
+
+/** Pide el link a Hades; si lo rechaza de forma definitiva, la fila se cierra para poder crear otro. */
+export async function completar(db: SupabaseClient, c: CobroLinea): Promise<CobroLinea> {
+  if (c.estado !== "creando") return c;
+  try {
+    return await crearEnHades(db, c);
+  } catch (e) {
+    if (e instanceof HadesError && !e.transitorio) await actualizarCobro(db, c.id, { estado: "error", revisar: e.message });
+    throw e;
+  }
 }
 
 /** Cancela el link; si el cliente alcanzó a pagarlo, registra el pago. Devuelve el estado final. */

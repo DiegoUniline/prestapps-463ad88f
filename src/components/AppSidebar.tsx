@@ -39,7 +39,7 @@ import {
   Users2, Gauge, Star, Receipt, Percent, MapPin, ClipboardList, BookOpen, Cog, BarChart3,
   FileInput, ShieldCheck, Bell, RefreshCw, PieChart, ScrollText, CalendarDays,
   ChevronRight, CheckCircle2, Clock, AlertTriangle, Send,
-  type LucideIcon, MessageCircle } from "lucide-react";
+  type LucideIcon, MessageCircle, Smartphone } from "lucide-react";
 
 interface NavItem {
   title: string;
@@ -90,6 +90,7 @@ const modules: NavModule[] = [
     items: [
       { title: "Mensajes", url: "/mensajes", icon: MessageCircle, roles: ["admin", "supervisor", "cobrador"], permModule: "mensajes" },
       { title: "Clientes", url: "/clientes", icon: Users, roles: ["admin", "supervisor"], permModule: "clientes" },
+      { title: "App de clientes", url: "/app-clientes", icon: Smartphone, roles: ["admin"] },
       { title: "CRM Cobranza", url: "/crm", icon: Users2, roles: ["admin", "supervisor"], permModule: "crm" },
       { title: "Riesgo", url: "/riesgo", icon: Gauge, roles: ["admin", "supervisor"], permModule: "scoring" },
       { title: "Lead Scoring", url: "/scoring", icon: Star, roles: ["admin", "supervisor"], permModule: "scoring" },
