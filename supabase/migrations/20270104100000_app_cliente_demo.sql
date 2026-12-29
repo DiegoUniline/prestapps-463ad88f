@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS public.cli_demo (
 );
 ALTER TABLE public.cli_demo ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.cli_demo FROM public, anon, authenticated;
+GRANT SELECT ON public.cli_demo TO service_role;
 
 CREATE OR REPLACE FUNCTION public.cli_codigo_pedir(p_slug text, p_telefono text, p_hash text, p_ip text) RETURNS jsonb
  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
@@ -29,3 +30,5 @@ BEGIN
   INSERT INTO cli_codigos (empresa_id, telefono, codigo_hash, ip) VALUES (e.empresa_id, v_tel, CASE WHEN v_es THEN coalesce(v_demo, p_hash) END, p_ip);
   RETURN jsonb_build_object('enviar', v_es AND v_demo IS NULL, 'empresa', e.nombre, 'telefono', v_tel);
 END $$;
+
+NOTIFY pgrst, 'reload schema';
