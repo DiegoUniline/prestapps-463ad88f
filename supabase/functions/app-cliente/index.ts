@@ -24,14 +24,21 @@ async function llamar<T>(db: SupabaseClient, fn: string, args: Record<string, un
   return data as T;
 }
 
+/** El teléfono ficticio para enseñar la app: tiene código fijo y no necesita WhatsApp. */
+async function esMuestra(db: SupabaseClient, slug: string, telefono: string): Promise<boolean> {
+  const { data, error } = await db.from("cli_demo").select("telefono, app_cliente!inner(slug)").eq("app_cliente.slug", slug).maybeSingle();
+  if (error) throw error;
+  return !!data && telefono.length >= 10 && data.telefono.endsWith(telefono);
+}
+
 async function codigo(db: SupabaseClient, slug: string, telefono: string, ip: string) {
   const cfg = await configSistema(db);
-  if (!cfg) throw new AppError("Por ahora no podemos mandar códigos. Intenta más tarde.", 503);
+  if (!cfg && !await esMuestra(db, slug, telefono)) throw new AppError("Por ahora no podemos mandar códigos. Intenta más tarde.", 503);
   const numero = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
   const r = await llamar<{ enviar: boolean; empresa: string; telefono: string }>(db, "cli_codigo_pedir", {
     p_slug: slug, p_telefono: telefono, p_hash: await sha256(`${slug}:${telefono}:${numero}`), p_ip: ip,
   });
-  if (r.enviar) {
+  if (r.enviar && cfg) {
     const ok = await enviarSistema(cfg, r.telefono, `Tu código para entrar a ${r.empresa} es *${numero}*\n\nVence en 10 minutos. No se lo des a nadie.`);
     if (!ok) throw new AppError("No se pudo mandar el código. Intenta de nuevo en unos minutos.", 502);
   } else {
