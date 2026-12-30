@@ -70,7 +70,7 @@ export function Chat({ c, panel, yo, equipo, escribe, elimina, ahora, acciones, 
   const medios = useMemo(() => mensajes.filter(esMedio), [mensajes]);
   const programados = useQuery({
     queryKey: ["wa", "programados", c.id],
-    queryFn: async () => { const { data: d, error: e } = await waDb.from("wa_programados").select("id, texto, enviar_el, estado, error, creado_por").eq("conversacion_id", c.id).in("estado", ["pendiente", "enviando", "fallido"]).order("enviar_el"); if (e) throw e; return d as Programado[]; },
+    queryFn: async () => { const { data: d, error: e } = await waDb.from("wa_programados").select("id, texto, enviar_el, estado, error, creado_por, archivo").eq("conversacion_id", c.id).in("estado", ["pendiente", "enviando", "fallido"]).order("enviar_el"); if (e) throw e; return d as Programado[]; },
   });
 
   const { leer } = acciones, pendiente = sinLeer(c, ahora);
@@ -103,12 +103,12 @@ export function Chat({ c, panel, yo, equipo, escribe, elimina, ahora, acciones, 
   }, []);
 
   const refrescar = async () => { await refetch(); void qc.invalidateQueries({ queryKey: ["wa", "chats"] }); void qc.invalidateQueries({ queryKey: ["wa", "chat", c.id] }); };
-  const mandar = async (m: Local) => {
+  const mandar = async (m: Local, otraVez = false) => {
     setLocales((l) => (l.some((x) => x.clave === m.clave) ? l.map((x) => (x.clave === m.clave ? { ...m, estado: "pendiente", error: null } : x)) : [...l, m]));
     abajo.current = true;
     try {
-      await llamarFuncion("wa-mensajes", { action: m.tipo === "contacto" ? "contacto" : "enviar", conversacion_id: c.id, texto: m.texto, clave: m.clave, ...(m.responde_a ? { responde_a: m.responde_a } : {}), ...(m.adjunto ? { archivo: { nombre: m.adjunto.nombre, tipo: m.adjunto.tipo, datos: m.adjunto.datos } } : {}) });
-      await refrescar();
+      const r = await llamarFuncion<{ en_espera?: boolean }>("wa-mensajes", { action: m.tipo === "contacto" ? "contacto" : "enviar", conversacion_id: c.id, texto: m.texto, clave: m.clave, ...(otraVez ? { desde: m.created_at } : {}), ...(m.responde_a ? { responde_a: m.responde_a } : {}), ...(m.adjunto ? { archivo: { nombre: m.adjunto.nombre, tipo: m.adjunto.tipo, datos: m.adjunto.datos } } : {}) });
+      await (r.en_espera ? programados.refetch() : refrescar());
       setLocales((l) => l.filter((x) => x.clave !== m.clave));
     } catch (e) {
       setLocales((l) => l.map((x) => (x.clave === m.clave ? { ...x, estado: "fallido", error: (e as Error).message } : x)));
@@ -132,6 +132,8 @@ export function Chat({ c, panel, yo, equipo, escribe, elimina, ahora, acciones, 
   };
   const eliminar = useMutation({ mutationFn: (m: Mensaje) => pedirWa("wa_eliminar_mensaje", { p_mensaje: m.id }), onSuccess: refrescar, onError: (e: Error) => toast.error(e.message) });
   const cancelar = useMutation({ mutationFn: (id: string) => pedirWa("wa_programado_cancelar", { p_programado: id }), onError: (e: Error) => toast.error(e.message), onSettled: () => programados.refetch() });
+
+  const reintentar = useMutation({ mutationFn: (id: string) => pedirWa("wa_programado_reintentar", { p_programado: id }), onError: (e: Error) => toast.error(e.message), onSettled: () => programados.refetch() });
 
   const conIa = panel.ia && c.atiende === "ia", responde = escribe && conectado && abierta;
   const poner = (t: string) => (responde ? caja.current?.poner(t) : void navigator.clipboard?.writeText(t).then(() => toast.success("Texto copiado")).catch(() => toast.info(t)));
@@ -194,7 +196,7 @@ export function Chat({ c, panel, yo, equipo, escribe, elimina, ahora, acciones, 
                             responder={responde ? () => { setCitado(m); caja.current?.enfocar(); } : undefined} reenviar={escribe ? () => setReenviando(m) : undefined}
                             reaccionar={responde ? async (emoji) => { await llamarFuncion("wa-mensajes", { action: "reaccionar", conversacion_id: c.id, mensaje_id: m.id, emoji }); await refetch(); } : undefined}
                             eliminar={elimina ? () => { if (window.confirm("¿Eliminar este mensaje? Solo se quita de FINAMEC; el cliente lo sigue viendo en su WhatsApp.")) eliminar.mutate(m); } : undefined}
-                            reintentar={"clave" in m && m.estado === "fallido" ? () => void mandar(m) : undefined} />
+                            reintentar={"clave" in m && m.estado === "fallido" ? () => void mandar(m, true) : undefined} />
                         )}
                       </li>
                     );
@@ -207,10 +209,11 @@ export function Chat({ c, panel, yo, equipo, escribe, elimina, ahora, acciones, 
 
         {!!programados.data?.length && (
           <section aria-label="Mensajes programados" className="border-t bg-card px-4 py-2 text-xs">
-            <p className="flex items-center gap-1.5 font-semibold text-muted-foreground"><CalendarClock className="h-4 w-4" />Programados</p>
+            <p className="flex items-center gap-1.5 font-semibold text-muted-foreground"><CalendarClock className="h-4 w-4" />{programados.data.some((p) => p.error) ? "Por salir" : "Programados"}</p>
             <ul className="mt-1 max-h-36 space-y-1 overflow-y-auto">{programados.data.map((p) => (
               <li key={p.id} className={cn("flex items-center gap-2 rounded-lg px-2 py-1.5", p.estado === "fallido" ? "bg-destructive/10" : "bg-muted")}>
-                <div className="min-w-0 flex-1"><p className={cn("font-semibold first-letter:uppercase", p.estado === "fallido" && "text-destructive")}>{p.estado === "fallido" ? <><AlertCircle className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />No salió: {p.error}</> : cuandoSera(p.enviar_el, ahora)}</p><p className="truncate text-muted-foreground" title={p.texto}>{p.texto}</p></div>
+                <div className="min-w-0 flex-1"><p className={cn("font-semibold first-letter:uppercase", p.estado === "fallido" && "text-destructive")}>{p.estado === "fallido" ? <><AlertCircle className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />No salió: {p.error}</> : p.error ? "Esperando a que WhatsApp se reconecte" : cuandoSera(p.enviar_el, ahora)}</p><p className="truncate text-muted-foreground" title={p.texto}>{p.texto || p.archivo?.nombre || "Archivo"}</p></div>
+                {escribe && p.estado === "fallido" && <button type="button" disabled={reintentar.isPending} onClick={() => reintentar.mutate(p.id)} className="min-h-9 px-2 font-semibold disabled:opacity-50">Reintentar</button>}
                 {escribe && p.estado !== "enviando" && <button type="button" disabled={cancelar.isPending} onClick={() => cancelar.mutate(p.id)} className="min-h-9 px-2 font-semibold text-destructive disabled:opacity-50">{p.estado === "fallido" ? "Quitar" : "Cancelar"}</button>}
               </li>))}</ul>
           </section>

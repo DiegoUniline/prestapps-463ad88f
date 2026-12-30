@@ -125,7 +125,7 @@ function TableroCobranza() {
     setResending(item.prestamoId);
     try {
       const res = await resendReceiptForPrestamo({ empresaId: activeEmpresaId, prestamoId: item.prestamoId });
-      if (res.success) toast.success("Ticket reenviado por WhatsApp");
+      if (res.success) toast.success("Recibo en camino por WhatsApp");
       else toast.error(res.error || "No se pudo reenviar");
     } finally {
       setResending(null);

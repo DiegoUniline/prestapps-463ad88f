@@ -1,14 +1,15 @@
 // Bandeja de WhatsApp: lo que escribe una persona desde el sistema. Los permisos son los del usuario (RLS).
-//   { action: "enviar", conversacion_id, texto, archivo?: { nombre, tipo, datos(base64) }, responde_a?: mensaje_id, clave }
+//   { action: "enviar", conversacion_id, texto, archivo?: { nombre, tipo, datos(base64) }, responde_a?: mensaje_id, clave, desde?: ISO si es un reintento }
 //   { action: "reaccionar", conversacion_id, mensaje_id, emoji }   emoji vacío quita la reacción
 //   { action: "contacto", conversacion_id }   plantilla para volver a escribirle a quien no ha escrito en 24 h
 //   { action: "archivo", mensaje_id }         → { url } temporal del archivo de un mensaje
 import { AppError, clienteServicio, exigirSesion, json, servir } from "../_shared/http.ts";
 import { esQr, EvolutionError, reaccionarPorQr } from "../_shared/evolution.ts";
 import { hadesSubir, HadesError } from "../_shared/hades.ts";
-import { BUCKET, copiarMedio, extensionDe, mimeSeguro } from "../_shared/medios.ts";
+import { adjuntar, type ArchivoWa, BUCKET, copiarMedio, extensionDe, mimeSeguro, tipoMensaje } from "../_shared/medios.ts";
 import { type MensajeWa, PLANTILLAS, reaccionarPorHades } from "../_shared/whatsapp-hades.ts";
 import { enviarWa } from "../_shared/whatsapp.ts";
+import { revisarTrasFallo } from "../_shared/qr-conexion.ts";
 
 const MAX_ARCHIVO = 15 * 1024 * 1024;
 const VENTANA_MS = (24 * 60 - 10) * 60_000;
@@ -37,10 +38,9 @@ servir(async (req) => {
   if (!c || !puede) throw new AppError("No tienes acceso a esta conversación", 403);
   const { data: n, error: eN } = await db.from("wa_numeros").select("id, conexion_id, plantillas, estado").eq("id", c.numero_id).single();
   if (eN) throw eN;
-  if (n.estado !== "activo") throw new AppError("Este número está desconectado de WhatsApp", 409);
-
   // La regla de las 24 horas es de Meta: por QR no existe.
-  const qr = esQr(n.conexion_id);
+  const qr = esQr(n.conexion_id), conectado = n.estado === "activo";
+  if (!conectado && !(qr && body.action === "enviar")) throw new AppError("Este número está desconectado de WhatsApp", 409);
   const abierta = qr || !!c.ultimo_entrante_at && Date.now() - Date.parse(c.ultimo_entrante_at) < VENTANA_MS;
   // El mensaje que se contesta o al que se reacciona, solo si es de este chat y WhatsApp lo conoce.
   const pedido = body.action === "reaccionar" ? body.mensaje_id : body.responde_a;
@@ -64,9 +64,10 @@ servir(async (req) => {
     return json({ ok: true });
   }
 
+  const inicio = Date.now() - 2000;
   const clave = typeof body.clave === "string" && /^[\w-]{8,64}$/.test(body.clave) ? body.clave : crypto.randomUUID();
   const m: MensajeWa = { telefono: c.telefono, texto: String(body.texto ?? "").trim().slice(0, 4000), respondeA: externo };
-  let archivo: Record<string, unknown> | null = null;
+  let archivo: ArchivoWa | null = null;
   let tipo = "texto";
 
   if (body.action === "contacto") {
@@ -93,17 +94,32 @@ servir(async (req) => {
           throw e instanceof HadesError ? new AppError(e.message, 502) : e;
         });
       } else {
-        const { data: firmada, error: e2 } = await db.storage.from(BUCKET).createSignedUrl(ruta, 3600);
-        if (e2) throw e2;
-        const t = mime === "audio/ogg" ? "voz" : mime === "image/jpeg" || mime === "image/png" ? "image" : mime === "video/mp4" ? "video" : mime.startsWith("audio/") ? "audio" : "file";
-        tipo = { image: "imagen", video: "video", audio: "audio", voz: "audio", file: "documento" }[t];
+        tipo = tipoMensaje(mime);
         if (tipo === "audio") m.texto = "";
-        Object.assign(m, { mediaUrl: firmada.signedUrl, mediaTipo: t, mediaNombre: nombre, mediaMime: mime });
+        Object.assign(m, await adjuntar(db, archivo));
       }
     } else if (!m.texto) throw new AppError("Escribe un mensaje");
   }
 
-  const r = await enviarWa(db, n.conexion_id, m, body.action === "enviar", n.plantillas ?? {}, `finamec-chat-${clave}`);
+  // Al reintentar: desde cuándo buscar si la vez anterior sí había salido.
+  const desde = Date.parse(body.desde ?? "") > Date.now() - 86_400_000 ? new Date(body.desde).toISOString() : undefined;
+  const espera = qr && body.action === "enviar" && /^[0-9a-f-]{36}$/.test(clave);
+  if (espera && desde) {
+    const { data: ya } = await db.from("wa_programados").select("id").eq("id", clave).maybeSingle();
+    if (ya) return json({ en_espera: true });
+  }
+  const r = !conectado ? { success: false, error: "WhatsApp está desconectado.", permanente: false, mensajeId: null }
+    : await enviarWa(db, n.conexion_id, m, body.action === "enviar", n.plantillas ?? {}, `finamec-chat-${clave}`, desde);
+  // Por QR lo pasajero no se pierde: espera su turno y sale solo cuando WhatsApp vuelve.
+  if (!r.success && espera && !r.permanente) {
+    const { error } = await db.from("wa_programados").upsert({
+      id: clave, empresa_id: sesion.empresaId, conversacion_id: c.id, texto: m.texto, archivo, responde_a: externo,
+      enviar_el: new Date().toISOString(), desde: desde ?? new Date(inicio).toISOString(), creado_por: sesion.userId, error: r.error,
+    }, { onConflict: "id", ignoreDuplicates: true });
+    if (error) throw error;
+    if (conectado) revisarTrasFallo(db, n.conexion_id);
+    return json({ en_espera: true });
+  }
   if (!r.success) throw new AppError(r.error || "WhatsApp no aceptó el mensaje", 502);
   const { data: guardado, error } = await db.rpc("wa_guardar_mensaje", { p: {
     numero_id: n.id, telefono: c.telefono, direccion: "saliente", origen: "persona", enviado_por: sesion.userId,

@@ -4,7 +4,7 @@ import { revisarNumeros, revisarTrasFallo } from "../_shared/qr-conexion.ts";
 import { enviarWa } from "../_shared/whatsapp.ts";
 import type { ResultadoWa } from "../_shared/whatsapp-hades.ts";
 import { enviarProgramados } from "../_shared/programados.ts";
-import { clasificar, clasificarRed, MENSAJE_FALLO, type Fallo } from "../_shared/whatsapp-proxy.ts";
+import { clasificar, clasificarRed, MENSAJE_FALLO, SIN_WHATSAPP, type Fallo } from "../_shared/whatsapp-proxy.ts";
 import { type ReciboDatos, reciboTexto, type TicketConfig } from "../_shared/recibo-imagen.ts";
 import { cargarLogo, reciboPng } from "../_shared/recibo-png.ts";
 
@@ -663,11 +663,13 @@ async function finishRow(
       status: estado,
       error_detalle: estado === "error" ? (result.error || null) : null,
       referencia_id: row.referencia_id || null,
+      cola_id: row.id,
       ...conMensajeId(result),
     });
     if (logErr) console.error("[whatsapp-queue] log error:", logErr.message);
-    // Meta o el servidor del QR descargan el archivo después de aceptar el mensaje: lo borra limpieza-storage.
-    if (!conservarArchivo) await cleanupStorage(supabase, tempPaths(supabaseUrl, row));
+    // Si falló, el archivo se queda para poder reenviarlo. Meta y el servidor del QR lo descargan después
+    // de aceptar el mensaje. En los dos casos lo borra limpieza-storage a los 2 días.
+    if (estado === "enviado" && !conservarArchivo) await cleanupStorage(supabase, tempPaths(supabaseUrl, row));
   }
   return estado ?? null;
 }
@@ -767,7 +769,7 @@ async function sendWhatsApp(apiUrl: string, apiToken: string, payload: WaPayload
       const f = clasificar(res.status, data);
       if (!f) return { success: true, data, error: null, fallo: null, attempts };
       fallo = f;
-      error = MENSAJE_FALLO[f] ?? JSON.stringify(data);
+      error = MENSAJE_FALLO[f] ?? (JSON.stringify(data).includes('"exists":false') ? SIN_WHATSAPP : JSON.stringify(data));
     } catch (e) {
       error = errorMessage(e) || "Error de red";
       fallo = clasificarRed(error);

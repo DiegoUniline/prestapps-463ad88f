@@ -25,7 +25,7 @@ export interface Mensaje {
   responde_a: string | null; reaccion_cliente: string | null; reaccion_negocio: string | null; eliminado_at: string | null; eliminado_por: string | null;
 }
 export interface Etiqueta { id: string; nombre: string; color: string }
-export interface Programado { id: string; texto: string; enviar_el: string; estado: "pendiente" | "enviando" | "fallido"; error: string | null; creado_por: string | null }
+export interface Programado { id: string; texto: string; enviar_el: string; estado: "pendiente" | "enviando" | "fallido"; error: string | null; creado_por: string | null; archivo: { nombre?: string } | null }
 export interface Credito {
   id: string; folio: string | null; cliente: string; monto: number; frecuencia: string; cuotas: number; pagadas: number; saldo: number; vencido: number; cuotas_vencidas: number; recargos: number; dias_atraso: number;
   proxima: { cuota: number; fecha: string; monto: number } | null; promesa: { fecha: string; monto: number } | null; pagos: { fecha: string; monto: number; metodo: string | null }[];

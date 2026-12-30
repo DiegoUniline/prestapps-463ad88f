@@ -40,7 +40,7 @@ export function HistorialPagosModal({ open, onOpenChange, prestamoId, clienteNom
     setResending(pagoId);
     try {
       const res = await resendReceiptForPrestamo({ empresaId, prestamoId, pagoId });
-      if (res.success) toast.success("Ticket reenviado por WhatsApp");
+      if (res.success) toast.success("Recibo en camino por WhatsApp");
       else toast.error(res.error || "No se pudo reenviar el ticket");
     } finally {
       setResending(null);
