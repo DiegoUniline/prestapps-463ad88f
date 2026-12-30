@@ -37,3 +37,15 @@ export async function copiarMedio(db: SupabaseClient, mensajeId: string): Promis
   if (e2) throw e2;
   return ruta;
 }
+
+export interface ArchivoWa { ruta: string; mime: string; nombre: string }
+
+/** Prepara un archivo de la bandeja para mandarlo. */
+export async function adjuntar(db: SupabaseClient, { ruta, mime, nombre }: ArchivoWa) {
+  const { data, error } = await db.storage.from(BUCKET).createSignedUrl(ruta, 3600);
+  if (error) throw error;
+  const t = mime === "audio/ogg" ? "voz" : mime === "image/jpeg" || mime === "image/png" ? "image" : mime === "video/mp4" ? "video" : mime.startsWith("audio/") ? "audio" : "file";
+  return { mediaUrl: data.signedUrl, mediaTipo: t, mediaNombre: nombre, mediaMime: mime };
+}
+export const tipoMensaje = (mime: string) =>
+  mime === "image/jpeg" || mime === "image/png" ? "imagen" : mime === "video/mp4" ? "video" : mime.startsWith("audio/") ? "audio" : "documento";

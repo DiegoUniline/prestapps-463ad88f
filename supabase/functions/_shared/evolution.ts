@@ -1,5 +1,5 @@
 // WhatsApp por QR: habla con el servidor Evolution. La llave vive solo en los secretos de Supabase.
-import { clasificar, type Fallo } from "./whatsapp-proxy.ts";
+import { clasificar, type Fallo, SIN_WHATSAPP } from "./whatsapp-proxy.ts";
 import type { MensajeWa, ResultadoWa } from "./whatsapp-hades.ts";
 
 const url = () => (Deno.env.get("EVOLUTION_API_URL") || "").replace(/\/+$/, "");
@@ -43,7 +43,7 @@ export async function evo<T>(ruta: string, o: { metodo?: string; cuerpo?: unknow
   const fallo: Fallo = res.status === 404 ? "desconectado" : clasificar(res.ok ? 502 : res.status, datos) ?? "transitorio";
   const sinWhatsApp = JSON.stringify(datos ?? "").includes('"exists":false');
   console.error("Evolution", ruta.split("/").slice(0, 3).join("/"), res.status, sinWhatsApp ? "sin WhatsApp" : fallo);
-  throw new EvolutionError(sinWhatsApp ? "Ese número no tiene WhatsApp." : TEXTO[fallo], res.status, fallo, res.status === 524 || res.status === 504);
+  throw new EvolutionError(sinWhatsApp ? SIN_WHATSAPP : TEXTO[fallo], res.status, fallo, res.status === 524 || res.status === 504);
 }
 
 const cod = encodeURIComponent;

@@ -30,6 +30,7 @@ import { useWaPanel } from "@/hooks/useWaPanel";
 import AsistenteTab from "./whatsapp/AsistenteTab";
 import { NumerosCard } from "./whatsapp/NumerosCard";
 import { procesarColaWhatsApp } from "@/lib/whatsappCola";
+import { motivoFallo, type RegistroWa, sePuedeReenviar } from "@/lib/whatsappFallos";
 import { useHadesConfig } from "@/hooks/useHadesConfig";
 
 const TEMPLATE_TYPES = [
@@ -219,12 +220,29 @@ export default function WhatsAppConfigPage() {
     queryKey: ["whatsapp-log", empresaId],
     queryFn: async () => {
       const { data } = await supabase.from("whatsapp_log")
-        .select("id, telefono, tipo, mensaje, status, error_detalle, created_at")
+        .select("id, telefono, tipo, mensaje, status, error_detalle, created_at, reenviado_at" as "*")
         .eq("empresa_id", empresaId)
         .order("created_at", { ascending: false })
         .limit(100);
-      return data || [];
+      return (data || []) as unknown as RegistroWa[];
     },
+  });
+  const porReenviar = (logs ?? []).filter(sePuedeReenviar);
+  const reenviar = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const { data, error } = await supabase.rpc("whatsapp_reenviar" as never, { p_logs: ids } as never);
+      if (error) throw error;
+      return data as unknown as { reenviados: number; omitidos: { id: string; motivo: string }[] };
+    },
+    onSuccess: ({ reenviados, omitidos }) => {
+      if (reenviados) {
+        procesarColaWhatsApp();
+        toast.success(reenviados === 1 ? "Mensaje en camino" : `${reenviados} mensajes en camino`, omitidos.length ? { description: `${omitidos.length} no se ${omitidos.length === 1 ? "reenvió" : "reenviaron"}: ${omitidos[0].motivo}` } : undefined);
+      } else toast.error(omitidos[0]?.motivo ?? "No hay nada por reenviar");
+      setTimeout(() => refetchLogs(), 6000);
+    },
+    onError: (e) => toast.error(errorMessage(e) || "No se pudo reenviar"),
+    onSettled: () => { void refetchLogs(); void queryClient.invalidateQueries({ queryKey: ["whatsapp-espera"] }); },
   });
 
   // ── Send reminders manually ────────────────
@@ -600,11 +618,18 @@ export default function WhatsAppConfigPage() {
         <TabsContent value="log">
           <Card>
             <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="text-sm">Historial de Mensajes</CardTitle>
-                <Button variant="outline" size="sm" onClick={() => refetchLogs()}>
-                  <RefreshCw className="h-3.5 w-3.5 mr-1.5" />Actualizar
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {porReenviar.length > 1 && (
+                    <Button size="sm" disabled={reenviar.isPending} onClick={() => reenviar.mutate(porReenviar.map((l) => l.id))}>
+                      <Send className="h-3.5 w-3.5 mr-1.5" />Reenviar los {porReenviar.length} que no salieron
+                    </Button>
+                  )}
+                  <Button variant="outline" size="sm" onClick={() => refetchLogs()}>
+                    <RefreshCw className="h-3.5 w-3.5 mr-1.5" />Actualizar
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
@@ -642,7 +667,12 @@ export default function WhatsAppConfigPage() {
                             {log.status === "enviado" ? (
                               <CheckCircle2 className="h-4 w-4 text-green-500" />
                             ) : (
-                              <XCircle className="h-4 w-4 text-destructive" />
+                              <div className="flex min-w-[190px] items-center gap-2">
+                                <XCircle aria-hidden className="h-4 w-4 shrink-0 text-destructive" />
+                                <span className="min-w-0 flex-1 text-xs">{motivoFallo(log.error_detalle)}</span>
+                                {log.reenviado_at ? <span className="text-xs text-muted-foreground">Reenviado</span>
+                                  : <Button variant="outline" size="sm" className="h-8" disabled={reenviar.isPending} onClick={() => reenviar.mutate([log.id])}>Reenviar</Button>}
+                              </div>
                             )}
                           </TableCell>
                         </TableRow>

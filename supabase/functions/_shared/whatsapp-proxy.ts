@@ -8,6 +8,10 @@ export const MENSAJE_FALLO: Partial<Record<Fallo, string>> = {
   token: "La cuenta de WhatsApp está inactiva o su token no es válido.",
 };
 
+export const SIN_WHATSAPP = "Ese número no tiene WhatsApp.";
+/** Evolution usó la conexión cuando ya no existía o aún no estaba lista («waUploadToServer» es al subir una imagen). */
+const SIN_SOCKET = /undefined \(reading '(id|onwhatsapp|user|wauploadtoserver|sendmessage|relaymessage|ws|authstate)'\)|connection[_ ](closed|lost)|stream errored/;
+
 /** null = enviado. */
 export function clasificar(status: number, data: unknown): Fallo | null {
   const d = (data && typeof data === "object" ? data : {}) as Record<string, unknown>;
@@ -15,9 +19,7 @@ export function clasificar(status: number, data: unknown): Fallo | null {
   const t = JSON.stringify(data ?? "").toLowerCase();
   // Un número sin WhatsApp no se arregla reintentando, aunque llegue junto con otros errores.
   if (t.includes('"exists":false')) return "permanente";
-  // "reading 'id'" / "onWhatsApp": Evolution intentó usar un socket que aún no estaba listo.
-  if (d.needsReconnect === true || t.includes("connection_closed") || t.includes("connection closed")
-    || t.includes("reading 'id'") || t.includes("reading 'onwhatsapp'") || t.includes("reading 'user'")) return "desconectado";
+  if (d.needsReconnect === true || SIN_SOCKET.test(t)) return "desconectado";
   if (status === 401 || t.includes("api token") || t.includes("x-api-token")) return "token";
   if (status === 429 || t.includes("rate limit")) return "limite";
   if (status >= 500 || t.includes("timeout") || t.includes("econn")) return "transitorio";
