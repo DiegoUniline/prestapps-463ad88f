@@ -1,7 +1,7 @@
 // Manda los avisos de FINAMEC a las empresas y al dueño de la plataforma, por correo y por WhatsApp. Lo despierta la base solo cuando hay pendientes; no recibe ni devuelve datos.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
 import { boton, enviarCorreo, escapar, hayCorreo, plantilla } from "../_shared/correo.ts";
-import { type Aviso, AVISOS, correoAviso, esDueno, limpio, llenar } from "../_shared/avisos.ts";
+import { type Aviso, AVISOS, correoAviso, esDueno, limpio, llenar, llenarPropia, variablesPropia } from "../_shared/avisos.ts";
 import { enviarSistema, leerSistema, numeroSistema } from "../_shared/wa-sistema.ts";
 import { bienvenida } from "./bienvenida.ts";
 
@@ -53,7 +53,16 @@ async function porWhatsapp(db: SupabaseClient, a: Aviso): Promise<Resultado> {
   const destino = dueno ? (await leerSistema(db)).avisos_a : a.telefono;
   if (!destino) return { error: "Su administrador no tiene teléfono", destino, definitivo: true };
   if (n?.estado !== "activo") return { error: "El WhatsApp de FINAMEC está desconectado", destino };
-  const { nombre, texto, variables } = AVISOS[a.tipo], v = variables(a), mensaje = llenar(texto, v);
+  let nombre: string, v: string[], mensaje: string;
+  if (a.tipo === "plantilla") {
+    const { data: p, error } = await db.from("wa_sistema_plantillas").select("nombre, texto").eq("id", a.datos.plantilla).eq("quitada", false).maybeSingle();
+    if (error) throw error;
+    if (!p) return { error: "La plantilla se quitó", destino, definitivo: true };
+    nombre = p.nombre; v = variablesPropia(p.texto, a); mensaje = llenarPropia(p.texto, v);
+  } else {
+    const d = AVISOS[a.tipo];
+    nombre = d.nombre; v = d.variables(a); mensaje = llenar(d.texto, v);
+  }
   const r = await enviarSistema(db, n, destino, nombre, v, `finamec-aviso-${a.id}`, { texto: mensaje, nombre: dueno ? undefined : limpio(a.empresa) || undefined });
   if (r.success || r.permanente) {
     // Sin empresa cuando es para el dueño: la empresa no lo ve en su historial.
@@ -75,7 +84,7 @@ Deno.serve(async () => {
   for (const a of data as Aviso[]) {
     let r: Resultado;
     try {
-      r = !AVISOS[a.tipo] ? { error: "Aviso desconocido", destino: null, definitivo: true } : a.canal === "correo" ? await porCorreo(a) : await porWhatsapp(db, a);
+      r = !AVISOS[a.tipo] && !(a.tipo === "plantilla" && a.canal === "whatsapp") ? { error: "Aviso desconocido", destino: null, definitivo: true } : a.canal === "correo" ? await porCorreo(a) : await porWhatsapp(db, a);
     } catch (e) {
       r = { error: e instanceof Error ? e.message : String(e), destino: null };
     }

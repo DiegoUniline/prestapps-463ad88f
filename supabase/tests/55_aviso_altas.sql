@@ -11,6 +11,7 @@ SELECT tests.throws('SELECT * FROM public.avisos_plataforma', '42501', NULL, 'na
 SELECT tests.throws('SELECT public.avisos_plataforma_tomar()', '42501', NULL, 'solo el servidor los toma');
 SELECT tests.throws($$SELECT public.avisar_plataforma(tests.id('emp_a'), 'pago_recibido', 'x')$$, '42501', NULL, 'nadie manda avisos desde la app');
 SELECT tests.throws('SELECT * FROM public.wa_sistema', '42501', NULL, 'ni ve la conexión');
+SELECT tests.throws('SELECT * FROM public.wa_sistema_plantillas', '42501', NULL, 'ni las plantillas');
 SELECT tests.as_postgres();
 SELECT tests.eq(public.avisos_plataforma_tomar(), '[]'::jsonb, 'espera a que termine el alta');
 UPDATE public.profiles SET empresa_id = '00000000-0000-0000-0000-00000000aa01', telefono = NULL WHERE id = tests.id('admin_b');

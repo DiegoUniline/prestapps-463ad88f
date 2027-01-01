@@ -11,18 +11,13 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MARCA } from "@/config/marca";
 import { telefonoBonito } from "@/lib/mensajes";
+import { Estado, type Pedir } from "./estadoPlantilla";
+import { PlantillasFinamec, type Propia } from "./PlantillasFinamec";
 
 interface Datos {
   disponible: boolean; numero: string | null; estado: string | null; avisos_a: string; codigo: string | null;
   avisos: { tipo: string; titulo: string; texto: string; estado: string | null }[];
-}
-type Pedir = <T = unknown>(accion: string, metodo?: "GET" | "POST", cuerpo?: Record<string, unknown>) => Promise<T>;
-
-function Estado({ e }: { e: string | null }) {
-  if (e === "APPROVED") return <Badge className="bg-green-700 text-white hover:bg-green-700">Aprobado</Badge>;
-  if (e === "REJECTED") return <Badge variant="destructive">Rechazado por Meta</Badge>;
-  if (e === "ERROR" || e === "PAUSED" || e === "DISABLED") return <Badge variant="destructive">{e === "ERROR" ? "No se pudo pedir" : "Detenido por Meta"}</Badge>;
-  return <Badge variant="secondary">{e ? "En revisión" : "Sin pedir"}</Badge>;
+  propias: Propia[]; datos: { clave: string; ejemplo: string }[];
 }
 
 /** El número oficial con el que FINAMEC le escribe a las empresas, y los avisos que manda. */
@@ -86,6 +81,8 @@ export function FinamecWhatsApp({ pedir }: { pedir: Pedir }) {
           </form>
         </CardContent>
       </Card>
+
+      <PlantillasFinamec pedir={pedir} propias={data.propias} datos={data.datos} activo={activo} />
 
       <Card>
         <CardHeader>

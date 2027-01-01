@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const base = "../../supabase/functions/_shared/";
 const { firmaValida, hades } = await import(/* @vite-ignore */ `${base}hades.ts`);
 const { cuerpoMensaje, telefonoCanonico, PLANTILLAS, plantillaAlta } = await import(/* @vite-ignore */ `${base}whatsapp-hades.ts`);
-const { AVISOS, CODIGO, correoAviso, llenar, limpio, plantillasSistema } = await import(/* @vite-ignore */ `${base}avisos.ts`);
+const { AVISOS, CODIGO, correoAviso, llenar, limpio, llenarPropia, plantillaPropia, plantillasSistema, revisarTexto, variablesPropia } = await import(/* @vite-ignore */ `${base}avisos.ts`);
 
 const T = 1_800_000_000;
 const firma = (cuerpo: string, secreto: string, t = T) =>
@@ -71,6 +71,16 @@ describe("avisos de FINAMEC a las empresas", () => {
       expect(c.html).not.toContain("<b>Empresa</b>");
       expect(c.html).not.toMatch(/undefined|null|\{\{/);
     }
+  });
+  it("plantilla propia: numera los datos y los llena con cada empresa", () => {
+    const texto = "Hola {nombre}, {empresa} ya puede usar esto. Gracias, {nombre}, por seguir.";
+    expect(plantillaPropia({ nombre: "n", categoria: "UTILITY", texto }).components[0]).toEqual({ type: "BODY", text: "Hola {{1}}, {{2}} ya puede usar esto. Gracias, {{3}}, por seguir.", example: { body_text: [["Ana", "Mi Empresa", "Ana"]] } });
+    expect(llenarPropia(texto, variablesPropia(texto, { ...a, empresa: "Valle" }))).toBe("Hola Ana, Valle ya puede usar esto. Gracias, Ana, por seguir.");
+    expect(plantillaPropia({ nombre: "n", categoria: "UTILITY", texto: "Sin datos aquí" }).components[0].example).toBeUndefined();
+  });
+  it("plantilla propia: avisa lo que Meta rechazaría", () => {
+    expect(revisarTexto("Hola {nombre}, todo listo.")).toBeNull();
+    for (const t of ["Hola", "{nombre}, todo listo ya", "Te esperamos, {nombre}.", "Hola {nombre} {empresa} listo", "Hola {apellido}, todo listo", "Hola {{1}}, todo listo", "Hola\n\n\n\ntodo listo"]) expect(revisarTexto(t)).toBeTruthy();
   });
   it("no repite nombres que traen una liga", () => {
     expect(limpio("Gana en premio.com")).toBe("");

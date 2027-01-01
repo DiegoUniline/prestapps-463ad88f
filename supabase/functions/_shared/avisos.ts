@@ -161,6 +161,39 @@ export const esDueno = (tipo: string) => tipo.startsWith("dueno_");
 /** El mensaje ya con sus datos, para guardarlo y mostrarlo. */
 export const llenar = (texto: string, variables: string[]) => texto.replace(/\{\{(\d+)\}\}/g, (_, i) => variables[Number(i) - 1] || "-");
 
+/** Datos que puede llevar una plantilla propia: se escriben {empresa} y se llenan solos con cada empresa. */
+export const DATOS: Record<string, { ejemplo: string; valor: (a: Pick<Aviso, "empresa" | "responsable" | "plan" | "vence">) => string }> = {
+  nombre: { ejemplo: "Ana", valor: (a) => limpio(a.responsable).split(" ")[0] || "qué tal" },
+  empresa: { ejemplo: "Mi Empresa", valor: (a) => limpio(a.empresa) || "tu empresa" },
+  plan: { ejemplo: "Básico", valor: (a) => a.plan ?? "Sin elegir" },
+  vence: { ejemplo: "08/01/2027", valor: (a) => a.vence ?? "Sin fecha" },
+};
+export interface Propia { id: string; nombre: string; titulo: string; categoria: "UTILITY" | "MARKETING"; texto: string }
+
+const usados = (texto: string) => [...texto.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+/** Lo que Meta rechazaría, dicho claro. null = está bien. */
+export function revisarTexto(texto: string): string | null {
+  const t = texto.trim(), malo = usados(t).find((k) => !(k in DATOS));
+  if (t.length < 10) return "Escribe el mensaje";
+  if (t.length > 1000) return "El mensaje es muy largo: máximo 1,000 letras";
+  if (malo) return `{${malo}} no existe. Usa: ${Object.keys(DATOS).map((k) => `{${k}}`).join(", ")}`;
+  if (/[{}]/.test(t.replace(/\{\w+\}/g, ""))) return "Hay una llave { } suelta en el mensaje";
+  if (/^\{\w+\}|\{\w+\}[.,;:!?]?$/.test(t)) return "El mensaje no puede empezar ni terminar con un dato. Agrega unas palabras";
+  if (/\}\s*\{/.test(t)) return "Separa los datos con alguna palabra";
+  if (/\n{3,}/.test(t)) return "Deja máximo un renglón vacío entre párrafos";
+  return null;
+}
+/** {empresa} → {{1}}, en el orden en que aparecen. */
+export const plantillaPropia = (p: Propia) => {
+  const v = usados(p.texto); let i = 0;
+  return {
+    name: p.nombre, language: "es_MX", category: p.categoria,
+    components: [{ type: "BODY", text: p.texto.replace(/\{\w+\}/g, () => `{{${++i}}}`), ...(v.length ? { example: { body_text: [v.map((k) => DATOS[k].ejemplo)] } } : {}) }],
+  };
+};
+export const variablesPropia = (texto: string, a: Pick<Aviso, "empresa" | "responsable" | "plan" | "vence">) => usados(texto).map((k) => DATOS[k].valor(a));
+export const llenarPropia = (texto: string, v: string[]) => { let i = 0; return texto.replace(/\{\w+\}/g, () => v[i++] || "-"); };
+
 /** El código para entrar usa la plantilla de seguridad de Meta: el texto lo pone WhatsApp. */
 export const CODIGO = "finamec_sis_codigo";
 

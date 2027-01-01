@@ -96,6 +96,20 @@ BEGIN
   RETURN v_id;
 END $$;
 
+-- Plantillas que da de alta el super admin. Su estado en Meta vive en wa_numeros.plantillas, por nombre.
+CREATE TABLE IF NOT EXISTS public.wa_sistema_plantillas (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  nombre text NOT NULL UNIQUE CHECK (nombre ~ '^finamec_p_[a-z0-9_]{1,80}$'),
+  titulo text NOT NULL CHECK (length(titulo) BETWEEN 1 AND 60),
+  categoria text NOT NULL CHECK (categoria IN ('UTILITY', 'MARKETING')),
+  texto text NOT NULL CHECK (length(texto) BETWEEN 1 AND 1000),
+  quitada boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.wa_sistema_plantillas ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.wa_sistema_plantillas FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.wa_sistema_plantillas TO service_role;
+
 -- ── Cola de avisos: una fila por canal, cada una con sus reintentos ──
 CREATE TABLE IF NOT EXISTS public.avisos_plataforma (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

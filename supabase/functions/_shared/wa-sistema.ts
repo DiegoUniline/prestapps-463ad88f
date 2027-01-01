@@ -1,5 +1,5 @@
 // WhatsApp de FINAMEC (no el de cada empresa): número oficial conectado por Hades. Manda códigos para entrar y avisos a las empresas.
-import { CODIGO, plantillasSistema } from "./avisos.ts";
+import { CODIGO, plantillaPropia, plantillasSistema, type Propia } from "./avisos.ts";
 import { hades, HadesError, hadesLista } from "./hades.ts";
 import { type Conexion, elegirConexion, sincronizarPlantillas } from "./hades-empresa.ts";
 import type { SupabaseClient } from "./http.ts";
@@ -35,6 +35,12 @@ export async function perfilSistema(db: SupabaseClient, empresaId: string): Prom
   return (await leerSistema(db)).perfil_id!;
 }
 
+export async function propias(db: SupabaseClient): Promise<Propia[]> {
+  const { data, error } = await db.from("wa_sistema_plantillas").select("id, nombre, titulo, categoria, texto").eq("quitada", false).order("created_at", { ascending: false });
+  if (error) throw error;
+  return data as Propia[];
+}
+
 /** Vuelve a leer de Hades el número de FINAMEC y pide a Meta las plantillas que falten. */
 export async function sincronizarSistema(db: SupabaseClient): Promise<void> {
   const [cfg, actual] = await Promise.all([leerSistema(db), numeroSistema(db)]);
@@ -47,7 +53,8 @@ export async function sincronizarSistema(db: SupabaseClient): Promise<void> {
   });
   if (error) throw error;
   if (c?.estado !== "activo") return;
-  const { error: e2 } = await db.from("wa_numeros").update({ plantillas: await sincronizarPlantillas(c.id, plantillasSistema()) }).eq("id", id);
+  const todasPlantillas = { ...plantillasSistema(), ...Object.fromEntries((await propias(db)).map((p) => [p.nombre, plantillaPropia(p)])) };
+  const { error: e2 } = await db.from("wa_numeros").update({ plantillas: await sincronizarPlantillas(c.id, todasPlantillas) }).eq("id", id);
   if (e2) throw e2;
 }
 
@@ -67,7 +74,7 @@ export async function enviarSistema(
         conexion_id: n.conexion_id, para, mensaje: {
           type: "template", template: {
             name: plantilla, language: { code: "es_MX" },
-            components: [{ type: "body", parameters: params }, ...(plantilla === CODIGO ? [{ type: "button", sub_type: "url", index: "0", parameters: params }] : [])],
+            components: [...(params.length ? [{ type: "body", parameters: params }] : []), ...(plantilla === CODIGO ? [{ type: "button", sub_type: "url", index: "0", parameters: params }] : [])],
           },
         },
       },
