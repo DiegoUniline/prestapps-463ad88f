@@ -51,7 +51,7 @@ servir(async (req) => {
       case "desconectar": {
         const cfg = await leerConfig(db, empresaId);
         const { data: numero } = canal === "stripe" ? { data: null }
-          : await db.from("wa_numeros").select("id, conexion_id").eq("id", body.numero_id).eq("empresa_id", empresaId).eq("proveedor", "oficial").maybeSingle();
+          : await db.from("wa_numeros").select("id, conexion_id").eq("id", body.numero_id).eq("empresa_id", empresaId).eq("proveedor", "oficial").eq("sistema", false).maybeSingle();
         const id = canal === "stripe" ? cfg?.stripe_conexion_id : numero?.conexion_id;
         if (!id) throw new AppError("No hay una cuenta conectada");
         if (canal === "stripe") {

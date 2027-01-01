@@ -7,7 +7,7 @@
 import { hadesConfigurado, HadesError } from "../_shared/hades.ts";
 import { cancelarCobro, type CobroLinea, completar, verificarCobro } from "../_shared/cobros.ts";
 import { AppError, clienteServicio, json, procesarCola, servir, type SupabaseClient } from "../_shared/http.ts";
-import { configSistema, enviarSistema } from "../_shared/wa-sistema.ts";
+import { configSistema, enviarCodigo } from "../_shared/wa-sistema.ts";
 
 const MAX_FOTO = 3_000_000;
 
@@ -39,7 +39,7 @@ async function codigo(db: SupabaseClient, slug: string, telefono: string, ip: st
     p_slug: slug, p_telefono: telefono, p_hash: await sha256(`${slug}:${telefono}:${numero}`), p_ip: ip,
   });
   if (r.enviar && cfg) {
-    const { success: ok } = await enviarSistema(cfg, r.telefono, `Tu código para entrar a ${r.empresa} es *${numero}*\n\nVence en 10 minutos. No se lo des a nadie.`);
+    const { success: ok } = await enviarCodigo(db, cfg, r.telefono, numero);
     if (!ok) throw new AppError("No se pudo mandar el código. Intenta de nuevo en unos minutos.", 502);
   } else {
     // Tarda parecido a un envío: así el tiempo no revela quién es cliente.

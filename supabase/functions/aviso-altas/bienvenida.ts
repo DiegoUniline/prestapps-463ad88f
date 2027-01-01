@@ -1,10 +1,6 @@
+import { limpio } from "../_shared/avisos.ts";
 import { boton, escapar, plantilla } from "../_shared/correo.ts";
 
-/** El nombre lo escribe quien se registra, tal vez con el correo de otra persona: si trae una liga, no se repite. */
-const limpio = (t: string | null) => {
-  const s = (t ?? "").replace(/\s+/g, " ").trim();
-  return s && s.length <= 60 && !/https?:|www\.|\.[a-z]{2,}|[@/\\]/i.test(s) ? s : "";
-};
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
 const PASOS = [

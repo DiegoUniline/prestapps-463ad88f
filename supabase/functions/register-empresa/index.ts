@@ -1,13 +1,11 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
-import { configSistema, enviarSistema } from "../_shared/wa-sistema.ts";
+import { configSistema, enviarCodigo } from "../_shared/wa-sistema.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-/** Nombre comercial que ven los clientes en los mensajes (en la app: src/config/marca.ts). */
-const APP_NAME = Deno.env.get("APP_NAME") || "FINAMEC";
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") || "").split(",").map((o) => o.trim()).filter(Boolean);
 
 const withCors = (handler: (req: Request) => Response | Promise<Response>) => async (req: Request) => {
@@ -32,7 +30,6 @@ const logStep = (step: string, details?: unknown) => {
 const TRIAL_DAYS = 7;
 // Apagado por el dueño mientras no haya un WhatsApp del sistema conectado. Se vuelve a pedir con el secreto REGISTRO_PEDIR_CODIGO=si.
 const PEDIR_CODIGO = (Deno.env.get("REGISTRO_PEDIR_CODIGO") || "").trim().toLowerCase() === "si";
-const ADMIN_PHONE = "5213171035768";
 
 async function sha256(t: string) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
@@ -46,11 +43,11 @@ interface OtpRow {
   usado: boolean;
 }
 
-/** false = no salió. Solo el código detiene el registro; el aviso al administrador no. */
-async function mandarWa(supabase: SupabaseClient, telefono: string, mensaje: string): Promise<boolean> {
+/** false = no salió, y el registro se detiene. */
+async function mandarCodigo(supabase: SupabaseClient, telefono: string, codigo: string): Promise<boolean> {
   try {
-    const cfg = await configSistema(supabase);
-    return !!cfg && (await enviarSistema(cfg, telefono, mensaje)).success;
+    const n = await configSistema(supabase);
+    return !!n && (await enviarCodigo(supabase, n, telefono, codigo)).success;
   } catch (e) {
     logStep("WA error", { error: e instanceof Error ? e.message : String(e) });
     return false;
@@ -155,8 +152,7 @@ serve(withCors(async (req) => {
         expires_at: new Date(Date.now() + 10 * 60000).toISOString(),
       });
       if (otpInsErr) throw otpInsErr;
-      const ok = await mandarWa(supabase, `${lada_pais}${telDigits}`,
-        `🔐 Tu código de verificación de ${APP_NAME} es: *${code}*\n\nVence en 10 minutos. No lo compartas con nadie.`);
+      const ok = await mandarCodigo(supabase, telCompleto, code);
       if (!ok) throw new AppError("No pudimos enviar el código por WhatsApp. Verifica tu número.");
       return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
@@ -296,13 +292,7 @@ serve(withCors(async (req) => {
     if (cajaError) logStep("Warning: could not create default caja", { error: cajaError.message });
     else logStep("Default caja created");
 
-    const fecha = new Date().toLocaleString("es-MX", { timeZone: "America/Mexico_City" });
-    // En segundo plano: quien se registra no espera a que salga el aviso.
-    const alerta = mandarWa(supabase, ADMIN_PHONE, `🆕 *Nueva empresa registrada en ${APP_NAME}*\n\n🏢 Empresa: ${nombre_empresa}\n👤 Responsable: ${nombre_completo}\n📧 Correo: ${email}\n📱 Teléfono: +${lada_pais} ${telDigits}${PEDIR_CODIGO ? " (verificado ✅)" : " (sin verificar)"}\n🎁 Plan: Prueba ${TRIAL_DAYS} días (vence ${trialEnd.toISOString().split("T")[0]})\n🆔 ID: ${empresaId}\n🕒 Fecha: ${fecha}`);
-    (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(
-      alerta.then((ok) => { if (!ok) logStep("WARNING: alerta de alta no llegó al administrador", { empresaId }); }),
-    );
-
+    // La base avisa sola: bienvenida a la empresa y aviso al dueño, por correo y WhatsApp (avisos_plataforma).
     logStep("Registration complete", { userId, empresaId });
 
     return new Response(JSON.stringify({

@@ -15,7 +15,7 @@ export interface HadesConfig {
   caja_id: string | null;
 }
 
-interface Conexion {
+export interface Conexion {
   id: string;
   perfil_id?: string;
   canal: string;
@@ -54,11 +54,11 @@ export async function sincronizar(db: SupabaseClient, empresaId: string): Promis
       .map((c) => ({ id: c.id, numero: c.numero ?? null, estado: c.estado })),
   });
   if (eNum) throw eNum;
-  const { data: numeros, error: eLista } = await db.from("wa_numeros").select("id, conexion_id, numero, estado, plantillas, principal").eq("empresa_id", empresaId).eq("proveedor", "oficial");
+  const { data: numeros, error: eLista } = await db.from("wa_numeros").select("id, conexion_id, numero, estado, plantillas, principal").eq("empresa_id", empresaId).eq("proveedor", "oficial").eq("sistema", false);
   if (eLista) throw eLista;
   // Cada número pertenece a su propia cuenta de Meta: las plantillas se aprueban por separado.
   await Promise.all(numeros.filter((n) => n.estado === "activo").map(async (n) => {
-    n.plantillas = await sincronizarPlantillas(n.conexion_id);
+    n.plantillas = await sincronizarPlantillas(n.conexion_id, Object.fromEntries(Object.keys(PLANTILLAS).map((p) => [p, plantillaAlta(p)])));
     const { error } = await db.from("wa_numeros").update({ plantillas: n.plantillas }).eq("id", n.id);
     if (error) throw error;
   }));
@@ -90,18 +90,18 @@ export async function sincronizar(db: SupabaseClient, empresaId: string): Promis
 }
 
 /** Pide a Meta las plantillas que falten y devuelve el estado de todas. */
-async function sincronizarPlantillas(conexionId: string): Promise<Record<string, string>> {
+export async function sincronizarPlantillas(conexionId: string, plantillas: Record<string, unknown>): Promise<Record<string, string>> {
   type Fila = { name?: string; nombre?: string; status?: string; estado?: string };
   const existentes = await hadesLista<Fila>("/plantillas", { conexion_id: conexionId });
   const estados: Record<string, string> = {};
   for (const p of existentes) {
     const nombre = p.name ?? p.nombre;
-    if (nombre && nombre in PLANTILLAS) estados[nombre] = (p.status ?? p.estado ?? "PENDING").toUpperCase();
+    if (nombre && nombre in plantillas) estados[nombre] = (p.status ?? p.estado ?? "PENDING").toUpperCase();
   }
-  for (const nombre of Object.keys(PLANTILLAS)) {
+  for (const [nombre, plantilla] of Object.entries(plantillas)) {
     if (estados[nombre]) continue;
     try {
-      const r = await hades<{ estado?: string }>("/plantillas", { cuerpo: { conexion_id: conexionId, plantilla: plantillaAlta(nombre) } });
+      const r = await hades<{ estado?: string }>("/plantillas", { cuerpo: { conexion_id: conexionId, plantilla } });
       estados[nombre] = (r.estado ?? "PENDING").toUpperCase();
     } catch (e) {
       console.error("Plantilla", nombre, e instanceof Error ? e.message : e);

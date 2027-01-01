@@ -1,19 +1,16 @@
-// Manda los correos de cada empresa nueva: el aviso al dueño de la plataforma y la bienvenida a quien se registró. Lo despierta la base solo cuando hay pendientes; no recibe ni devuelve datos.
-import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+// Manda los avisos de FINAMEC a las empresas y al dueño de la plataforma, por correo y por WhatsApp. Lo despierta la base solo cuando hay pendientes; no recibe ni devuelve datos.
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
 import { boton, enviarCorreo, escapar, hayCorreo, plantilla } from "../_shared/correo.ts";
+import { type Aviso, AVISOS, correoAviso, esDueno, limpio, llenar, llenarPropia, variablesPropia } from "../_shared/avisos.ts";
+import { enviarSistema, leerSistema, numeroSistema } from "../_shared/wa-sistema.ts";
 import { bienvenida } from "./bienvenida.ts";
-
-interface Alta {
-  id: string; tipo: "dueno" | "bienvenida"; empresa: string; telefono: string | null; responsable: string | null; correo: string | null; plan: string | null;
-  estado: string | null; vence: string | null; sola: boolean; fecha: string; total: number;
-}
 
 const ESTADOS: Record<string, string> = { trial: "Prueba gratis", activa: "Activa", pendiente_pago: "Pendiente de pago" };
 
 /** "+52 4421234567" → "+52 442 123 4567"; CDMX, Guadalajara y Monterrey: "+52 55 1234 5678" */
 const telefono = (t: string) => t.replace(/\b(55|56|33|81)(\d{4})(\d{4})$/, "$1 $2 $3").replace(/\b(\d{3})(\d{3})(\d{4})$/, "$1 $2 $3");
 
-function cuerpo(a: Alta) {
+function cuerpo(a: Aviso) {
   const tel = (a.telefono ?? "").replace(/\D/g, ""), nombre = (a.responsable ?? "").trim().split(/\s+/)[0];
   const saludo = `Hola${nombre ? ` ${nombre}` : ""}, gracias por registrar a ${a.empresa} en FINAMEC. ¿Te ayudo a dar de alta tu primer préstamo?`;
   const acciones = [
@@ -39,21 +36,61 @@ ${boton("Ver en el panel", "https://finamec.com/super-admin")}`,
   });
 }
 
+interface Resultado { error: string | null; destino: string | null; definitivo?: boolean }
+
+async function porCorreo(a: Aviso): Promise<Resultado> {
+  const destino = esDueno(a.tipo) ? null : a.correo;
+  if (!hayCorreo()) return { error: "Falta configurar el correo", destino };
+  if (!esDueno(a.tipo) && !a.correo) return { error: "Su administrador no tiene correo", destino, definitivo: true };
+  const c = a.tipo === "dueno_alta" ? { asunto: `Nueva empresa: ${a.empresa.replace(/\s+/g, " ").slice(0, 120)}`, html: cuerpo(a) }
+    : a.tipo === "bienvenida" ? { asunto: "Tu cuenta de FINAMEC ya está lista", html: bienvenida(a) } : correoAviso(a);
+  await enviarCorreo(`aviso-${a.id}`, c.asunto, c.html, destino ?? undefined);
+  return { error: null, destino };
+}
+
+async function porWhatsapp(db: SupabaseClient, a: Aviso): Promise<Resultado> {
+  const n = await numeroSistema(db), dueno = esDueno(a.tipo);
+  const destino = dueno ? (await leerSistema(db)).avisos_a : a.telefono;
+  if (!destino) return { error: "Su administrador no tiene teléfono", destino, definitivo: true };
+  if (n?.estado !== "activo") return { error: "El WhatsApp de FINAMEC está desconectado", destino };
+  let nombre: string, v: string[], mensaje: string;
+  if (a.tipo === "plantilla") {
+    const { data: p, error } = await db.from("wa_sistema_plantillas").select("nombre, texto").eq("id", a.datos.plantilla).eq("quitada", false).maybeSingle();
+    if (error) throw error;
+    if (!p) return { error: "La plantilla se quitó", destino, definitivo: true };
+    nombre = p.nombre; v = variablesPropia(p.texto, a); mensaje = llenarPropia(p.texto, v);
+  } else {
+    const d = AVISOS[a.tipo];
+    nombre = d.nombre; v = d.variables(a); mensaje = llenar(d.texto, v);
+  }
+  const r = await enviarSistema(db, n, destino, nombre, v, `finamec-aviso-${a.id}`, { texto: mensaje, nombre: dueno ? undefined : limpio(a.empresa) || undefined });
+  if (r.success || r.permanente) {
+    // Sin empresa cuando es para el dueño: la empresa no lo ve en su historial.
+    const { error } = await db.from("whatsapp_log").insert({
+      empresa_id: dueno ? null : a.empresa_id, telefono: destino, tipo: a.tipo, mensaje, status: r.success ? "enviado" : "error", error_detalle: r.error, mensaje_id: r.mensajeId,
+    });
+    if (error) console.error("[avisos] historial:", error.message);
+  }
+  return { error: r.error, destino, definitivo: r.permanente };
+}
+
 Deno.serve(async () => {
-  if (!hayCorreo()) return Response.json({ error: "Falta configurar el correo" }, { status: 503 });
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  const { data, error } = await db.rpc("avisos_alta_tomar");
+  const { data, error } = await db.rpc("avisos_plataforma_tomar");
   if (error) {
-    console.error("[aviso-altas]", error.message);
+    console.error("[avisos]", error.message);
     return Response.json({ error: "No se pudo revisar" }, { status: 500 });
   }
-  for (const a of data as Alta[]) {
-    const envio = a.tipo === "dueno" ? enviarCorreo(`alta-v2-${a.id}`, `Nueva empresa: ${a.empresa.replace(/\s+/g, " ").slice(0, 120)}`, cuerpo(a))
-      : a.correo ? enviarCorreo(`bienvenida-${a.id}`, "Tu cuenta de FINAMEC ya está lista", bienvenida(a), a.correo) : Promise.reject(new Error("Sin correo"));
-    const fallo = await envio.then(() => null, (e) => String(e?.message ?? e));
-    if (fallo) console.error("[aviso-altas]", a.tipo, a.id, fallo);
-    const { error: e2 } = await db.rpc("avisos_alta_resultado", { p_empresa: a.id, p_error: fallo, p_tipo: a.tipo });
-    if (e2) console.error("[aviso-altas] resultado:", e2.message);
+  for (const a of data as Aviso[]) {
+    let r: Resultado;
+    try {
+      r = !AVISOS[a.tipo] && !(a.tipo === "plantilla" && a.canal === "whatsapp") ? { error: "Aviso desconocido", destino: null, definitivo: true } : a.canal === "correo" ? await porCorreo(a) : await porWhatsapp(db, a);
+    } catch (e) {
+      r = { error: e instanceof Error ? e.message : String(e), destino: null };
+    }
+    if (r.error) console.error("[avisos]", a.tipo, a.canal, a.id, r.error);
+    const { error: e2 } = await db.rpc("avisos_plataforma_resultado", { p_id: a.id, p_error: r.error, p_destino: r.destino, p_definitivo: !!r.definitivo });
+    if (e2) console.error("[avisos] resultado:", e2.message);
   }
   return Response.json({ ok: true });
 });

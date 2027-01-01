@@ -1,7 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "npm:stripe@18.5.0";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
-import { configSistema, enviarSistema } from "../_shared/wa-sistema.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
@@ -84,12 +83,6 @@ const DIAS_GRACIA = 3;
 // Pre-"basil" top-level invoice fields; the current Stripe typings no longer declare them.
 type InvoiceLegacy = Stripe.Invoice & { charge?: unknown; payment_intent?: unknown };
 
-interface AdminProfile {
-  id: string;
-  telefono: string | null;
-  nombre_completo: string;
-}
-
 interface BillingResult {
   empresa_id: string;
   action: string;
@@ -105,55 +98,6 @@ function errorMessage(e: unknown): string | undefined {
   if (e instanceof Error) return e.message;
   if (typeof e === "object" && e !== null && "message" in e && typeof e.message === "string") return e.message;
   return undefined;
-}
-
-async function getEmpresaAdmins(supabase: SupabaseClient, empresaId: string): Promise<AdminProfile[]> {
-  const { data: profiles } = await supabase
-    .from("profiles")
-    .select("id, telefono, nombre_completo")
-    .eq("empresa_id", empresaId);
-  const ids = (profiles || []).map((p: AdminProfile) => p.id);
-  if (!ids.length) return [];
-  const { data: admins } = await supabase
-    .from("user_roles")
-    .select("user_id")
-    .eq("role", "admin")
-    .in("user_id", ids);
-  const adminSet = new Set((admins || []).map((a: { user_id: string }) => a.user_id));
-  return (profiles || []).filter((p: AdminProfile) => adminSet.has(p.id));
-}
-
-async function notifyEmpresaAdmins(
-  supabase: SupabaseClient,
-  empresaId: string,
-  mensaje: string,
-  tipo: string,
-) {
-  try {
-    // Use SYSTEM WA config (API central del sistema)
-    const waConfig = await configSistema(supabase);
-    if (!waConfig) return;
-
-    const profiles = await getEmpresaAdmins(supabase, empresaId);
-
-    for (const profile of profiles) {
-      if (!profile.telefono) continue;
-      const result = await enviarSistema(waConfig, profile.telefono, mensaje);
-
-      logStep("WA notification", { phone: result.phoneUsed, success: result.success, tipo });
-
-      await supabase.from("whatsapp_log").insert({
-        empresa_id: empresaId,
-        telefono: result.phoneUsed || profile.telefono,
-        tipo,
-        mensaje,
-        status: result.success ? "enviado" : "error",
-        error_detalle: result.success ? null : (result.error || "No se pudo entregar"),
-      });
-    }
-  } catch (e) {
-    logStep("notifyEmpresaAdmins error", { error: errorMessage(e) });
-  }
 }
 
 // ── Format helpers ──

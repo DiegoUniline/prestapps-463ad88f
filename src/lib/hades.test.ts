@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const base = "../../supabase/functions/_shared/";
 const { firmaValida, hades } = await import(/* @vite-ignore */ `${base}hades.ts`);
 const { cuerpoMensaje, telefonoCanonico, PLANTILLAS, plantillaAlta } = await import(/* @vite-ignore */ `${base}whatsapp-hades.ts`);
+const { AVISOS, CODIGO, correoAviso, llenar, limpio, llenarPropia, plantillaPropia, plantillasSistema, revisarTexto, variablesPropia } = await import(/* @vite-ignore */ `${base}avisos.ts`);
 
 const T = 1_800_000_000;
 const firma = (cuerpo: string, secreto: string, t = T) =>
@@ -46,6 +47,44 @@ describe("mensaje de WhatsApp por Hades", () => {
   });
   it("unifica los celulares de México", () => {
     expect(telefonoCanonico("+521 55 5111 2222")).toBe("525551112222");
+  });
+});
+
+describe("avisos de FINAMEC a las empresas", () => {
+  const a = { id: "1", tipo: "", canal: "whatsapp", clave: "k", empresa: "Mi <b>Empresa</b>", responsable: "Ana López", telefono: "525551112222", correo: "a@b.mx", plan: "Básico", vence: "08/01/2027", fecha: "", total: 1, sola: true,
+    datos: { monto: "$999.00 MXN", factura: "FAC-1", proximo: "01/02/2027", motivo: "Fondos", forma: "Tarjeta", plazo: "2 días", cuantos: 3, link: "https://x.mx/p" } };
+  it("cada plantilla recibe justo las variables que pide y Meta acepta su forma", () => {
+    for (const d of Object.values(AVISOS) as { nombre: string; texto: string; ejemplo: string[]; variables: (x: typeof a) => string[] }[]) {
+      const pide = new Set(d.texto.match(/\{\{\d+\}\}/g)).size;
+      expect([d.nombre, d.ejemplo.length, d.variables(a).length]).toEqual([d.nombre, pide, pide]);
+      expect(d.texto).not.toMatch(/^\{\{|\}\}$|\n{3}/);
+      expect(d.texto.length).toBeLessThan(1024);
+      expect(llenar(d.texto, d.variables(a))).not.toContain("{{");
+    }
+    expect(Object.keys(plantillasSistema())).toHaveLength(Object.keys(AVISOS).length + 1);
+    expect(plantillasSistema()[CODIGO].category).toBe("AUTHENTICATION");
+  });
+  it("todos tienen correo, sin dejar pasar HTML de los nombres", () => {
+    for (const tipo of Object.keys(AVISOS).filter((t) => t !== "bienvenida" && t !== "dueno_alta")) {
+      const c = correoAviso({ ...a, tipo });
+      expect(c.asunto).toBeTruthy();
+      expect(c.html).not.toContain("<b>Empresa</b>");
+      expect(c.html).not.toMatch(/undefined|null|\{\{/);
+    }
+  });
+  it("plantilla propia: numera los datos y los llena con cada empresa", () => {
+    const texto = "Hola {nombre}, {empresa} ya puede usar esto. Gracias, {nombre}, por seguir.";
+    expect(plantillaPropia({ nombre: "n", categoria: "UTILITY", texto }).components[0]).toEqual({ type: "BODY", text: "Hola {{1}}, {{2}} ya puede usar esto. Gracias, {{3}}, por seguir.", example: { body_text: [["Ana", "Mi Empresa", "Ana"]] } });
+    expect(llenarPropia(texto, variablesPropia(texto, { ...a, empresa: "Valle" }))).toBe("Hola Ana, Valle ya puede usar esto. Gracias, Ana, por seguir.");
+    expect(plantillaPropia({ nombre: "n", categoria: "UTILITY", texto: "Sin datos aquí" }).components[0].example).toBeUndefined();
+  });
+  it("plantilla propia: avisa lo que Meta rechazaría", () => {
+    expect(revisarTexto("Hola {nombre}, todo listo.")).toBeNull();
+    for (const t of ["Hola", "{nombre}, todo listo ya", "Te esperamos, {nombre}.", "Hola {nombre} {empresa} listo", "Hola {apellido}, todo listo", "Hola {{1}}, todo listo", "Hola\n\n\n\ntodo listo"]) expect(revisarTexto(t)).toBeTruthy();
+  });
+  it("no repite nombres que traen una liga", () => {
+    expect(limpio("Gana en premio.com")).toBe("");
+    expect(limpio(" Ana  López ")).toBe("Ana López");
   });
 });
 
