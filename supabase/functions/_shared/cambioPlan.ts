@@ -56,7 +56,7 @@ export async function cambiarEnStripe(stripe: Stripe, id: string, alCorriente: b
       metadata,
     });
   } catch (e) {
-    if ((e as { type?: string }).type === "StripeCardError" || (e as { statusCode?: number }).statusCode === 402) throw new PlanError("Tu tarjeta no pasó, así que sigues con tu plan de antes. Cámbiala en «Administrar pago» e intenta de nuevo.");
+    if ((e as { type?: string }).type === "StripeCardError" || (e as { statusCode?: number }).statusCode === 402) throw new PlanError("Tu tarjeta no pasó, así que sigues con tu plan de antes. Cámbiala en «Gestionar pagos» e intenta de nuevo.");
     throw e;
   }
   return true;
