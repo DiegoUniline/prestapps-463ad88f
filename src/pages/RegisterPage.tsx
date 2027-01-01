@@ -79,6 +79,7 @@ export default function RegisterPage() {
         const { data, error } = await supabase.functions.invoke("register-empresa", {
           body: {
             action: "send_otp",
+            directo: true,
             email: form.email.trim().toLowerCase(),
             nombre_empresa: form.nombre_empresa.trim(),
             telefono: form.telefono.trim(),
@@ -91,17 +92,19 @@ export default function RegisterPage() {
           throw new Error((() => { try { return JSON.parse(txt).error; } catch { return error.message; } })());
         }
         if (data?.error) throw new Error(data.error);
-        setOtpSent(true);
-        toast.success("Te enviamos un código por WhatsApp");
+        // El servidor decide si pide código; si no, la cuenta se crea de una vez.
+        if (!data?.sin_codigo) {
+          setOtpSent(true);
+          toast.success("Te enviamos un código por WhatsApp");
+          setLoading(false);
+          return;
+        }
       } catch (err) {
-        toast.error(errorMessage(err) || "No se pudo enviar el código");
-      } finally {
+        toast.error(errorMessage(err) || "No se pudo crear la cuenta");
         setLoading(false);
+        return;
       }
-      return;
-    }
-
-    if (otp.trim().length !== 6) {
+    } else if (otp.trim().length !== 6) {
       toast.error("Ingresa el código de 6 dígitos");
       return;
     }
@@ -196,7 +199,7 @@ export default function RegisterPage() {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="telefono" className="text-[13px]">WhatsApp (te enviaremos un código) *</Label>
+          <Label htmlFor="telefono" className="text-[13px]">WhatsApp *</Label>
           <div className="flex gap-2">
             <Select value={form.lada_pais} onValueChange={(v) => update("lada_pais", v)}>
               <SelectTrigger className="w-[116px] shrink-0 bg-card">
@@ -258,7 +261,7 @@ export default function RegisterPage() {
         )}
 
         <Button type="submit" className="w-full" disabled={loading}>
-          {loading ? (otpSent ? "Creando cuenta..." : "Enviando código...") : otpSent ? "Verificar y crear cuenta" : "Enviar código por WhatsApp"}
+          {loading ? "Creando cuenta..." : otpSent ? "Verificar y crear cuenta" : "Crear cuenta"}
         </Button>
       </form>
 
