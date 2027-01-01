@@ -30,6 +30,8 @@ const logStep = (step: string, details?: unknown) => {
 };
 
 const TRIAL_DAYS = 7;
+// Apagado por el dueño mientras no haya un WhatsApp del sistema conectado. Se vuelve a pedir con el secreto REGISTRO_PEDIR_CODIGO=si.
+const PEDIR_CODIGO = (Deno.env.get("REGISTRO_PEDIR_CODIGO") || "").trim().toLowerCase() === "si";
 const ADMIN_PHONE = "5213171035768";
 
 async function sha256(t: string) {
@@ -59,6 +61,52 @@ class AppError extends Error {}
 
 const MAX_INTENTOS_OTP = 5;
 
+/** Sin código, esto es lo que frena altas en serie. */
+async function frenarAltas(supabase: SupabaseClient, telefono: string) {
+  const desde = (ms: number) => new Date(Date.now() - ms).toISOString();
+  const [tel, todas] = await Promise.all([
+    supabase.from("empresas").select("id", { count: "exact", head: true }).eq("telefono", telefono).gte("created_at", desde(24 * 60 * 60000)),
+    supabase.from("empresas").select("id", { count: "exact", head: true }).gte("created_at", desde(60 * 60000)),
+  ]);
+  if (tel.error || todas.error) throw tel.error ?? todas.error;
+  if ((tel.count ?? 0) >= 2) throw new AppError("Ya se crearon cuentas con ese teléfono hoy. Inicia sesión o usa otro número.");
+  if ((todas.count ?? 0) >= 30) throw new AppError("Hay muchos registros en este momento. Intenta de nuevo en una hora.");
+}
+
+/** Gasta el código y devuelve su id. */
+async function usarCodigo(supabase: SupabaseClient, email: string, telCompleto: string, otp: unknown): Promise<string> {
+  if (!otp) throw new AppError("Ingresa el código que te enviamos por WhatsApp");
+  const { data: otpRows, error: otpErr } = await supabase.from("otp_registro").select("*")
+    .eq("email", email).eq("telefono", telCompleto).eq("usado", false)
+    .gt("expires_at", new Date().toISOString())
+    .order("created_at", { ascending: false });
+  if (otpErr) throw otpErr;
+  const activos: OtpRow[] = otpRows || [];
+  if (!activos.length) throw new AppError("El código expiró. Solicita uno nuevo.");
+  if (activos.some((r) => (r.intentos || 0) >= MAX_INTENTOS_OTP)) {
+    throw new AppError("Demasiados intentos. Espera 10 minutos y solicita un código nuevo.");
+  }
+
+  // Charge the attempt before comparing (optimistic: concurrent guesses lose the race)
+  const ultimo = activos[0];
+  const { data: intentoOk } = await supabase.from("otp_registro")
+    .update({ intentos: (ultimo.intentos || 0) + 1 })
+    .eq("id", ultimo.id).eq("intentos", ultimo.intentos || 0)
+    .select("id");
+  if (!intentoOk?.length) throw new AppError("No pudimos validar el código. Intenta de nuevo.");
+
+  const hash = await sha256(`${email}:${String(otp).trim()}`);
+  const otpRow = activos.find((r) => r.code_hash === hash);
+  if (!otpRow) throw new AppError("Código incorrecto");
+
+  const { data: consumido } = await supabase.from("otp_registro")
+    .update({ usado: true })
+    .eq("id", otpRow.id).eq("usado", false)
+    .select("id");
+  if (!consumido?.length) throw new AppError("El código ya fue utilizado. Solicita uno nuevo.");
+  return otpRow.id;
+}
+
 serve(withCors(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -86,6 +134,11 @@ serve(withCors(async (req) => {
 
     if (body.action === "send_otp") {
       if (!email || !nombre_empresa) throw new AppError("Faltan datos");
+      if (!PEDIR_CODIGO) {
+        // Las páginas que quedaron abiertas de antes esperarían un código que no va a llegar.
+        if (!body.directo) throw new AppError("Ya no necesitas código. Actualiza la página y vuelve a intentar.");
+        return new Response(JSON.stringify({ success: true, sin_codigo: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
       // Higiene: borra códigos vencidos o usados de hace más de un día.
       await supabase.from("otp_registro").delete()
         .lt("expires_at", new Date(Date.now() - 24 * 60 * 60000).toISOString());
@@ -112,36 +165,11 @@ serve(withCors(async (req) => {
       throw new AppError("Faltan campos requeridos: email, password, nombre_completo, nombre_empresa");
     }
 
-    // Verify OTP
-    if (!otp) throw new AppError("Ingresa el código que te enviamos por WhatsApp");
-    const { data: otpRows, error: otpErr } = await supabase.from("otp_registro").select("*")
-      .eq("email", email).eq("telefono", telCompleto).eq("usado", false)
-      .gt("expires_at", new Date().toISOString())
-      .order("created_at", { ascending: false });
-    if (otpErr) throw otpErr;
-    const activos: OtpRow[] = otpRows || [];
-    if (!activos.length) throw new AppError("El código expiró. Solicita uno nuevo.");
-    if (activos.some((r) => (r.intentos || 0) >= MAX_INTENTOS_OTP)) {
-      throw new AppError("Demasiados intentos. Espera 10 minutos y solicita un código nuevo.");
-    }
-
-    // Charge the attempt before comparing (optimistic: concurrent guesses lose the race)
-    const ultimo = activos[0];
-    const { data: intentoOk } = await supabase.from("otp_registro")
-      .update({ intentos: (ultimo.intentos || 0) + 1 })
-      .eq("id", ultimo.id).eq("intentos", ultimo.intentos || 0)
-      .select("id");
-    if (!intentoOk?.length) throw new AppError("No pudimos validar el código. Intenta de nuevo.");
-
-    const hash = await sha256(`${email}:${String(otp).trim()}`);
-    const otpRow = activos.find((r) => r.code_hash === hash);
-    if (!otpRow) throw new AppError("Código incorrecto");
-
-    const { data: consumido } = await supabase.from("otp_registro")
-      .update({ usado: true })
-      .eq("id", otpRow.id).eq("usado", false)
-      .select("id");
-    if (!consumido?.length) throw new AppError("El código ya fue utilizado. Solicita uno nuevo.");
+    let codigoId: string | null = null;
+    if (PEDIR_CODIGO) codigoId = await usarCodigo(supabase, email, telCompleto, otp);
+    else await frenarAltas(supabase, telefono);
+    // Si el alta falla, el código se puede volver a usar.
+    const devolverCodigo = async () => { if (codigoId) await supabase.from("otp_registro").update({ usado: false }).eq("id", codigoId); };
 
     logStep("Creating user", { email, nombre_empresa });
 
@@ -154,7 +182,7 @@ serve(withCors(async (req) => {
     });
 
     if (authError) {
-      await supabase.from("otp_registro").update({ usado: false }).eq("id", otpRow.id);
+      await devolverCodigo();
       const m = String(authError.message || "").toLowerCase();
       if (m.includes("already been registered") || m.includes("already registered") || m.includes("already exists")) {
         throw new AppError("Este correo ya está registrado. Intenta iniciar sesión.");
@@ -251,7 +279,7 @@ serve(withCors(async (req) => {
       }
       const { error: delErr } = await supabase.auth.admin.deleteUser(userId);
       if (delErr) logStep("Rollback deleteUser error", { error: delErr.message });
-      await supabase.from("otp_registro").update({ usado: false }).eq("id", otpRow.id);
+      await devolverCodigo();
       throw e;
     }
 
@@ -269,8 +297,11 @@ serve(withCors(async (req) => {
     else logStep("Default caja created");
 
     const fecha = new Date().toLocaleString("es-MX", { timeZone: "America/Mexico_City" });
-    const alertaAdmin = await mandarWa(supabase, ADMIN_PHONE, `🆕 *Nueva empresa registrada en ${APP_NAME}*\n\n🏢 Empresa: ${nombre_empresa}\n👤 Responsable: ${nombre_completo}\n📧 Correo: ${email}\n📱 Teléfono: +${lada_pais} ${telDigits} (verificado ✅)\n🎁 Plan: Prueba ${TRIAL_DAYS} días (vence ${trialEnd.toISOString().split("T")[0]})\n🆔 ID: ${empresaId}\n🕒 Fecha: ${fecha}`);
-    if (!alertaAdmin) logStep("WARNING: alerta de alta no llegó al administrador", { empresaId });
+    // En segundo plano: quien se registra no espera a que salga el aviso.
+    const alerta = mandarWa(supabase, ADMIN_PHONE, `🆕 *Nueva empresa registrada en ${APP_NAME}*\n\n🏢 Empresa: ${nombre_empresa}\n👤 Responsable: ${nombre_completo}\n📧 Correo: ${email}\n📱 Teléfono: +${lada_pais} ${telDigits}${PEDIR_CODIGO ? " (verificado ✅)" : " (sin verificar)"}\n🎁 Plan: Prueba ${TRIAL_DAYS} días (vence ${trialEnd.toISOString().split("T")[0]})\n🆔 ID: ${empresaId}\n🕒 Fecha: ${fecha}`);
+    (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(
+      alerta.then((ok) => { if (!ok) logStep("WARNING: alerta de alta no llegó al administrador", { empresaId }); }),
+    );
 
     logStep("Registration complete", { userId, empresaId });
 
