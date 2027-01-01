@@ -20,7 +20,8 @@ import { $$, fmtDate, errorMessage } from "@/lib/utils";
 import type { ComponentProps } from "react";
 import { usePrestamoDetalle, useAmortizacion, usePagos, usePromesas, useCajas } from "@/hooks/usePrestamoDetalle";
 import { useRutasOptions } from "@/hooks/usePrestamos";
-import { generarEstadoCuenta, generarContrato, generarReciboPagos } from "@/lib/pdfDocuments";
+import { generarEstadoCuenta, generarContrato, generarReciboPagos, type ContratoEmpresa } from "@/lib/pdfDocuments";
+import { rpc } from "@/lib/supabaseQuery";
 import { DocumentPreviewModal } from "@/components/DocumentPreviewModal";
 import { WhatsAppPreviewModal } from "@/components/WhatsAppPreviewModal";
 import { sendReceiptAsImage } from "@/lib/whatsappReceipt";
@@ -185,7 +186,11 @@ export default function PrestamoDetallePage() {
   const generateDocForPreview = async () => {
     const t = docPreview.type!;
     if (t === "estado") return generarEstadoCuenta(pdfPrestamo, pdfCuotas, pdfPagos);
-    if (t === "contrato") return generarContrato(pdfPrestamo, pdfCuotas);
+    if (t === "contrato") {
+      const { data, error } = await rpc<ContratoEmpresa>("contrato_texto", { p_prestamo: prestamo.id });
+      if (error || !data) throw new Error(error?.message || "No se pudo leer el contrato");
+      return generarContrato(pdfPrestamo, pdfCuotas, data);
+    }
     return generarReciboPagos(pdfPrestamo, pdfPagos);
   };
 

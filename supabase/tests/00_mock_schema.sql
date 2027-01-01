@@ -251,6 +251,7 @@ CREATE TABLE public.clientes (
   direccion text,
   direccion_trabajo text,
   dni text,
+  documento_identidad text,
   dom_calle text,
   dom_ciudad text,
   dom_colonia text,

@@ -32,6 +32,14 @@ export const PLANTILLAS: Record<string, { texto: string; ejemplo: string[]; cate
     texto: "Hola {{1}}, ya puedes ver tus préstamos de {{2}} en tu celular: cuánto debes, cuándo te toca y tus recibos.\n\nEntra con tu número de celular:\n{{3}}\n\nNunca te pediremos contraseñas.",
     ejemplo: ["Ana", EJ.empresa, "https://finamec.com/c/ejemplo"],
   },
+  finamec_tramite: {
+    texto: "Hola {{1}}, {{2}} te invita a terminar tu trámite desde tu celular: fotos de tus documentos y tu firma. Toma unos 3 minutos.\n\nEntra aquí, el enlace vence en 48 horas:\n{{3}}\n\nNunca te pediremos contraseñas ni dinero.",
+    ejemplo: ["Ana", EJ.empresa, "https://finamec.com/t/ejemplo"],
+  },
+  finamec_contrato_firmado: {
+    texto: "Hola {{1}}, tu contrato con {{2}} quedó firmado. Descarga tu copia aquí:\n{{3}}\n\nGuárdala para cualquier aclaración.",
+    ejemplo: ["Ana", EJ.empresa, "https://finamec.com/f/ejemplo"],
+  },
   // Volver a prestar. Es promoción: Meta la rechaza como mensaje de servicio.
   finamec_oferta: {
     texto: "Hola, {{1}}. Has pagado muy bien y en {{2}} ya puedes pedir hasta {{3}}.\n\nSerían {{4}}.\n\nSi lo quieres, elige aquí cuánto:\n{{5}}\n\nSujeto a aprobación.",

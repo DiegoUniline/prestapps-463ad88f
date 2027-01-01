@@ -289,7 +289,11 @@ export async function generarEstadoCuenta(prestamo: PrestamoData, cuotas: CuotaD
 
 
 // ── 2. CONTRATO ──────────────────────────────────────────────────
-export async function generarContrato(prestamo: PrestamoData, cuotas: CuotaData[]) {
+/** Texto con la plantilla de la empresa y las secciones que dejó encendidas. */
+export interface ContratoEmpresa { texto: string; campos: Partial<Record<"datos_cliente" | "datos_prestamo" | "tabla_amortizacion" | "clausula_mora" | "firma_cliente" | "firma_empresa" | "notas", boolean>> }
+
+export async function generarContrato(prestamo: PrestamoData, cuotas: CuotaData[], propio?: ContratoEmpresa) {
+  const va = (k: keyof ContratoEmpresa["campos"]) => propio?.campos[k] !== false;
   const { JsPDF, autoTable } = await loadPdfLib();
   const doc = new JsPDF();
   const logoBase64 = prestamo.logoUrl ? await loadImageAsBase64(prestamo.logoUrl) : null;
@@ -298,121 +302,134 @@ export async function generarContrato(prestamo: PrestamoData, cuotas: CuotaData[
   const modalidadText = prestamo.modalidad === "fijo" ? "Interés Fijo" : "Saldos Insolutos";
   const cuotaVal = $$(prestamo.cuotaRedondeada || prestamo.cuotaCalculada);
 
-  // Client info
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.setTextColor(...DARK);
-  doc.text("Datos del Cliente", 14, y);
-  y += 6;
+  if (va("datos_cliente")) {
+    // Client info
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(...DARK);
+    doc.text("Datos del Cliente", 14, y);
+    y += 6;
 
-  const clientFields = [
-    [["Nombre", prestamo.clienteNombre], ["Documento", prestamo.clienteDni || "—"]],
-    [["Dirección", prestamo.clienteDireccion || "—"], ["Teléfono", prestamo.clienteTelefono || "—"]],
-  ];
+    const clientFields = [
+      [["Nombre", prestamo.clienteNombre], ["Documento", prestamo.clienteDni || "—"]],
+      [["Dirección", prestamo.clienteDireccion || "—"], ["Teléfono", prestamo.clienteTelefono || "—"]],
+    ];
 
-  doc.setFontSize(8);
-  clientFields.forEach((row) => {
-    row.forEach(([label, value], col) => {
-      const x = col === 0 ? 14 : 110;
-      const xVal = col === 0 ? 45 : 145;
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(...GRAY);
-      doc.text(label, x, y);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(...DARK);
-      doc.text(value, xVal, y);
+    doc.setFontSize(8);
+    clientFields.forEach((row) => {
+      row.forEach(([label, value], col) => {
+        const x = col === 0 ? 14 : 110;
+        const xVal = col === 0 ? 45 : 145;
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(...GRAY);
+        doc.text(label, x, y);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(...DARK);
+        doc.text(value, xVal, y);
+      });
+      y += 5;
     });
-    y += 5;
-  });
 
-  y += 6;
+    y += 6;
+  }
 
-  // Contract terms
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.text("Condiciones del Crédito", 14, y);
-  y += 6;
+  if (va("datos_prestamo")) {
+    // Contract terms
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(...DARK);
+    doc.text("Condiciones del Crédito", 14, y);
+    y += 6;
 
-  const terms: [string, string][][] = [
-    [["Monto Solicitado", $$(prestamo.montoSolicitado)], ["Total a Pagar", $$(prestamo.montoTotalPagar)]],
-    [["Modalidad", modalidadText], ["Tasa de Interés", `${prestamo.tasaInteres}%`]],
-    [["Número de Cuotas", `${prestamo.numCuotas}`], ["Frecuencia", prestamo.frecuencia], ["Valor de Cuota", cuotaVal]],
-    [["Gastos Legales", $$(prestamo.gastosLegales)], ["Tipo de Mora", `${prestamo.tipoMora} — ${prestamo.valorMora}${prestamo.tipoMora === "porcentaje" ? "%" : ""}`]],
-    [["Fecha Registro", prestamo.fechaRegistro], ["Primer Pago", prestamo.fechaPrimerPago]],
-    [["Ruta", prestamo.ruta || "—"], ["Caja", prestamo.caja || "—"]],
-  ];
+    const terms: [string, string][][] = [
+      [["Monto Solicitado", $$(prestamo.montoSolicitado)], ["Total a Pagar", $$(prestamo.montoTotalPagar)]],
+      [["Modalidad", modalidadText], ["Tasa de Interés", `${prestamo.tasaInteres}%`]],
+      [["Número de Cuotas", `${prestamo.numCuotas}`], ["Frecuencia", prestamo.frecuencia], ["Valor de Cuota", cuotaVal]],
+      [["Gastos Legales", $$(prestamo.gastosLegales)], ...(va("clausula_mora") ? [["Tipo de Mora", `${prestamo.tipoMora} — ${prestamo.valorMora}${prestamo.tipoMora === "porcentaje" ? "%" : ""}`] as [string, string]] : [])],
+      [["Fecha Registro", prestamo.fechaRegistro], ["Primer Pago", prestamo.fechaPrimerPago]],
+      [["Ruta", prestamo.ruta || "—"], ["Caja", prestamo.caja || "—"]],
+    ];
 
-  doc.setFontSize(8);
-  terms.forEach((row) => {
-    const colWidth = 196 / row.length;
-    row.forEach(([label, value], col) => {
-      const x = 14 + col * colWidth;
-      const xVal = x + Math.min(colWidth * 0.45, 35);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(...GRAY);
-      doc.text(label, x, y);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(...DARK);
-      doc.text(value, xVal, y);
+    doc.setFontSize(8);
+    terms.forEach((row) => {
+      const colWidth = 196 / row.length;
+      row.forEach(([label, value], col) => {
+        const x = 14 + col * colWidth;
+        const xVal = x + Math.min(colWidth * 0.45, 35);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(...GRAY);
+        doc.text(label, x, y);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(...DARK);
+        doc.text(value, xVal, y);
+      });
+      y += 5;
     });
-    y += 5;
-  });
 
-  y += 8;
+    y += 8;
+  }
 
   // Contract text
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(...DARK);
-  const contractText = `Por medio del presente documento, el cliente ${prestamo.clienteNombre} se compromete al pago de la cantidad de ${$$(prestamo.montoTotalPagar)} en ${prestamo.numCuotas} cuotas de ${cuotaVal} con frecuencia ${prestamo.frecuencia}, bajo la modalidad de ${modalidadText} con una tasa de interés del ${prestamo.tasaInteres}%.
+  const contractText = propio?.texto ?? `Por medio del presente documento, el cliente ${prestamo.clienteNombre} se compromete al pago de la cantidad de ${$$(prestamo.montoTotalPagar)} en ${prestamo.numCuotas} cuotas de ${cuotaVal} con frecuencia ${prestamo.frecuencia}, bajo la modalidad de ${modalidadText} con una tasa de interés del ${prestamo.tasaInteres}%.
 
 El incumplimiento de pago generará una mora de tipo ${prestamo.tipoMora} con un valor de ${prestamo.valorMora}${prestamo.tipoMora === "porcentaje" ? "%" : ""} sobre el saldo de la cuota.
 
 ${prestamo.notas ? `Notas: ${prestamo.notas}` : ""}`;
 
-  const lines = doc.splitTextToSize(contractText, 180);
-  doc.text(lines, 14, y);
-  y += lines.length * 4 + 10;
+  for (const linea of doc.splitTextToSize(contractText, 180) as string[]) {
+    if (y > 275) { doc.addPage(); y = 20; }
+    doc.text(linea, 14, y);
+    y += 4;
+  }
+  y += 10;
 
-  // Amortization schedule
-  if (y > 200) { doc.addPage(); y = 20; }
+  if (va("tabla_amortizacion")) {
+    // Amortization schedule
+    if (y > 200) { doc.addPage(); y = 20; }
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.text("Plan de Pagos", 14, y);
-  y += 4;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.text("Plan de Pagos", 14, y);
+    y += 4;
 
-  autoTable(doc, {
-    startY: y,
-    head: [["#", "F. Vencimiento", "Capital", "Interés", "Cuota"]],
-    body: cuotas.map((c) => [
-      c.num_cuota,
-      fmtDate(c.fecha_vencimiento),
-      $$(c.capital),
-      $$(c.interes),
-      $$(c.capital_interes),
-    ]),
-    ...cleanTableStyles,
-  });
+    autoTable(doc, {
+      startY: y,
+      head: [["#", "F. Vencimiento", "Capital", "Interés", "Cuota"]],
+      body: cuotas.map((c) => [
+        c.num_cuota,
+        fmtDate(c.fecha_vencimiento),
+        $$(c.capital),
+        $$(c.interes),
+        $$(c.capital_interes),
+      ]),
+      ...cleanTableStyles,
+    });
 
-  y = lastTableY(doc) + 30;
+    y = lastTableY(doc) + 30;
+  }
 
   // Signatures
   if (y > 240) { doc.addPage(); y = 20; }
   
   doc.setDrawColor(...GRAY);
   doc.setLineWidth(0.3);
-  
-  doc.line(14, y + 20, 90, y + 20);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(...DARK);
-  doc.text("Firma del Cliente", 52, y + 26, { align: "center" });
-  doc.text(prestamo.clienteNombre, 52, y + 31, { align: "center" });
 
-  doc.line(120, y + 20, 196, y + 20);
-  doc.text("Firma Autorizada", 158, y + 26, { align: "center" });
-  doc.text(prestamo.empresaNombre || "Empresa", 158, y + 31, { align: "center" });
+  if (va("firma_cliente")) {
+    doc.line(14, y + 20, 90, y + 20);
+    doc.text("Firma del Cliente", 52, y + 26, { align: "center" });
+    doc.text(prestamo.clienteNombre, 52, y + 31, { align: "center" });
+  }
+  if (va("firma_empresa")) {
+    doc.line(120, y + 20, 196, y + 20);
+    doc.text("Firma Autorizada", 158, y + 26, { align: "center" });
+    doc.text(prestamo.empresaNombre || "Empresa", 158, y + 31, { align: "center" });
+  }
 
   addFooter(doc);
   return doc;

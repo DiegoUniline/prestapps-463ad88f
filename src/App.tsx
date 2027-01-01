@@ -87,6 +87,8 @@ const AlertasPage = lazyPage(() => import("@/pages/AlertasPage"));
 const PrestarPage = lazyPage(() => import("@/pages/PrestarPage"));
 const CierreDiaPage = lazyPage(() => import("@/pages/CierreDiaPage"));
 const OfertaPublicaPage = lazyPage(() => import("@/pages/OfertaPublicaPage"));
+const TramiteMovilPage = lazyPage(() => import("@/pages/TramiteMovilPage"));
+const FirmaPublicaPage = lazyPage(() => import("@/pages/FirmaPublicaPage"));
 const AppClientePage = lazyPage(() => import("@/pages/AppClientePage"));
 const AppClientesPage = lazyPage(() => import("@/pages/AppClientesPage"));
 const RentabilidadPage = lazyPage(() => import("@/pages/RentabilidadPage"));
@@ -202,6 +204,8 @@ const App = () => (
             {["/privacidad", "/terminos", "/soporte"].map((r) => <Route key={r} path={r} element={<LazyPage><LegalPage /></LazyPage>} />)}
             <Route path="/r/:codigo" element={<LazyPage><ReciboPublicoPage /></LazyPage>} />
             <Route path="/o/:codigo" element={<LazyPage><OfertaPublicaPage /></LazyPage>} />
+            <Route path="/t/:token" element={<LazyPage><TramiteMovilPage /></LazyPage>} />
+            <Route path="/f/:codigo" element={<LazyPage><FirmaPublicaPage /></LazyPage>} />
             <Route path="/c/:slug/*" element={<LazyPage><AppClientePage /></LazyPage>} />
             <Route path="/reset-password" element={<LazyPage><ResetPasswordPage /></LazyPage>} />
             <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
