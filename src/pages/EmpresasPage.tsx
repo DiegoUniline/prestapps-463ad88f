@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { fmtDate } from "@/lib/utils";
+import { useRef, useState } from "react";
+import { $$, fmtDate } from "@/lib/utils";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthStore } from "@/stores/authStore";
@@ -10,21 +10,31 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Plus, Pencil, Building2, UserPlus, Crown, Shield, Users, Eye, CreditCard } from "lucide-react";
+import { Ban, Plus, Pencil, RotateCcw, Building2, UserPlus, Crown, Shield, Users, Eye, CreditCard } from "lucide-react";
 import EmpresaSubscriptionTab from "@/components/EmpresaSubscriptionTab";
-import { fechaNegocio, hoyNegocio } from "@/lib/fechaNegocio";
+import { fechaNegocio, hoyNegocio, sumarDias } from "@/lib/fechaNegocio";
 
-const PLAN_CONFIG: Record<string, { label: string; maxUsers: number; price: string; icon: React.ReactNode }> = {
-  basico: { label: "Básico", maxUsers: 3, price: "$499/mes", icon: <Shield className="h-3.5 w-3.5" /> },
-  profesional: { label: "Profesional", maxUsers: 10, price: "$999/mes", icon: <Users className="h-3.5 w-3.5" /> },
-  enterprise: { label: "Enterprise", maxUsers: 999, price: "$1,999/mes", icon: <Crown className="h-3.5 w-3.5" /> },
+/** La empresa dueña de la plataforma no se puede dar de baja. */
+const EMPRESA_BASE = "00000000-0000-0000-0000-000000000001";
+const DIAS_PRUEBA = 7;
+
+/** El motivo que da la función; el mensaje de fábrica viene en inglés y no dice nada. */
+async function motivo(error: Error) {
+  const r = await (error as { context?: Response }).context?.json?.().catch(() => null);
+  return new Error(r?.error || "No se pudo completar. Intenta de nuevo.");
+}
+
+interface Plan { id: string; nombre: string; precio_base_mes: number; usuarios_incluidos: number | null }
+const clavePlan = (nombre: string) => nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const PLAN_ICONO: Record<string, React.ReactNode> = {
+  basico: <Shield className="h-3.5 w-3.5" />, profesional: <Users className="h-3.5 w-3.5" />, enterprise: <Crown className="h-3.5 w-3.5" />,
 };
 
 const LADA_FLAGS: Record<string, string> = {
@@ -53,8 +63,8 @@ interface EmpresaForm {
   ruc: string;
   telefono: string;
   direccion: string;
-  activa: boolean;
   plan: string;
+  inicio: "trial" | "activa";
   adminEmail: string;
   adminPassword: string;
   adminNombre: string;
@@ -62,7 +72,7 @@ interface EmpresaForm {
 }
 
 const emptyForm: EmpresaForm = {
-  nombre: "", ruc: "", telefono: "", direccion: "", activa: true, plan: "basico",
+  nombre: "", ruc: "", telefono: "", direccion: "", plan: "", inicio: "trial",
   adminEmail: "", adminPassword: "", adminNombre: "", adminTelefono: "",
 };
 
@@ -74,6 +84,18 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<EmpresaForm>(emptyForm);
   const [detailEmpresa, setDetailEmpresa] = useState<Empresa | null>(null);
+  const [cambio, setCambio] = useState<Empresa | null>(null);
+  // Hasta dónde llegó un alta que falló: al reintentar no se duplica.
+  const alta = useRef<{ empresa?: string; suscrita?: boolean }>({});
+
+  const { data: planes = [] } = useQuery({
+    queryKey: ["planes-activos"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("planes").select("id, nombre, precio_base_mes, usuarios_incluidos").eq("activo", true).order("usuarios_incluidos");
+      if (error) throw error;
+      return data as Plan[];
+    },
+  });
 
   const { data: empresas = [], isLoading } = useQuery({
     queryKey: ["empresas-config"],
@@ -171,15 +193,12 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
     mutationFn: async () => {
       if (!form.nombre.trim()) throw new Error("El nombre es requerido");
 
-      const planInfo = PLAN_CONFIG[form.plan] || PLAN_CONFIG.basico;
-
       if (editId) {
         const { error } = await supabase.from("empresas").update({
           nombre: form.nombre.trim(),
           ruc: form.ruc || null,
           telefono: form.telefono || null,
           direccion: form.direccion || null,
-          activa: form.activa,
         }).eq("id", editId);
         if (error) throw error;
       } else {
@@ -187,16 +206,35 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
         if (!form.adminPassword || form.adminPassword.length < 6) throw new Error("La contraseña debe tener al menos 6 caracteres");
         if (!form.adminNombre.trim()) throw new Error("El nombre del administrador es requerido");
 
-        const { data: newEmpresa, error: empError } = await supabase.from("empresas").insert({
-          nombre: form.nombre.trim(),
-          ruc: form.ruc || null,
-          telefono: form.telefono || null,
-          direccion: form.direccion || null,
-          activa: form.activa,
-          plan: form.plan,
-          max_usuarios: planInfo.maxUsers,
-        }).select("id").single();
-        if (empError) throw empError;
+        const plan = planes.find((x) => x.id === form.plan) ?? planes[0];
+        if (!plan) throw new Error("No se pudieron cargar los planes. Intenta de nuevo.");
+        const usuarios = plan.usuarios_incluidos || 3;
+        const datos = {
+          nombre: form.nombre.trim(), ruc: form.ruc || null, telefono: form.telefono || null, direccion: form.direccion || null,
+          activa: true, plan: clavePlan(plan.nombre), max_usuarios: usuarios,
+        };
+        if (!alta.current.empresa) {
+          const { data, error } = await supabase.from("empresas").insert(datos).select("id").single();
+          if (error) throw error;
+          alta.current.empresa = data.id;
+        } else {
+          const { error } = await supabase.from("empresas").update(datos).eq("id", alta.current.empresa);
+          if (error) throw error;
+        }
+        const nueva = alta.current.empresa;
+
+        // Sin suscripción la empresa no puede entrar.
+        if (!alta.current.suscrita) {
+          const { data: sub, error } = await supabase.functions.invoke("admin-create-subscription", {
+            body: {
+              action: "create", empresa_id: nueva, plan_id: plan.id, num_usuarios: usuarios, estado: form.inicio,
+              fecha_vencimiento: form.inicio === "trial" ? sumarDias(hoyNegocio(), DIAS_PRUEBA) : null,
+            },
+          });
+          if (error) throw await motivo(error);
+          if (sub?.error) throw new Error(sub.error);
+          alta.current.suscrita = true;
+        }
 
         const { data: result, error: fnError } = await supabase.functions.invoke("manage-users", {
           body: {
@@ -207,10 +245,10 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
             telefono: form.adminTelefono || null,
             rol: "Admin",
             activo: true,
-            empresa_id: newEmpresa.id,
+            empresa_id: nueva,
           },
         });
-        if (fnError) throw fnError;
+        if (fnError) throw await motivo(fnError);
         if (result?.error) throw new Error(result.error);
       }
     },
@@ -218,6 +256,7 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
       toast.success(editId ? "Empresa actualizada" : "Empresa y administrador creados");
       queryClient.invalidateQueries({ queryKey: ["empresas-config"] });
       queryClient.invalidateQueries({ queryKey: ["empresas-admins"] });
+      queryClient.invalidateQueries({ queryKey: ["empresas-suscripciones"] });
       queryClient.invalidateQueries({ queryKey: ["empresas-user-counts"] });
       queryClient.invalidateQueries({ queryKey: ["empresas"] });
       setOpen(false);
@@ -227,13 +266,29 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
     onError: (err) => toast.error(err.message),
   });
 
-  const openNew = () => { setEditId(null); setForm(emptyForm); setOpen(true); };
+  const cambiarActiva = useMutation({
+    mutationFn: async (e: Empresa) => {
+      const { data, error } = await supabase.from("empresas").update({ activa: !e.activa }).eq("id", e.id).select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("No se pudo cambiar la empresa");
+    },
+    onSuccess: (_d, e) => {
+      toast.success(e.activa ? `${e.nombre} quedó de baja` : `${e.nombre} quedó reactivada`);
+      if (!e.activa && !subsMap[e.id]) toast.info("Todavía no tiene suscripción. Créala en la pestaña Suscripción para que pueda entrar.");
+      queryClient.invalidateQueries({ queryKey: ["empresas-config"] });
+      queryClient.invalidateQueries({ queryKey: ["empresas"] });
+      setCambio(null);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const openNew = () => { alta.current = {}; setEditId(null); setForm({ ...emptyForm, plan: planes[0]?.id ?? "" }); setOpen(true); };
 
   const openEdit = (e: Empresa) => {
     setEditId(e.id);
     setForm({
       nombre: e.nombre, ruc: e.ruc || "", telefono: e.telefono || "",
-      direccion: e.direccion || "", activa: e.activa, plan: e.plan || "basico",
+      direccion: e.direccion || "", plan: "", inicio: "trial",
       adminEmail: "", adminPassword: "", adminNombre: "", adminTelefono: "",
     });
     setOpen(true);
@@ -292,23 +347,20 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
                 <TableHead>Nombre</TableHead>
                 <TableHead>Plan</TableHead>
                 <TableHead>Usuarios</TableHead>
-                <TableHead>Alta</TableHead>
                 <TableHead>Vencimiento</TableHead>
-                <TableHead>Lada</TableHead>
-                <TableHead>Teléfono</TableHead>
                 <TableHead>Correo Admin</TableHead>
                 <TableHead>Estado</TableHead>
-                <TableHead className="w-16"></TableHead>
+                <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                   <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">Cargando...</TableCell>
+                   <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">Cargando...</TableCell>
                  </TableRow>
                ) : empresas.length === 0 ? (
                  <TableRow>
-                   <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">No hay empresas</TableCell>
+                   <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">No hay empresas</TableCell>
                 </TableRow>
               ) : (
                 empresas.filter((emp) => {
@@ -319,7 +371,6 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
                   return sub?.estado === filtroSub;
                 }).map((e) => {
                   const admins = adminMap[e.id] || [];
-                    const planInfo = PLAN_CONFIG[e.plan] || PLAN_CONFIG.basico;
                     const userCount = userCountMap[e.id] || 0;
                     const sub = subsMap[e.id];
                     const subPlanName = sub?.plan_nombre || null;
@@ -328,18 +379,21 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
                     const atLimit = userCount >= (subUsuarios || e.max_usuarios) && (subUsuarios || e.max_usuarios) < 999;
 
                   return (
-                    <TableRow key={e.id} className={`${!e.activa ? "opacity-50" : ""} cursor-pointer`} onClick={() => setDetailEmpresa(e)}>
+                    <TableRow key={e.id} className="cursor-pointer" onClick={() => setDetailEmpresa(e)}>
                       <TableCell className="font-medium">
                         <div className="flex items-center gap-2">
-                          <Building2 className="h-4 w-4 text-muted-foreground" />
-                          {e.nombre}
+                          <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <div>
+                            {e.nombre}
+                            <p className="whitespace-nowrap text-xs font-normal text-muted-foreground">{LADA_FLAGS[e.lada_pais] || "🌐"} +{e.lada_pais} {e.telefono}</p>
+                          </div>
                         </div>
                       </TableCell>
                       <TableCell>
                         {sub ? (
                           <div className="space-y-0.5">
                             <Badge variant="outline" className="gap-1">
-                              {planInfo.icon} {subPlanName}
+                              {PLAN_ICONO[clavePlan(subPlanName || "")]} {subPlanName}
                             </Badge>
                             <Badge variant={subEstado === "activa" ? "default" : subEstado === "trial" ? "outline" : "destructive"} className="text-[10px] ml-1">
                               {subEstado}
@@ -358,7 +412,6 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
                           <span>{userCount} <span className="text-muted-foreground text-xs">(sin plan)</span></span>
                         )}
                       </TableCell>
-                      <TableCell className="text-xs">{fmtDate(e.created_at)}</TableCell>
                       <TableCell className="text-xs">
                         {sub?.fecha_vencimiento ? (
                           <span className={fechaNegocio(sub.fecha_vencimiento) < hoyNegocio() ? "text-destructive font-semibold" : ""}>
@@ -366,10 +419,6 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
                           </span>
                         ) : "—"}
                       </TableCell>
-                      <TableCell className="text-xs text-center">
-                        {LADA_FLAGS[e.lada_pais] || "🌐"} +{e.lada_pais}
-                      </TableCell>
-                      <TableCell className="text-xs">{e.telefono || "—"}</TableCell>
                       <TableCell>
                         {admins.length > 0 ? (
                           <div className="space-y-0.5">
@@ -386,14 +435,22 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
                         )}
                       </TableCell>
                       <TableCell>
-                        <Badge variant={e.activa ? "default" : "secondary"}>
-                          {e.activa ? "Activa" : "Inactiva"}
-                        </Badge>
+                        {!e.activa ? <Badge variant="destructive" className="whitespace-nowrap">De baja</Badge>
+                          : !sub || subEstado === "suspendida" ? <Badge variant="secondary" className="whitespace-nowrap">Sin acceso</Badge>
+                            : <Badge className="whitespace-nowrap">Con acceso</Badge>}
                       </TableCell>
                       <TableCell onClick={(ev) => ev.stopPropagation()}>
-                        <Button variant="ghost" size="icon" onClick={() => openEdit(e)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
+                        <div className="flex justify-end gap-1">
+                          <Button variant="ghost" size="icon" aria-label={`Editar ${e.nombre}`} title="Editar" onClick={() => openEdit(e)}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          {e.id !== EMPRESA_BASE && (
+                            <Button variant="outline" size="sm" className={e.activa ? "text-destructive hover:text-destructive" : undefined} onClick={() => setCambio(e)}>
+                              {e.activa ? <Ban className="mr-1.5 h-3.5 w-3.5" /> : <RotateCcw className="mr-1.5 h-3.5 w-3.5" />}
+                              {e.activa ? "Dar de baja" : "Reactivar"}
+                            </Button>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -427,13 +484,21 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {Object.entries(PLAN_CONFIG).map(([key, cfg]) => (
-                      <SelectItem key={key} value={key}>
+                    {planes.map((x) => (
+                      <SelectItem key={x.id} value={x.id}>
                         <span className="flex items-center gap-2">
-                          {cfg.icon} {cfg.label} — {cfg.price} (hasta {cfg.maxUsers >= 999 ? "∞" : cfg.maxUsers} usuarios)
+                          {PLAN_ICONO[clavePlan(x.nombre)]} {x.nombre} · {x.precio_base_mes ? `${$$(x.precio_base_mes)}/mes` : "A cotizar"} (hasta {x.usuarios_incluidos} usuarios)
                         </span>
                       </SelectItem>
                     ))}
+                  </SelectContent>
+                </Select>
+                <Label className="block pt-2">Cómo empieza</Label>
+                <Select value={form.inicio} onValueChange={(v) => setForm({ ...form, inicio: v as EmpresaForm["inicio"] })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="trial">Prueba gratis de {DIAS_PRUEBA} días</SelectItem>
+                    <SelectItem value="activa">Ya pagó: activa sin vencimiento</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -457,10 +522,6 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
             <div className="space-y-2">
               <Label>Dirección</Label>
               <Textarea value={form.direccion} onChange={(e) => setForm({ ...form, direccion: e.target.value })} placeholder="Dirección" rows={2} />
-            </div>
-            <div className="flex items-center gap-3">
-              <Switch checked={form.activa} onCheckedChange={(v) => setForm({ ...form, activa: v })} />
-              <Label>Empresa activa</Label>
             </div>
 
             {!editId && (
@@ -500,6 +561,25 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
         </DialogContent>
       </Dialog>
 
+      <AlertDialog open={!!cambio} onOpenChange={(v) => !v && !cambiarActiva.isPending && setCambio(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{cambio?.activa ? "¿Dar de baja a" : "¿Reactivar"} {cambio?.nombre}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {cambio?.activa
+                ? "Sus usuarios ya no podrán usar el sistema. No se borra ningún dato y puedes reactivarla cuando quieras. Si paga con tarjeta, cancela también su cobro en Stripe."
+                : "Sus usuarios vuelven a entrar con los mismos datos, según su suscripción."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={cambiarActiva.isPending}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction disabled={cambiarActiva.isPending} onClick={(ev) => { ev.preventDefault(); if (cambio) cambiarActiva.mutate(cambio); }}>
+              {cambiarActiva.isPending ? "Guardando..." : cambio?.activa ? "Dar de baja" : "Reactivar"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {/* Detail dialog */}
       <Dialog open={!!detailEmpresa} onOpenChange={(v) => !v && setDetailEmpresa(null)}>
         <DialogContent className="sm:max-w-2xl">
@@ -537,13 +617,17 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
                   <span className="font-medium">{detailEmpresa?.ruc || "—"}</span>
                 </div>
                 <div>
+                  <span className="text-muted-foreground block text-xs">Alta</span>
+                  <span className="font-medium">{fmtDate(detailEmpresa?.created_at)}</span>
+                </div>
+                <div>
                   <span className="text-muted-foreground block text-xs">Teléfono</span>
                   <span className="font-medium">{detailEmpresa?.telefono || "—"}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-xs">Estado</span>
                   <Badge variant={detailEmpresa?.activa ? "default" : "secondary"} className="mt-0.5">
-                    {detailEmpresa?.activa ? "Activa" : "Inactiva"}
+                    {detailEmpresa?.activa ? "Activa" : "De baja"}
                   </Badge>
                 </div>
               </div>

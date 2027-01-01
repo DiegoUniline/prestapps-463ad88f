@@ -167,8 +167,8 @@ serve(withCors(async (req) => {
         result = data;
         logStep("Created subscription", { id: result.id });
 
-        // Create initial invoice if needed
-        if (descuento_porcentaje < 100) {
+        // La prueba gratis no genera factura.
+        if (descuento_porcentaje < 100 && estado !== "trial") {
           const extraUsers = Math.max(0, num_usuarios - usuariosIncluidos);
           const subtotal = precioBase + (extraUsers * precioExtra);
           const total = subtotal * (1 - descuento_porcentaje / 100);
