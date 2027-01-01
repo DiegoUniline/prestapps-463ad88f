@@ -1,11 +1,14 @@
-<!-- Correo "Restablecer contraseña" de Supabase Auth. Asunto: Restablece tu contraseña de FINAMEC -->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f7f9;padding:32px 16px;font-family:Inter,Arial,sans-serif;color:#161619">
-  <tr><td align="center">
-    <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%;background:#ffffff;border-radius:16px;padding:32px">
-      <tr><td><img src="{{ .SiteURL }}/marca/logo.png" alt="FINAMEC" width="180" style="display:block;width:180px;height:auto;border:0"></td></tr>
-      <tr><td style="padding-top:28px;font-size:20px;font-weight:700">Restablece tu contraseña</td></tr>
-      <tr><td style="padding-top:10px;font-size:15px;line-height:1.5;color:#55565c">Recibimos una solicitud para cambiar la contraseña de tu cuenta. Si no fuiste tú, ignora este correo.</td></tr>
-      <tr><td style="padding-top:24px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#ED1450;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 24px;border-radius:10px">Elegir nueva contraseña</a></td></tr>
-    </table>
-  </td></tr>
-</table>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"><title>FINAMEC</title></head>
+<body style="margin:0;padding:0;background:#F4F4F6;-webkit-text-size-adjust:100%"><div style="display:none;max-height:0;overflow:hidden;opacity:0">Toca el botón y elige tu nueva contraseña.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F4F4F6" style="background:#F4F4F6"><tr><td align="center" style="padding:28px 12px 36px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#161619">
+<tr><td style="padding:0 8px 20px"><a href="https://finamec.com" target="_blank"><img src="https://finamec.com/marca/logo.png" width="148" alt="FINAMEC" style="display:block;border:0;width:148px;height:auto;font-size:22px;font-weight:800;color:#161619"></a></td></tr>
+<tr><td bgcolor="#D90D45" style="background:#D90D45;background-image:linear-gradient(135deg,#ED1450 0%,#B80A39 100%);border-radius:22px 22px 0 0;padding:34px 28px 32px;color:#ffffff">
+<div style="font-size:12px;line-height:16px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#ffffff">Tu cuenta</div>
+<div style="padding-top:10px;font-size:34px;line-height:40px;font-weight:800;letter-spacing:-0.6px;color:#ffffff;word-break:break-word">Elige tu nueva contraseña</div>
+<div style="padding-top:10px;font-size:16px;line-height:24px;color:#ffffff">Te toma menos de un minuto.</div></td></tr>
+<tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:0 0 22px 22px;padding:26px 28px 30px;font-size:15px;line-height:23px;color:#161619"><div style="padding-bottom:20px">Recibimos una solicitud para cambiar la contraseña de <b style="word-break:break-word">{{ .Email }}</b>.</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#D90D45" style="background:#D90D45;border-radius:12px"><a href="{{ .ConfirmationURL }}" target="_blank" style="display:block;padding:15px 10px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px">Cambiar mi contraseña</a></td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:22px"><tr><td bgcolor="#F4F4F6" style="background:#F4F4F6;border-radius:14px;padding:16px 18px;font-size:14px;line-height:21px;color:#161619"><b>¿No fuiste tú?</b><br>Ignora este correo. Tu contraseña sigue igual.</td></tr></table>
+<div style="padding-top:20px;font-size:13px;line-height:20px;color:#5F5F68">El enlace vence pronto y solo sirve una vez. Si el botón no abre, copia esta dirección en tu navegador:<br><a href="{{ .ConfirmationURL }}" style="color:#D90D45;word-break:break-all">{{ .ConfirmationURL }}</a></div></td></tr>
+<tr><td align="center" style="padding:22px 20px 0;font-size:12px;line-height:19px;color:#5F5F68">Nunca te pediremos tu contraseña por correo ni por WhatsApp.<br>FINAMEC · Crédito y cobranza inteligente</td></tr>
+</table></td></tr></table></body></html>
