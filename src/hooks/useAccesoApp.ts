@@ -11,6 +11,9 @@ export interface SubscriptionStatus {
   plan_id?: string;
   num_usuarios?: number;
   precio_base?: number;
+  precio_usuario_extra?: number;
+  /** Funciones que abre su plan; null = todas. */
+  funciones?: string[] | null;
   periodicidad?: string;
   fecha_proximo_cobro?: string;
   fecha_vencimiento?: string;

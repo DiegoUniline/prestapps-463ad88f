@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Slider } from "@/components/ui/slider";
+import { usePlan } from "@/hooks/usePlan";
 import { useCan } from "@/hooks/usePermisos";
 import { de100, evaluar, pedirRiesgo, type Propuesta, type RiesgoCliente } from "@/lib/riesgo";
 import { $$, cn } from "@/lib/utils";
@@ -28,7 +29,8 @@ export function RiesgoClienteCard({ clienteId, propuesta, usarMonto, probar }: {
   /** Solo para probar montos y plazos: las razones ya están en la pantalla. */
   probar?: RiesgoCliente;
 }) {
-  const puede = useCan("scoring", "ver");
+  const { incluye } = usePlan();
+  const puede = useCan("scoring", "ver") && incluye("riesgo");
   const { data: r, isLoading, error } = useQuery({
     queryKey: ["riesgo", "cliente", clienteId], enabled: puede && !!clienteId && !probar, initialData: probar, staleTime: 60_000,
     queryFn: () => pedirRiesgo<RiesgoCliente>("riesgo_cliente", { p_cliente: clienteId }),

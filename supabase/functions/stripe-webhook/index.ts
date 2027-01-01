@@ -162,6 +162,10 @@ serve(withCors(async (req) => {
 
         // Cambio a esta cuenta de Stripe: la empresa ya está activa, solo se cambia quién le cobra.
         const traslado = session.metadata?.traslado === "1";
+        // Contratado en Mi Suscripción: trae el plan y el precio que se cotizó.
+        const contratado = Number(session.metadata?.precio_base) > 0;
+        const { data: previa, error: previaError } = await supabase.from("suscripciones").select("stripe_subscription_id").eq("empresa_id", empresaId).maybeSingle();
+        if (previaError) throw previaError;
         const cambios = supabase
           .from("suscripciones")
           .update({
@@ -173,15 +177,29 @@ serve(withCors(async (req) => {
             card_last4: cardLast4,
             num_usuarios: numUsuarios,
             ...(traslado && { es_manual: false, fecha_vencimiento: null, fecha_proximo_cobro: session.metadata?.primer_cobro }),
+            ...(contratado && {
+              plan_id: planId, precio_base: Number(session.metadata?.precio_base), precio_usuario_extra: Number(session.metadata?.precio_extra),
+              periodicidad: "mensual", es_manual: false, fecha_vencimiento: null, fecha_proximo_cobro: session.metadata?.proximo_cobro,
+            }),
             actualizado_en: new Date().toISOString(),
           })
           .eq("empresa_id", empresaId);
-        const { error: updateError } = await (traslado ? cambios : cambios.eq("estado", "pendiente_pago"));
+        const { error: updateError } = await (traslado || contratado ? cambios : cambios.eq("estado", "pendiente_pago"));
 
         if (updateError) {
-          logStep("Error updating subscription", { error: updateError.message });
+          // Stripe lo vuelve a mandar: ya pagó y tiene que quedar activo.
+          throw new Error(`No se activó la suscripción: ${updateError.message}`);
         } else {
           logStep("Subscription activated", { empresaId });
+          // Solo una suscripción por empresa: la anterior se cancela para no cobrar doble.
+          const anterior = previa?.stripe_subscription_id;
+          if (contratado && anterior && anterior !== subscriptionId) {
+            try {
+              await stripe.subscriptions.cancel(anterior, { prorate: true });
+            } catch (e) {
+              logStep("No se canceló la suscripción anterior", { anterior, error: String(e) });
+            }
+          }
         }
         break;
       }

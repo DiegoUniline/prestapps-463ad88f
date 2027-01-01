@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "npm:stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+import { cambiarEnStripe, cotizar, PlanError, type SuscripcionActual } from "../_shared/cambioPlan.ts";
 import { planEnStripe } from "../_shared/planStripe.ts";
 
 const corsHeaders = {
@@ -74,7 +75,31 @@ serve(withCors(async (req) => {
       .single();
     if (!profile?.empresa_id) throw new Error("No empresa found for user");
 
+    const [{ data: esAdmin }, { data: prev }, { count: activos }] = await Promise.all([
+      supabaseClient.from("user_roles").select("user_id").eq("user_id", user.id).eq("role", "admin").limit(1),
+      supabaseClient.from("suscripciones").select("plan_id, estado, num_usuarios, precio_base, precio_usuario_extra, stripe_subscription_id").eq("empresa_id", profile.empresa_id).maybeSingle(),
+      supabaseClient.from("profiles").select("id", { count: "exact", head: true }).eq("empresa_id", profile.empresa_id).eq("activo", true),
+    ]);
+    if (!esAdmin?.length) throw new PlanError("Solo un administrador puede cambiar el plan");
+    const actual = prev as SuscripcionActual | null;
+    const c = cotizar(plan, num_usuarios, activos ?? 0, actual);
+    logStep("Cotización", c);
+
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
+
+    // Con una suscripción viva se cambia esa misma.
+    if (actual?.stripe_subscription_id && actual.estado !== "cancelada") {
+      if (actual.plan_id === plan_id && actual.num_usuarios === c.usuarios && actual.estado === "activa") throw new PlanError("Ya tienes ese plan con esos usuarios");
+      const { producto } = await planEnStripe(stripe, supabaseClient, plan);
+      const metadata = { empresa_id: profile.empresa_id, plan_id, num_usuarios: String(c.usuarios) };
+      if (await cambiarEnStripe(stripe, actual.stripe_subscription_id, ["activa", "gracia"].includes(actual.estado), producto, c, metadata)) {
+        const { error } = await supabaseClient.from("suscripciones").update({
+          plan_id, num_usuarios: c.usuarios, precio_base: c.precioBase, precio_usuario_extra: c.precioExtra, actualizado_en: new Date().toISOString(),
+        }).eq("empresa_id", profile.empresa_id);
+        if (error) throw error;
+        return new Response(JSON.stringify({ cambiado: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
 
     // Find or create Stripe customer
     const customers = await stripe.customers.list({ email: user.email, limit: 1 });
@@ -91,20 +116,7 @@ serve(withCors(async (req) => {
       logStep("Created customer", { customerId });
     }
 
-    const extraUsers = Math.max(0, num_usuarios - plan.usuarios_incluidos);
-
-    // Clientes existentes conservan su precio anterior (precios nuevos solo para nuevos).
-    const { data: prev } = await supabaseClient
-      .from("suscripciones")
-      .select("precio_base, precio_usuario_extra")
-      .eq("empresa_id", profile.empresa_id)
-      .maybeSingle();
-    const prevBase = Number(prev?.precio_base ?? 0);
-    const prevExtra = Number(prev?.precio_usuario_extra ?? 0);
-    const precioBase = prevBase > 0 && prevBase < Number(plan.precio_base_mes) ? prevBase : Number(plan.precio_base_mes);
-    const precioExtra = prevExtra > 0 && prevExtra < Number(plan.precio_usuario_extra) ? prevExtra : Number(plan.precio_usuario_extra);
-    logStep("Pricing", { precioBase, precioExtra, legacy: precioBase !== Number(plan.precio_base_mes) });
-
+    const { usuarios, extra: extraUsers, precioBase, precioExtra } = c;
     const enStripe = await planEnStripe(stripe, supabaseClient, plan);
     const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [
       precioBase === Number(plan.precio_base_mes)
@@ -154,15 +166,19 @@ serve(withCors(async (req) => {
       metadata: {
         empresa_id: profile.empresa_id,
         plan_id: plan_id,
-        num_usuarios: String(num_usuarios),
+        num_usuarios: String(usuarios),
+        precio_base: String(precioBase),
+        precio_extra: String(precioExtra),
+        proximo_cobro: firstOfNextMonth.toISOString().slice(0, 10),
       },
+      // Con lo que se cotizó aquí activa el plan stripe-webhook al confirmarse el pago.
       subscription_data: {
         billing_cycle_anchor: anchorTimestamp,
         proration_behavior: "create_prorations",
         metadata: {
           empresa_id: profile.empresa_id,
           plan_id: plan_id,
-          num_usuarios: String(num_usuarios),
+          num_usuarios: String(usuarios),
         },
       },
     });
@@ -172,11 +188,13 @@ serve(withCors(async (req) => {
     // Save preliminary subscription record
     const fechaProximoCobro = firstOfNextMonth.toISOString().split("T")[0];
 
-    await supabaseClient.from("suscripciones").upsert({
+    // Quien ya tiene acceso lo conserva aunque no termine de pagar.
+    const conAcceso = ["activa", "trial", "gracia"].includes(actual?.estado ?? "");
+    if (!conAcceso) await supabaseClient.from("suscripciones").upsert({
       empresa_id: profile.empresa_id,
       plan_id: plan_id,
       stripe_customer_id: customerId,
-      num_usuarios: num_usuarios,
+      num_usuarios: usuarios,
       precio_base: precioBase,
       precio_usuario_extra: precioExtra,
       periodicidad: "mensual",
@@ -195,7 +213,7 @@ serve(withCors(async (req) => {
     logStep("ERROR", { message: msg });
     return new Response(JSON.stringify({ error: msg }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 500,
+      status: error instanceof PlanError ? 400 : 500,
     });
   }
 }));

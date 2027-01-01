@@ -87,6 +87,14 @@ serve(withCors(async (req) => {
           precioExtra = plan.precio_usuario_extra;
           usuariosIncluidos = plan.usuarios_incluidos || 1;
         }
+        // Editar sin cambiar de plan conserva el precio que ya tenía.
+        if (action === "update") {
+          const { data: previa } = await supabaseClient.from("suscripciones").select("precio_base, precio_usuario_extra").eq("empresa_id", empresa_id).eq("plan_id", plan_id).maybeSingle();
+          if (Number(previa?.precio_base) > 0) {
+            precioBase = Number(previa!.precio_base);
+            precioExtra = Number(previa!.precio_usuario_extra);
+          }
+        }
       }
 
       const subData = {

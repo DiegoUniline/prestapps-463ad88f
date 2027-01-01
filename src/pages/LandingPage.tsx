@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Logo } from "@/components/shared/Logo";
+import { PLANES, PLAN_ESTRELLA, USUARIO_EXTRA } from "@/lib/planes";
 import { MARCA } from "@/config/marca";
 import {
   ArrowRight,
@@ -28,6 +29,7 @@ import {
   Sparkles,
   Target,
   TrendingUp,
+  UserPlus,
   Users,
   WalletCards,
   Zap,
@@ -197,33 +199,6 @@ const modules: Array<{
         <span>A</span><span>B</span><span>C</span><i />
       </div>
     ),
-  },
-];
-
-const plans = [
-  {
-    name: "Básico",
-    price: "$2,300",
-    description: "Para una operación pequeña que quiere dejar la libreta.",
-    users: "Hasta 3 usuarios",
-    features: ["Gestión de préstamos", "Cobranza diaria", "Dashboard y KPIs", "Tickets y contratos", "App instalable"],
-    highlight: false,
-  },
-  {
-    name: "Profesional",
-    price: "$4,500",
-    description: "Para financieras que necesitan control y crecimiento.",
-    users: "Hasta 10 usuarios",
-    features: ["Todo lo del plan Básico", "WhatsApp: chats, avisos y recibos", "Mapa GPS", "Reportes avanzados", "CRM, scoring y comisiones"],
-    highlight: true,
-  },
-  {
-    name: "Enterprise",
-    price: "A cotizar",
-    description: "Para grupos con varias empresas y operación avanzada.",
-    users: "Hasta 20 usuarios",
-    features: ["Empresas ilimitadas", "Cobros con Stripe", "Auditoría completa", "Permisos granulares", "Soporte prioritario"],
-    highlight: false,
   },
 ];
 
@@ -544,22 +519,31 @@ export default function LandingPage() {
             </Reveal>
 
             <div className="landing-pricing-grid">
-              {plans.map((plan, index) => (
-                <Reveal className={`landing-plan ${plan.highlight ? "is-highlight" : ""}`} delay={index * 80} key={plan.name}>
-                  {plan.highlight && <div className="landing-popular"><Sparkles /> Más elegido</div>}
-                  <span className="landing-plan-name">{plan.name}</span>
-                  <p>{plan.description}</p>
-                  <div className="landing-plan-price"><strong>{plan.price}</strong>{plan.price !== "A cotizar" && <span>/mes</span>}</div>
-                  <div className="landing-plan-users">{plan.users}</div>
-                  <div className="landing-plan-features">
-                    {plan.features.map((feature) => <span key={feature}><i><Check /></i>{feature}</span>)}
-                  </div>
-                  <Link to={plan.name === "Enterprise" ? "/#contacto" : "/registro"}>
-                    <Button className={`landing-plan-button ${plan.highlight ? "is-primary" : ""}`}>{plan.name === "Enterprise" ? "Hablar con ventas" : "Probar 7 días"}<ArrowRight /></Button>
-                  </Link>
-                </Reveal>
-              ))}
+              {PLANES.map((plan, index) => {
+                const estrella = plan.nombre === PLAN_ESTRELLA;
+                return (
+                  <Reveal className={`landing-plan ${estrella ? "is-highlight" : ""}`} delay={index * 80} key={plan.nombre}>
+                    {estrella && <div className="landing-popular"><Sparkles /> El que más te conviene</div>}
+                    <span className="landing-plan-name">{plan.nombre}</span>
+                    <p>{plan.lema}</p>
+                    <div className="landing-plan-price"><strong>${plan.precio.toLocaleString("es-MX")}</strong><span>/mes</span></div>
+                    <div className="landing-plan-users">{plan.usuarios} usuarios incluidos</div>
+                    <div className="landing-plan-features">
+                      {plan.mas && <b>{plan.mas}</b>}
+                      {plan.trae.map((t) => <span key={t}><i><Check /></i>{t}</span>)}
+                    </div>
+                    <Link to="/registro">
+                      <Button className={`landing-plan-button ${estrella ? "is-primary" : ""}`}>Probar 7 días<ArrowRight /></Button>
+                    </Link>
+                  </Reveal>
+                );
+              })}
             </div>
+            <Reveal className="landing-extra">
+              <span className="landing-extra-icon"><UserPlus /></span>
+              <div><strong>Usuario extra</strong><small>Cobrador o administrador, al mismo precio en cualquier plan.</small></div>
+              <div className="landing-extra-price"><b>+ ${USUARIO_EXTRA}</b><span>/mes</span></div>
+            </Reveal>
             <Reveal className="landing-extra">
               <span className="landing-extra-icon"><Bot /></span>
               <div><strong>Agente de IA para WhatsApp</strong><small>Se agrega a tu plan. Incluye 500 respuestas al mes.</small></div>

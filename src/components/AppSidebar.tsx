@@ -3,6 +3,9 @@ import { useEffect, useMemo } from "react";
 import { Logo } from "@/components/shared/Logo";
 import { MARCA } from "@/config/marca";
 import { seVeAqui } from "@/lib/puente";
+import { usePlan } from "@/hooks/usePlan";
+import { funcionDeRuta } from "@/lib/planes";
+import { CandadoPlan } from "@/components/FuncionDelPlan";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -166,6 +169,7 @@ export function AppSidebar() {
   const userEmail = useAuthStore((s) => s.user?.email);
   const superAdmin = isSuperAdmin(userEmail);
   const verMensajes = useVerMensajes();
+  const { incluye } = usePlan();
 
   const visibleModules = useMemo(() => modules
     .map((mod) => ({
@@ -173,6 +177,9 @@ export function AppSidebar() {
       items: (loading || permLoading) ? [] : mod.items.filter((item) => {
         if ((item.superAdminOnly && !superAdmin) || !seVeAqui(item.url)) return false;
         if (item.url === "/mensajes" && !verMensajes) return false;
+        // Lo que su plan no trae solo se le enseña, con candado, a quien puede contratarlo.
+        const f = funcionDeRuta(item.url);
+        if (f && role !== "admin" && !incluye(f)) return false;
         const roleAccess = item.roles.includes(role);
         const permissionAccess = item.permModule ? isAllowed(role, item.permModule, "ver") : false;
         if (!roleAccess && !permissionAccess) return false;
@@ -183,7 +190,7 @@ export function AppSidebar() {
       }),
     }))
     .filter((mod) => mod.items.length > 0),
-    [loading, permLoading, role, superAdmin, isAllowed, verMensajes]
+    [loading, permLoading, role, superAdmin, isAllowed, verMensajes, incluye]
   );
 
   return (
@@ -250,7 +257,7 @@ export function AppSidebar() {
                       >
                         <NavLink to={item.url} end={item.url === "/"}>
                           <item.icon className="h-4 w-4" />
-                          {!collapsed && <span className="text-[14px]">{item.title}</span>}
+                          {!collapsed && <><span className="text-[14px]">{item.title}</span><CandadoPlan ruta={item.url} /></>}
                         </NavLink>
                       </SidebarMenuButton>
                     </SidebarMenuItem>

@@ -34,7 +34,7 @@ async function motivo(error: Error) {
 interface Plan { id: string; nombre: string; precio_base_mes: number; usuarios_incluidos: number | null }
 const clavePlan = (nombre: string) => nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const PLAN_ICONO: Record<string, React.ReactNode> = {
-  basico: <Shield className="h-3.5 w-3.5" />, profesional: <Users className="h-3.5 w-3.5" />, enterprise: <Crown className="h-3.5 w-3.5" />,
+  basico: <Shield className="h-3.5 w-3.5" />, profesional: <Users className="h-3.5 w-3.5" />, enterprise: <Crown className="h-3.5 w-3.5" />, total: <Crown className="h-3.5 w-3.5" />,
 };
 
 const LADA_FLAGS: Record<string, string> = {
@@ -487,7 +487,7 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
                     {planes.map((x) => (
                       <SelectItem key={x.id} value={x.id}>
                         <span className="flex items-center gap-2">
-                          {PLAN_ICONO[clavePlan(x.nombre)]} {x.nombre} · {x.precio_base_mes ? `${$$(x.precio_base_mes)}/mes` : "A cotizar"} (hasta {x.usuarios_incluidos} usuarios)
+                          {PLAN_ICONO[clavePlan(x.nombre)]} {x.nombre} · {$$(x.precio_base_mes)}/mes ({x.usuarios_incluidos} usuarios)
                         </span>
                       </SelectItem>
                     ))}

@@ -105,9 +105,21 @@ async function validarRutas(supabase: SupabaseClient, rutas: unknown, empresaId:
   return ids;
 }
 
+/** El plan cuenta usuarios activos: quien ya no trabaja ahí no ocupa lugar. */
+async function exigirLugar(supabase: SupabaseClient, empresaId: string) {
+  const [{ data: empresa, error }, { count, error: e2 }] = await Promise.all([
+    supabase.from("empresas").select("max_usuarios").eq("id", empresaId).maybeSingle(),
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("empresa_id", empresaId).eq("activo", true),
+  ]);
+  if (error || e2) throw error || e2;
+  if (!empresa) return;
+  const max = empresa.max_usuarios || 3;
+  if (max < 999 && (count ?? 0) >= max) throw new AppError(`Tu plan incluye ${max} usuarios y ya los tienes activos. Agrega otro en Mi Suscripción.`);
+}
+
 async function getTarget(supabase: SupabaseClient, userId: string) {
   if (!userId) throw new AppError("Falta user_id");
-  const { data: profile, error } = await supabase.from("profiles").select("id, empresa_id").eq("id", userId).maybeSingle();
+  const { data: profile, error } = await supabase.from("profiles").select("id, empresa_id, activo").eq("id", userId).maybeSingle();
   if (error) throw error;
   if (!profile) throw new AppError("Usuario no encontrado", 404);
   const { data: authUser } = await supabase.auth.admin.getUserById(userId);
@@ -158,7 +170,7 @@ Deno.serve(withCors(async (req) => {
       // Check user limit for this empresa
       const { data: empresa } = await supabase
         .from("empresas")
-        .select("max_usuarios, activa, plan, nombre")
+        .select("activa, nombre")
         .eq("id", targetEmpresaId)
         .maybeSingle();
 
@@ -168,24 +180,7 @@ Deno.serve(withCors(async (req) => {
         throw new AppError(`La empresa "${empresa.nombre}" está inactiva. No se pueden crear usuarios.`);
       }
 
-      if (empresa) {
-        const { count } = await supabase
-          .from("profiles")
-          .select("id", { count: "exact", head: true })
-          .eq("empresa_id", targetEmpresaId);
-
-        const currentCount = count || 0;
-        const maxUsers = empresa.max_usuarios || 3;
-
-        if (currentCount >= maxUsers && maxUsers < 999) {
-          const planLabel = empresa.plan === "basico" ? "Básico (3 usuarios)" 
-            : empresa.plan === "profesional" ? "Profesional (10 usuarios)" 
-            : "Enterprise";
-          throw new AppError(
-            `Límite de usuarios alcanzado. El plan ${planLabel} permite máximo ${maxUsers} usuarios. Actualmente tiene ${currentCount}. Contacte al administrador para actualizar el plan.`
-          );
-        }
-      }
+      if (activo !== false) await exigirLugar(supabase, targetEmpresaId);
 
       const { data: authData, error: authError } = await supabase.auth.admin.createUser({
         email, password, email_confirm: true,
@@ -259,6 +254,9 @@ Deno.serve(withCors(async (req) => {
       const rutasValidas = dbRole === "supervisor" && targetEmpresaId
         ? await validarRutas(supabase, rutas_asignadas, targetEmpresaId)
         : [];
+
+      // Reactivar o mover a otra empresa ocupa un lugar del plan.
+      if (activo !== false && targetEmpresaId && (target.profile.activo === false || target.profile.empresa_id !== targetEmpresaId)) await exigirLugar(supabase, targetEmpresaId);
 
       const { error: profileError } = await supabase.from("profiles").update({
         nombre_completo,
