@@ -192,6 +192,9 @@ serve(withCors(async (req) => {
         plan_nombre: suscripcion.planes?.nombre || (estado === "trial" || estado === "trial_expirado" ? "Prueba Gratuita" : suscripcion.plan_id ? "Plan seleccionado" : "Manual"),
         plan_id: suscripcion.plan_id,
         num_usuarios: suscripcion.num_usuarios,
+        precio_usuario_extra: suscripcion.precio_usuario_extra,
+        // null = todas. La prueba gratis lo enseña todo.
+        funciones: suscripcion.estado === "trial" ? null : suscripcion.planes?.funciones ?? null,
         precio_base: suscripcion.precio_base,
         fecha_vencimiento: suscripcion.fecha_vencimiento,
         fecha_proximo_cobro: suscripcion.fecha_proximo_cobro,
@@ -277,6 +280,8 @@ serve(withCors(async (req) => {
       plan_nombre: suscripcion.planes?.nombre || "—",
       plan_id: suscripcion.plan_id,
       num_usuarios: suscripcion.num_usuarios,
+      precio_usuario_extra: suscripcion.precio_usuario_extra,
+      funciones: suscripcion.planes?.funciones ?? null,
       precio_base: suscripcion.precio_base,
       periodicidad: suscripcion.periodicidad,
       fecha_proximo_cobro: suscripcion.fecha_proximo_cobro,

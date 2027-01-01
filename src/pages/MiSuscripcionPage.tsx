@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { llamarFuncion } from "@/lib/funciones";
+import { PLANES, PLAN_ESTRELLA } from "@/lib/planes";
 import { useAccesoApp } from "@/hooks/useAccesoApp";
 import { useAuthStore } from "@/stores/authStore";
 import { useEmpresa } from "@/contexts/EmpresaContext";
@@ -37,33 +39,6 @@ const ESTADO_BADGE: Record<string, { label: string; variant: "default" | "second
   sin_empresa: { label: "Sin empresa", variant: "secondary", color: "text-muted-foreground" },
 };
 
-const PLAN_FEATURES: Record<string, string[]> = {
-  "Básico": [
-    "Hasta 3 usuarios",
-    "Gestión de préstamos",
-    "Cobranza diaria",
-    "Reportes básicos",
-    "Capacitación por videos",
-  ],
-  "Profesional": [
-    "Hasta 10 usuarios",
-    "Todo de Básico +",
-    "Reportes avanzados",
-    "WhatsApp automático",
-    "GPS y mapas",
-    "1 hora de capacitación",
-  ],
-  "Enterprise": [
-    "Hasta 20 usuarios",
-    "Todo de Profesional +",
-    "Stripe Connect",
-    "Auditoría completa",
-    "CRM cobranza",
-    "Soporte prioritario",
-    "3 horas de capacitación",
-  ],
-};
-
 type Plan = {
   id: string;
   nombre: string;
@@ -73,6 +48,7 @@ type Plan = {
   descripcion: string;
   stripe_product_id: string;
   stripe_price_id: string;
+  activo: boolean;
 };
 
 export default function MiSuscripcionPage() {
@@ -126,18 +102,24 @@ export default function MiSuscripcionPage() {
     } catch { /* silent */ }
   };
 
-  const { data: planes = [] } = useQuery({
+  const { data: todos } = useQuery({
     queryKey: ["planes-disponibles"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("planes")
         .select("*")
-        .eq("activo", true)
         .order("precio_base_mes");
       if (error) throw error;
       return data as Plan[];
     },
   });
+
+  // Los que se venden y el suyo, aunque ya no se venda y con el precio que tiene.
+  const planes = useMemo(() => (todos ?? []).filter((p) => p.activo || (subData?.subscribed && p.id === subData.plan_id)).map((p) => p.id === subData?.plan_id && Number(subData.precio_base) > 0 ? {
+    ...p,
+    precio_base_mes: Math.min(Number(subData.precio_base), p.precio_base_mes || Infinity),
+    precio_usuario_extra: Math.min(Number(subData.precio_usuario_extra ?? Infinity), p.precio_usuario_extra),
+  } : p), [todos, subData]);
 
   const empresaId = subData?.empresa_id || storeEmpresaId;
 
@@ -188,15 +170,13 @@ export default function MiSuscripcionPage() {
   const handleCheckout = async (planId: string, usuarios?: number) => {
     setCheckoutLoading(planId);
     try {
-      const { data, error } = await supabase.functions.invoke("create-checkout", {
-        body: { plan_id: planId, num_usuarios: usuarios || numUsuarios },
-      });
-      if (error) throw error;
-      if (data?.url) {
-        abrirEnlace(data.url);
-      } else {
-        throw new Error("No checkout URL returned");
-      }
+      const r = await llamarFuncion<{ url?: string; cambiado?: boolean }>("create-checkout", { plan_id: planId, num_usuarios: usuarios || numUsuarios });
+      if (r.cambiado) {
+        await refetch();
+        void queryClient.invalidateQueries({ queryKey: ["mis-facturas"] });
+        toast.success("Listo, tu plan ya cambió");
+      } else if (r.url) abrirEnlace(r.url);
+      setChangeOpen(false);
     } catch (err) {
       toast.error(errorMessage(err) || "Error al crear sesión de pago");
     } finally {
@@ -222,24 +202,13 @@ export default function MiSuscripcionPage() {
   const estadoKey = subData?.estado || estado || "sin_suscripcion";
   const estadoBadge = ESTADO_BADGE[estadoKey] || ESTADO_BADGE.sin_suscripcion;
   const hasActiveSub = subscribed || (subData?.subscribed ?? false);
+  const cambiaEnStripe = hasActiveSub && !subData?.es_manual && estadoKey === "activa";
   const isPendientePago = estadoKey === "pendiente_pago";
 
   const planIcons: Record<string, React.ReactNode> = {
     "Básico": <Shield className="h-5 w-5" />,
     "Profesional": <Users className="h-5 w-5" />,
-    "Enterprise": <Crown className="h-5 w-5" />,
-  };
-
-  const planColorsCard: Record<string, string> = {
-    "Básico": "border-border",
-    "Profesional": "border-primary shadow-md shadow-primary/10",
-    "Enterprise": "border-amber-400/60 shadow-md shadow-amber-400/10",
-  };
-
-  const planColorsBg: Record<string, string> = {
-    "Básico": "bg-secondary",
-    "Profesional": "bg-primary/5",
-    "Enterprise": "bg-amber-50 dark:bg-amber-950/20",
+    "Total": <Crown className="h-5 w-5" />,
   };
 
   // Current plan object
@@ -261,6 +230,7 @@ export default function MiSuscripcionPage() {
 
   // Cost calculation for change plan dialog
   const selectedPlan = planes.find((p) => p.id === selectedPlanId);
+  const minimo = Math.max(selectedPlan?.usuarios_incluidos || 1, activeUsersCount);
   const costCalc = useMemo(() => {
     if (!selectedPlan) return null;
     return calcularCostoMensual(
@@ -432,7 +402,7 @@ export default function MiSuscripcionPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <KpiCell
                 label="Costo mensual"
-                value={$$(subData.precio_base || 0)}
+                value={$$(currentPlan ? currentCost : subData.precio_base || 0)}
                 icon={<CreditCard className="h-3.5 w-3.5" />}
               />
               <KpiCell
@@ -516,15 +486,15 @@ export default function MiSuscripcionPage() {
           {showCurrentPlan ? "Planes disponibles" : "Elige tu plan"}
         </h2>
         <p className="text-muted-foreground text-sm mt-1 max-w-md mx-auto">
-          Selecciona el plan que mejor se adapte a tu negocio. Todos incluyen prueba gratuita de 7 días.
+          Selecciona el plan que mejor se adapte a tu negocio. El usuario extra, cobrador o administrador, cuesta lo mismo en cualquier plan.
         </p>
       </div>
 
       <div className="grid md:grid-cols-3 gap-5">
         {planes.map((plan) => {
-          const isPro = plan.nombre === "Profesional";
+          const estrella = plan.activo && plan.nombre === PLAN_ESTRELLA;
+          const textos = plan.activo ? PLANES.find((p) => p.nombre === plan.nombre) : null;
           const isCurrent = showCurrentPlan && plan.id === subData?.plan_id;
-          const features = PLAN_FEATURES[plan.nombre] || [];
 
           return (
             <Card
@@ -533,50 +503,45 @@ export default function MiSuscripcionPage() {
                 "relative flex flex-col",
                 isCurrent
                   ? "border-primary/50 bg-primary/[0.02] ring-2 ring-primary/20"
-                  : planColorsCard[plan.nombre] || "border-border"
+                  : estrella ? "border-primary shadow-md shadow-primary/10" : "border-border"
               )}
             >
               {isCurrent && (
-                <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground">
+                <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap bg-primary text-primary-foreground">
                   Tu plan actual
                 </Badge>
               )}
-              {!isCurrent && isPro && (
-                <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground">
-                  Más popular
+              {!isCurrent && estrella && (
+                <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap bg-primary text-primary-foreground">
+                  El que más te conviene
                 </Badge>
               )}
 
               <CardHeader className="text-center pb-2">
                 <div className={cn(
                   "h-10 w-10 rounded-lg flex items-center justify-center mx-auto mb-1",
-                  planColorsBg[plan.nombre] || "bg-secondary"
+                  estrella ? "bg-primary/10 text-primary" : "bg-secondary"
                 )}>
                   {planIcons[plan.nombre] || <Zap className="h-5 w-5" />}
                 </div>
                 <CardTitle className="text-lg">{plan.nombre}</CardTitle>
-                <CardDescription className="text-xs">{plan.descripcion}</CardDescription>
+                <CardDescription className="text-xs">{textos?.lema ?? plan.descripcion}</CardDescription>
                 <div className="pt-3">
-                  {plan.precio_base_mes > 0 ? (
-                    <>
-                      <span className="kpi-num text-3xl font-extrabold">{$$(plan.precio_base_mes)}</span>
-                      <span className="text-muted-foreground text-sm">/mes</span>
-                    </>
-                  ) : (
-                    <span className="text-3xl font-extrabold">A cotizar</span>
-                  )}
+                  <span className="kpi-num text-3xl font-extrabold">{$$(plan.precio_base_mes)}</span>
+                  <span className="text-muted-foreground text-sm">/mes</span>
                 </div>
                 <p className="text-xs text-primary font-semibold mt-1">
-                  Hasta {plan.usuarios_incluidos} usuarios incluidos
+                  {plan.usuarios_incluidos} usuarios incluidos
                 </p>
                 <p className="text-[11px] text-muted-foreground">
-                  +{$$(plan.precio_usuario_extra)}/usuario extra
+                  +{$$(plan.precio_usuario_extra)} por usuario extra
                 </p>
               </CardHeader>
 
               <CardContent className="flex-1 flex flex-col pt-0 gap-4">
                 <ul className="space-y-2 flex-1">
-                  {features.map((f, i) => (
+                  {textos?.mas && <li className="text-[13px] font-semibold">{textos.mas}</li>}
+                  {(textos?.trae ?? ["Todas las funciones", "Conservas tu precio mientras no cambies de plan"]).map((f, i) => (
                     <li key={i} className="flex items-start gap-2 text-[13px]">
                       <Check className="h-3.5 w-3.5 text-primary mt-0.5 shrink-0" />
                       <span>{f}</span>
@@ -600,17 +565,14 @@ export default function MiSuscripcionPage() {
                 ) : (
                   <Button
                     className="w-full"
-                    variant={isPro ? "default" : "outline"}
+                    variant={estrella ? "default" : "outline"}
                     onClick={() => {
                       setSelectedPlanId(plan.id);
-                      setNumUsuarios(plan.usuarios_incluidos);
+                      setNumUsuarios(Math.max(plan.usuarios_incluidos, activeUsersCount));
                       setChangeOpen(true);
                     }}
                   >
-                    {showCurrentPlan
-                      ? (plan.precio_base_mes > (subData?.precio_base || 0) ? "Upgrade" : "Cambiar")
-                      : "Contratar"
-                    }
+                    {showCurrentPlan && estadoKey !== "trial" ? "Cambiar a este" : "Contratar"}
                     <ArrowRight className="h-4 w-4 ml-1" />
                   </Button>
                 )}
@@ -728,9 +690,7 @@ export default function MiSuscripcionPage() {
               <Select value={selectedPlanId} onValueChange={(v) => {
                 setSelectedPlanId(v);
                 const p = planes.find((pl) => pl.id === v);
-                if (p && numUsuarios < p.usuarios_incluidos) {
-                  setNumUsuarios(p.usuarios_incluidos);
-                }
+                if (p) setNumUsuarios(Math.max(p.usuarios_incluidos, v === subData?.plan_id ? subData.num_usuarios || 1 : activeUsersCount));
               }}>
                 <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -751,8 +711,8 @@ export default function MiSuscripcionPage() {
                   variant="outline"
                   size="icon"
                   className="h-9 w-9"
-                  disabled={!selectedPlan || numUsuarios <= (selectedPlan?.usuarios_incluidos || 1)}
-                  onClick={() => setNumUsuarios(Math.max(selectedPlan?.usuarios_incluidos || 1, numUsuarios - 1))}
+                  disabled={!selectedPlan || numUsuarios <= minimo}
+                  onClick={() => setNumUsuarios(Math.max(minimo, numUsuarios - 1))}
                 >
                   <Minus className="h-4 w-4" />
                 </Button>
@@ -816,6 +776,17 @@ export default function MiSuscripcionPage() {
                   </>
                 )}
 
+                {cambiaEnStripe && costCalc.total !== currentCost && (
+                  <p className="text-xs text-muted-foreground">
+                    {costCalc.total > currentCost
+                      ? "Hoy se cobra a tu tarjeta solo la diferencia de los días que faltan. Después, el precio completo cada mes."
+                      : "Lo que pagaste de más este mes se descuenta de tu siguiente cobro."}
+                  </p>
+                )}
+                {currentPlan && !currentPlan.activo && selectedPlan.id !== currentPlan.id && (
+                  <p className="text-xs font-medium text-amber-700 dark:text-amber-400">Tu plan actual ya no se vende. Si cambias, no podrás volver a tu precio.</p>
+                )}
+
                 {/* Difference vs current */}
                 {hasActiveSub && currentCost > 0 && (
                   <div className={cn(
@@ -842,17 +813,12 @@ export default function MiSuscripcionPage() {
               onClick={async () => {
                 if (hasActiveSub) {
                   // Existing subscriber → Stripe checkout for plan change
-                  handleCheckout(selectedPlanId, numUsuarios);
-                  setChangeOpen(false);
+                  void handleCheckout(selectedPlanId, numUsuarios);
                 } else {
                   // New subscriber → select-plan generates invoice, then redirect to Stripe
                   setSelectPlanLoading(true);
                   try {
-                    const { data, error } = await supabase.functions.invoke("select-plan", {
-                      body: { plan_id: selectedPlanId, num_usuarios: numUsuarios },
-                    });
-                    if (error) throw error;
-                    if (data?.error) throw new Error(data.error);
+                    const data = await llamarFuncion<{ factura: { total: number } }>("select-plan", { plan_id: selectedPlanId, num_usuarios: numUsuarios });
                     toast.success(
                       `Factura por ${$$(data.factura.total)} generada. Redirigiendo a pago...`,
                       { duration: 4000 }
@@ -863,13 +829,8 @@ export default function MiSuscripcionPage() {
                     setChangeOpen(false);
 
                     // Now redirect to Stripe checkout
-                    const { data: checkoutData, error: checkoutErr } = await supabase.functions.invoke("create-checkout", {
-                      body: { plan_id: selectedPlanId, num_usuarios: numUsuarios },
-                    });
-                    if (checkoutErr) throw checkoutErr;
-                    if (checkoutData?.url) {
-                      abrirEnlace(checkoutData.url);
-                    }
+                    const pago = await llamarFuncion<{ url?: string }>("create-checkout", { plan_id: selectedPlanId, num_usuarios: numUsuarios });
+                    if (pago.url) abrirEnlace(pago.url);
                   } catch (err) {
                     toast.error(errorMessage(err) || "Error al seleccionar plan");
                   } finally {
@@ -880,15 +841,15 @@ export default function MiSuscripcionPage() {
               disabled={!selectedPlanId || selectPlanLoading || checkoutLoading !== null}
               className="gap-2"
             >
-              {selectPlanLoading ? (
+              {selectPlanLoading || checkoutLoading ? (
                 <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary-foreground" />
               ) : (
                 <Receipt className="h-4 w-4" />
               )}
-              {selectPlanLoading
+              {selectPlanLoading || checkoutLoading
                 ? "Procesando..."
                 : hasActiveSub
-                  ? "Cambiar y pagar"
+                  ? cambiaEnStripe ? "Cambiar plan" : "Ir a pagar"
                   : "Generar factura y pagar"
               }
             </Button>

@@ -1,6 +1,7 @@
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import { lazy, Suspense } from "react";
 import { Navigate } from "react-router-dom";
+import { usePlan } from "@/hooks/usePlan";
 import { usePermisosRead, type PermisoModule } from "@/hooks/usePermisos";
 
 const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
@@ -8,6 +9,7 @@ const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
 export default function HomeRouter() {
   const { role, loading } = useCurrentUserRole();
   const { isAllowed, isLoading: permLoading } = usePermisosRead();
+  const { incluye } = usePlan();
   if (loading || permLoading) {
     return (
       <div className="flex items-center justify-center p-12">
@@ -17,7 +19,7 @@ export default function HomeRouter() {
   }
   if (role === "admin") return <Suspense fallback={null}><DashboardPage /></Suspense>;
 
-  if (role === "supervisor") return <Navigate to="/supervision" replace />;
+  if (role === "supervisor") return <Navigate to={incluye("supervision") ? "/supervision" : "/cobranza"} replace />;
 
   // Cobradores: encuentra la primera vista a la que tienen acceso
   const candidates: { module: PermisoModule; path: string }[] = [

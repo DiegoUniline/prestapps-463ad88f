@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { BadgeCheck, Loader2, MessageCircle, Plus, QrCode, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useEmpresa } from "@/contexts/EmpresaContext";
+import { usePlan } from "@/hooks/usePlan";
+import { puente } from "@/lib/puente";
 import { supabase } from "@/integrations/supabase/client";
 import { llamarFuncion } from "@/lib/funciones";
 import { pedirWa, telefonoBonito, waDb } from "@/lib/mensajes";
@@ -103,6 +105,8 @@ export function NumerosCard({ conIa }: { conIa: boolean }) {
     mutate({ action: "sincronizar" });
     setParams((p) => { p.delete("hades"); p.delete("conexion_id"); return p; }, { replace: true });
   }, [params, setParams, mutate]);
+  const { incluye } = usePlan();
+  const lleno = !incluye("numeros") && !!numeros?.some((n) => n.estado !== "desconectado");
   const ocupado = conexion.isPending || guardar.isPending || quitarQr.isPending;
 
   return (
@@ -115,9 +119,10 @@ export function NumerosCard({ conIa }: { conIa: boolean }) {
         {isLoading ? <Skeleton className="h-32 w-full" /> : isError ? <p className="text-sm">No se pudieron cargar los números. <Button variant="link" className="px-1" onClick={() => refetch()}>Reintentar</Button></p>
           : !!numeros?.length && <ul className="space-y-3">{numeros.map((n) => <Numero key={n.id} n={n} salud={salud?.[n.id]} personas={personas} conIa={conIa} ocupado={ocupado} guardar={guardar.mutate} conectar={() => (n.proveedor === "qr" ? setQr({ id: n.id, numero: n.numero }) : mutate({ action: "enlace" }))} desconectar={() => (n.proveedor === "qr" ? quitarQr.mutate(n.id) : mutate({ action: "desconectar", numero_id: n.id }))} />)}</ul>}
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setPregunta(true)} disabled={ocupado}>{conexion.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}{numeros?.length ? "Agregar número" : "Conectar WhatsApp"}</Button>
+          {!lleno && <Button onClick={() => setPregunta(true)} disabled={ocupado}>{conexion.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}{numeros?.length ? "Agregar número" : "Conectar WhatsApp"}</Button>}
           {numeros?.some((n) => n.proveedor === "oficial") && <Button variant="outline" onClick={() => mutate({ action: "sincronizar" })} disabled={ocupado}><RefreshCw className="mr-2 h-4 w-4" />Actualizar estado</Button>}
         </div>
+        {lleno && !puente() && <p className="text-sm text-muted-foreground">Tu plan incluye un número. Con el plan Total cada cobrador tiene el suyo. <Link to="/mi-suscripcion" className="font-semibold text-primary">Ver planes</Link></p>}
         {pregunta && (
           <Dialog open onOpenChange={setPregunta}>
             <DialogContent className="max-w-lg">

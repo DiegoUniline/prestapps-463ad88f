@@ -27,8 +27,6 @@ const logStep = (step: string, details?: unknown) => {
   console.log(`[ADMIN-CREATE-SUB] ${step}${d}`);
 };
 
-const SUPER_ADMIN_EMAIL = (Deno.env.get("SUPER_ADMIN_EMAIL") || "diego.leon@uniline.mx").trim().toLowerCase();
-
 serve(withCors(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -50,7 +48,8 @@ serve(withCors(async (req) => {
     const { data: userData, error: userError } = await supabaseClient.auth.getUser(token);
     if (userError) throw new Error(`Auth error: ${userError.message}`);
     const user = userData.user;
-    if (!user?.email || user.email.toLowerCase() !== SUPER_ADMIN_EMAIL) throw new Error("Not authorized - superadmin only");
+    const { data: esSuper, error: superError } = await supabaseClient.rpc("es_correo_super_admin", { p_correo: user?.email ?? "" });
+    if (superError || esSuper !== true) throw new Error("Not authorized - superadmin only");
 
     const body = await req.json();
     const {
@@ -86,6 +85,14 @@ serve(withCors(async (req) => {
           precioBase = plan.precio_base_mes;
           precioExtra = plan.precio_usuario_extra;
           usuariosIncluidos = plan.usuarios_incluidos || 1;
+        }
+        // Editar sin cambiar de plan conserva el precio que ya tenía.
+        if (action === "update") {
+          const { data: previa } = await supabaseClient.from("suscripciones").select("precio_base, precio_usuario_extra").eq("empresa_id", empresa_id).eq("plan_id", plan_id).maybeSingle();
+          if (Number(previa?.precio_base) > 0) {
+            precioBase = Number(previa!.precio_base);
+            precioExtra = Number(previa!.precio_usuario_extra);
+          }
         }
       }
 

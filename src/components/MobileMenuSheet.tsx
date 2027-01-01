@@ -20,6 +20,9 @@ import { toast } from "sonner";
 import { abrirFaceId } from "@/components/FaceId";
 import { nombreFace, useFaceId } from "@/lib/faceId";
 import { useInstalar } from "@/hooks/useInstalar";
+import { CandadoPlan } from "@/components/FuncionDelPlan";
+import { usePlan } from "@/hooks/usePlan";
+import { funcionDeRuta } from "@/lib/planes";
 import { puente, seVeAqui } from "@/lib/puente";
 import { aplicarActualizacion, buscarActualizacion } from "@/lib/pwa";
 
@@ -121,6 +124,8 @@ export function MobileMenuSheet({ role }: { role: string }) {
   const face = useFaceId((s) => s.admite);
 
   const verMensajes = useVerMensajes();
+  const { incluye } = usePlan();
+  const abierta = (ruta: string) => { const f = funcionDeRuta(ruta); return !f || role === "admin" || incluye(f); };
   const superAdmin = isSuperAdmin(useAuthStore((s) => s.user?.email));
 
   const isActive = (path: string) =>
@@ -129,7 +134,7 @@ export function MobileMenuSheet({ role }: { role: string }) {
   const visibleSections = allMenuItems
     .map((s) => ({
       ...s,
-      items: s.items.filter((i) => i.roles.includes(role) && seVeAqui(i.url) && (!i.superAdminOnly || superAdmin) && (i.url !== "/mensajes" || verMensajes)),
+      items: s.items.filter((i) => i.roles.includes(role) && abierta(i.url) && seVeAqui(i.url) && (!i.superAdminOnly || superAdmin) && (i.url !== "/mensajes" || verMensajes)),
     }))
     .filter((s) => s.items.length > 0);
 
@@ -166,6 +171,7 @@ export function MobileMenuSheet({ role }: { role: string }) {
                     >
                       <item.icon className="h-4 w-4 shrink-0" />
                       <span>{item.title}</span>
+                      <CandadoPlan ruta={item.url} />
                     </button>
                   ))}
                 </div>

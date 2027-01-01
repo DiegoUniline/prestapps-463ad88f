@@ -2,6 +2,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useCan } from "@/hooks/usePermisos";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import { CalendarCheck, HandCoins, Home, MapPinned, Receipt, Route, UserCheck, Users, type LucideIcon } from "lucide-react";
+import { usePlan } from "@/hooks/usePlan";
 import { cn } from "@/lib/utils";
 
 type MobileNavItem = {
@@ -20,7 +21,8 @@ export function MobileBottomNav() {
   const canCobranza = useCan("cobranza", "ver");
   const canPagos = useCan("pagos", "ver");
   const canClientes = useCan("clientes", "ver");
-  const canMapa = useCan("mapa_gps", "ver");
+  const { incluye } = usePlan();
+  const canMapa = useCan("mapa_gps", "ver") && incluye("gps");
   const canPromesas = useCan("promesas", "ver");
 
   // Mi Cobranza has its own context-aware navigation.
@@ -37,7 +39,7 @@ export function MobileBottomNav() {
   ];
 
   const fieldItems: MobileNavItem[] = [
-    role === "supervisor" ? { label: "Equipo", path: "/supervision", icon: UserCheck, visible: true } : { label: "Inicio", path: "/dashboard", icon: Home, visible: true },
+    role === "supervisor" ? incluye("supervision") ? { label: "Equipo", path: "/supervision", icon: UserCheck, visible: true } : { label: "Hoy", path: "/cobranza", icon: UserCheck, visible: canCobranza } : { label: "Inicio", path: "/dashboard", icon: Home, visible: true },
     { label: "Ruta", path: "/mi-cobranza?view=ruta", icon: Route, visible: canMiCobranza },
     { label: "Cobrar", path: "/mi-cobranza?view=cobranza", icon: HandCoins, main: true, visible: canMiCobranza },
     role === "supervisor"

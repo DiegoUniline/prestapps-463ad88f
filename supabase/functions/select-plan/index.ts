@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+import { cotizar, PlanError, type SuscripcionActual } from "../_shared/cambioPlan.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
@@ -58,7 +59,7 @@ serve(withCors(async (req) => {
     const empresaId = profile.empresa_id;
     logStep("User authenticated", { userId: user.id, empresaId });
 
-    const { plan_id, num_usuarios = 1 } = await req.json();
+    const { plan_id, num_usuarios: pedidos = 1 } = await req.json();
     if (!plan_id) throw new Error("plan_id is required");
 
     // Get plan
@@ -73,9 +74,16 @@ serve(withCors(async (req) => {
     const now = new Date();
     const today = now.toISOString().split("T")[0];
 
-    // Calculate cost
-    const extraUsers = Math.max(0, num_usuarios - plan.usuarios_incluidos);
-    const subtotal = plan.precio_base_mes + (extraUsers * plan.precio_usuario_extra);
+    const [{ data: esAdmin }, { data: prev }, { count: activos }] = await Promise.all([
+      supabase.from("user_roles").select("user_id").eq("user_id", user.id).eq("role", "admin").limit(1),
+      supabase.from("suscripciones").select("plan_id, estado, num_usuarios, precio_base, precio_usuario_extra, stripe_subscription_id").eq("empresa_id", empresaId).maybeSingle(),
+      supabase.from("profiles").select("id", { count: "exact", head: true }).eq("empresa_id", empresaId).eq("activo", true),
+    ]);
+    if (!esAdmin?.length) throw new PlanError("Solo un administrador puede elegir el plan");
+    const actual = prev as SuscripcionActual | null;
+    if (actual?.estado === "activa") throw new PlanError("Ya tienes un plan activo");
+    if (actual?.estado === "gracia" && actual.stripe_subscription_id) throw new PlanError("Tienes un pago pendiente. Ponte al corriente y después cambia de plan.");
+    const { usuarios: num_usuarios, precioBase, precioExtra, total: subtotal } = cotizar(plan, pedidos, activos ?? 0, actual);
 
     // Calculate proration: from today to end of month
     const diasEnMes = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
@@ -100,8 +108,8 @@ serve(withCors(async (req) => {
       empresa_id: empresaId,
       plan_id: plan_id,
       num_usuarios,
-      precio_base: plan.precio_base_mes,
-      precio_usuario_extra: plan.precio_usuario_extra,
+      precio_base: precioBase,
+      precio_usuario_extra: precioExtra,
       periodicidad: "mensual",
       estado: "pendiente_pago",
       es_manual: true,
@@ -159,7 +167,7 @@ serve(withCors(async (req) => {
         periodo_inicio: periodoInicio,
         periodo_fin: periodoFin,
         num_usuarios,
-        precio_unitario: plan.precio_base_mes,
+        precio_unitario: precioBase,
         subtotal,
         total,
         descuento_porcentaje: 0,

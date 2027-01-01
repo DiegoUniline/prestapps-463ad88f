@@ -47,9 +47,9 @@ export default function EmpresaSubscriptionTab({ empresaId, empresaNombre }: Pro
   const { data: planes = [] } = useQuery({
     queryKey: ["planes-all"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("planes").select("*").eq("activo", true).order("precio_base_mes");
+      const { data, error } = await supabase.from("planes").select("*").order("activo", { ascending: false }).order("precio_base_mes");
       if (error) throw error;
-      return data as Array<{ id: string; nombre: string; precio_base_mes: number; usuarios_incluidos: number; precio_usuario_extra: number }>;
+      return data as Array<{ id: string; nombre: string; precio_base_mes: number; usuarios_incluidos: number; precio_usuario_extra: number; activo: boolean }>;
     },
   });
 
@@ -317,9 +317,9 @@ export default function EmpresaSubscriptionTab({ empresaId, empresaNombre }: Pro
               }}>
                 <SelectTrigger><SelectValue placeholder="Seleccionar plan" /></SelectTrigger>
                 <SelectContent>
-                  {planes.map((p) => (
+                  {planes.filter((p) => p.activo || p.id === suscripcion?.plan_id).map((p) => (
                     <SelectItem key={p.id} value={p.id}>
-                      {p.nombre} — {$$(p.precio_base_mes)}/mes ({p.usuarios_incluidos} usuarios)
+                      {p.nombre} — {$$(p.precio_base_mes)}/mes ({p.usuarios_incluidos} usuarios){!p.activo && " · anterior"}
                     </SelectItem>
                   ))}
                 </SelectContent>

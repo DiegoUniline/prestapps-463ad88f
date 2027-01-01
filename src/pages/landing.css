@@ -315,7 +315,7 @@
 .landing-popular svg { width: 12px; }
 .landing-plan-name { font-size: .85rem; font-weight: 800; }
 .landing-plan > p { max-width: 320px; min-height: 52px; margin: 20px 0 0; color: #7e8189; font-size: .8rem; line-height: 1.6; }
-.landing-plan.is-highlight > p { color: rgba(255,255,255,.42); }
+.landing-plan.is-highlight > p { color: rgba(255,255,255,.72); }
 .landing-plan-price { display: flex; align-items: baseline; gap: 7px; margin-top: 28px; }
 .landing-plan-price strong { font-size: clamp(2.45rem, 3.3vw, 3.45rem); letter-spacing: -.06em; }
 .landing-plan-price span { color: #96989f; font-size: .74rem; }
@@ -323,7 +323,9 @@
 .landing-plan-features { display: grid; gap: 14px; margin: 32px 0; padding-top: 27px; border-top: 1px solid var(--landing-line); }
 .landing-plan.is-highlight .landing-plan-features { border-color: rgba(255,255,255,.09); }
 .landing-plan-features span { display: flex; align-items: center; gap: 10px; color: #555860; font-size: .77rem; }
-.landing-plan.is-highlight .landing-plan-features span { color: rgba(255,255,255,.58); }
+.landing-plan.is-highlight .landing-plan-features span { color: rgba(255,255,255,.82); }
+.landing-plan.is-highlight .landing-plan-users { color: var(--landing-red-bright); }
+.landing-plan-features b { font-size: .77rem; }
 .landing-plan-features i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(237,20,80,.08); color: var(--landing-red); }
 .landing-plan-features svg { width: 12px; }
 .landing-plan > a { margin-top: auto; }
