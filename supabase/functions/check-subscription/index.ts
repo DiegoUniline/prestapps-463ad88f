@@ -101,6 +101,14 @@ serve(withCors(async (req) => {
     const empresaId = profile.empresa_id;
     logStep("Empresa found", { empresaId });
 
+    // Una empresa dada de baja no entra, tenga la suscripción que tenga.
+    const { data: empresa } = await supabaseClient.from("empresas").select("activa").eq("id", empresaId).maybeSingle();
+    if (empresa?.activa === false) {
+      return new Response(JSON.stringify({ subscribed: false, estado: "suspendida", empresa_id: empresaId }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // Check local suscripciones table first (covers manual subscriptions)
     const { data: suscripcion } = await supabaseClient
       .from("suscripciones")

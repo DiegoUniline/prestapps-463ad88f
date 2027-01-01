@@ -34,6 +34,13 @@ interface NavTab {
 
 const allMenuItems: { section: string; items: NavTab[] }[] = [
   {
+    section: "Plataforma",
+    items: [
+      { title: "Administrar empresas", url: "/super-admin", icon: Building2, roles: ["admin"], superAdminOnly: true },
+      { title: "Círculo de Crédito", url: "/sa-buro", icon: Landmark, roles: ["admin"], superAdminOnly: true },
+    ],
+  },
+  {
     section: "Principal",
     items: [
       { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard, roles: ["admin", "supervisor", "cobrador"] },
@@ -88,8 +95,6 @@ const allMenuItems: { section: string; items: NavTab[] }[] = [
   {
     section: "Configuración",
     items: [
-      { title: "Empresas", url: "/empresas", icon: Building2, roles: ["admin"] },
-      { title: "Círculo de Crédito", url: "/super-admin?tab=circulo", icon: Landmark, roles: ["admin"], superAdminOnly: true },
       { title: "Config. Empresa", url: "/configuracion", icon: Cog, roles: ["admin"] },
       { title: "Catálogos", url: "/catalogos", icon: BookOpen, roles: ["admin"] },
       { title: "WhatsApp", url: "/whatsapp", icon: MessageSquare, roles: ["admin"] },
