@@ -59,3 +59,17 @@ REVOKE ALL ON FUNCTION public.trg_wa_numeros_plan() FROM PUBLIC, anon, authentic
 DROP TRIGGER IF EXISTS wa_numeros_plan ON public.wa_numeros;
 CREATE TRIGGER wa_numeros_plan BEFORE INSERT ON public.wa_numeros
   FOR EACH ROW WHEN (NOT NEW.sistema) EXECUTE FUNCTION public.trg_wa_numeros_plan();
+
+-- Para las funciones del servidor: is_super_admin() de un correo que no es el de quien llama.
+CREATE OR REPLACE FUNCTION public.es_correo_super_admin(p_correo text) RETURNS boolean
+LANGUAGE plpgsql SET search_path TO 'public' AS $$
+DECLARE v_antes text := coalesce(current_setting('request.jwt.claims', true), ''); v_si boolean;
+BEGIN
+  IF coalesce(btrim(p_correo), '') = '' THEN RETURN false; END IF;
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('email', lower(btrim(p_correo)))::text, true);
+  v_si := public.is_super_admin();
+  PERFORM set_config('request.jwt.claims', v_antes, true);
+  RETURN coalesce(v_si, false);
+END $$;
+REVOKE ALL ON FUNCTION public.es_correo_super_admin(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.es_correo_super_admin(text) TO service_role;

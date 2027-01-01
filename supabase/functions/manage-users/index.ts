@@ -20,7 +20,12 @@ const withCors = (handler: (req: Request) => Response | Promise<Response>) => as
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 };
 
-const SUPER_ADMIN_EMAIL = (Deno.env.get("SUPER_ADMIN_EMAIL") || "diego.leon@uniline.mx").trim().toLowerCase();
+/** Si falla la consulta se detiene: nunca se da ni se quita el permiso a ciegas. */
+async function esSuperAdmin(db: SupabaseClient, correo: unknown): Promise<boolean> {
+  const { data, error } = await db.rpc("es_correo_super_admin", { p_correo: String(correo || "") });
+  if (error) throw error;
+  return data === true;
+}
 
 type Caller = {
   service: boolean;
@@ -52,7 +57,7 @@ async function getCaller(req: Request, admin: SupabaseClient): Promise<Caller | 
     email,
     empresaId: profile?.empresa_id ?? null,
     roles: (roleRows || []).map((r: { role: string }) => r.role),
-    superAdmin: !!email && email === SUPER_ADMIN_EMAIL,
+    superAdmin: await esSuperAdmin(admin, email),
   };
 }
 
@@ -124,7 +129,7 @@ async function getTarget(supabase: SupabaseClient, userId: string) {
   if (!profile) throw new AppError("Usuario no encontrado", 404);
   const { data: authUser } = await supabase.auth.admin.getUserById(userId);
   const email = String(authUser?.user?.email || "").toLowerCase();
-  return { profile, isSuperAdmin: !!email && email === SUPER_ADMIN_EMAIL };
+  return { profile, isSuperAdmin: await esSuperAdmin(supabase, email) };
 }
 
 Deno.serve(withCors(async (req) => {
@@ -160,7 +165,7 @@ Deno.serve(withCors(async (req) => {
       if (!isSuper && empresa_id && empresa_id !== targetEmpresaId) {
         throw new AppError("No puedes crear usuarios en otra empresa", 403);
       }
-      if (!isSuper && String(email || "").trim().toLowerCase() === SUPER_ADMIN_EMAIL) {
+      if (!isSuper && await esSuperAdmin(supabase, email)) {
         throw new AppError("Correo no permitido", 403);
       }
 

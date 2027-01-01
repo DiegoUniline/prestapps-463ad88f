@@ -47,5 +47,11 @@ SELECT tests.eq((SELECT count(*) FROM public.wa_numeros WHERE empresa_id = tests
 SELECT pg_temp.pone(pg_temp.plan(3), 5, 'activa');
 INSERT INTO public.wa_numeros (empresa_id, conexion_id, proveedor, estado, nombre) VALUES (tests.id('emp_a'), 'P2', 'qr', 'conectando', 'Dos');
 SELECT tests.eq((SELECT count(*) FROM public.wa_numeros WHERE empresa_id = tests.id('emp_a')), 2::bigint, 'el Total admite uno por cobrador');
+-- Super admin por correo
+CREATE OR REPLACE FUNCTION public.is_super_admin() RETURNS boolean LANGUAGE sql STABLE SET search_path = public AS $$ SELECT coalesce(auth.jwt() ->> 'email', '') = 'super@prueba.mx' $$;
+SELECT set_config('request.jwt.claims', '{"email":"otro@prueba.mx"}', true);
+SELECT tests.eq(public.es_correo_super_admin(' Super@prueba.mx ') AND NOT public.es_correo_super_admin('otro@prueba.mx') AND NOT public.es_correo_super_admin(''), true, 'reconoce solo el correo del super admin');
+SELECT tests.eq(current_setting('request.jwt.claims'), '{"email":"otro@prueba.mx"}', 'sin cambiar quién llama');
+SELECT tests.eq(has_function_privilege('authenticated', 'public.es_correo_super_admin(text)', 'EXECUTE'), false, 'y solo el servidor puede preguntarlo');
 SELECT * FROM (SELECT 1) fin;
 ROLLBACK;

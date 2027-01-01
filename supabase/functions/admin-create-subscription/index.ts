@@ -27,8 +27,6 @@ const logStep = (step: string, details?: unknown) => {
   console.log(`[ADMIN-CREATE-SUB] ${step}${d}`);
 };
 
-const SUPER_ADMIN_EMAIL = (Deno.env.get("SUPER_ADMIN_EMAIL") || "diego.leon@uniline.mx").trim().toLowerCase();
-
 serve(withCors(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -50,7 +48,8 @@ serve(withCors(async (req) => {
     const { data: userData, error: userError } = await supabaseClient.auth.getUser(token);
     if (userError) throw new Error(`Auth error: ${userError.message}`);
     const user = userData.user;
-    if (!user?.email || user.email.toLowerCase() !== SUPER_ADMIN_EMAIL) throw new Error("Not authorized - superadmin only");
+    const { data: esSuper, error: superError } = await supabaseClient.rpc("es_correo_super_admin", { p_correo: user?.email ?? "" });
+    if (superError || esSuper !== true) throw new Error("Not authorized - superadmin only");
 
     const body = await req.json();
     const {
