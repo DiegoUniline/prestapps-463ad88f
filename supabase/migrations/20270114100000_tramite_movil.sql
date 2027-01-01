@@ -105,7 +105,7 @@ BEGIN
   s := coalesce(e.moneda_simbolo, '$');
   v_dir := coalesce(nullif(btrim(c.direccion), ''), nullif(concat_ws(', ', nullif(btrim(concat_ws(' ', c.dom_calle, c.dom_numero)), ''), nullif(btrim(c.dom_colonia), ''), nullif(btrim(c.dom_ciudad), ''), nullif(btrim(c.dom_estado), '')), ''), 'el registrado con la empresa');
   v_hoy := to_char(now() AT TIME ZONE 'America/Mexico_City', 'DD/MM/YYYY');
-  SELECT to_char(max(fecha_vencimiento), 'DD/MM/YYYY') INTO v_ult FROM amortizacion WHERE prestamo_id = p.id;
+  SELECT to_char(max(fecha_vencimiento), 'DD/MM/YYYY'), coalesce(p.fecha_primer_pago, min(fecha_vencimiento)) INTO v_ult, p.fecha_primer_pago FROM amortizacion WHERE prestamo_id = p.id;
   v_campos := '{"datos_cliente": true, "datos_prestamo": true, "tabla_amortizacion": true, "clausula_mora": true, "firma_cliente": true, "firma_empresa": true, "notas": true}'::jsonb || coalesce(k.contrato_campos, '{}');
   v_cuota := s || to_char(coalesce(nullif(p.cuota_redondeada, 0), nullif(p.cuota_calculada, 0), (SELECT capital_interes FROM amortizacion WHERE prestamo_id = p.id ORDER BY num_cuota LIMIT 1), 0), 'FM999,999,990.00');
   d := jsonb_build_object(
