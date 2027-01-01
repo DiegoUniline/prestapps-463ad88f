@@ -26,8 +26,6 @@ const withCors = (handler: (req: Request) => Response | Promise<Response>) => as
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 };
 
-const SUPER_ADMIN_EMAIL = "diego.leon@uniline.mx";
-
 serve(withCors(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -49,7 +47,11 @@ serve(withCors(async (req) => {
 
   const token = authHeader.replace("Bearer ", "");
   const { data: userData } = await supabase.auth.getUser(token);
-  if (userData.user?.email !== SUPER_ADMIN_EMAIL) {
+  // Quién es el super admin lo decide la base, con la sesión de quien llama.
+  const { data: esSuper } = userData.user
+    ? await createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: `Bearer ${token}` } } }).rpc("is_super_admin")
+    : { data: false };
+  if (!userData.user || esSuper !== true) {
     return new Response(JSON.stringify({ error: "Not authorized" }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 403,
