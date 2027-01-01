@@ -567,7 +567,7 @@ export default function EmpresasPage({ embedded }: { embedded?: boolean } = {}) 
             <AlertDialogTitle>{cambio?.activa ? "¿Dar de baja a" : "¿Reactivar"} {cambio?.nombre}?</AlertDialogTitle>
             <AlertDialogDescription>
               {cambio?.activa
-                ? "Sus usuarios ya no podrán usar el sistema. No se borra ningún dato y puedes reactivarla cuando quieras. Si paga con tarjeta, cancela también su cobro en Stripe."
+                ? "Sus usuarios ya no podrán usar el sistema y sus WhatsApp automáticos se detienen. No se borra ningún dato y puedes reactivarla cuando quieras. Si paga con tarjeta, cancela también su cobro en Stripe."
                 : "Sus usuarios vuelven a entrar con los mismos datos, según su suscripción."}
             </AlertDialogDescription>
           </AlertDialogHeader>
