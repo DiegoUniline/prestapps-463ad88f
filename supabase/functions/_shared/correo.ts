@@ -1,15 +1,15 @@
-// Correos internos al dueño de la plataforma, por Resend. El destinatario va en el secreto CORREO_PARA.
+// Correos por Resend. Sin destinatario van al dueño de la plataforma (secreto CORREO_PARA).
 const secreto = (n: string) => (Deno.env.get(n) || "").trim();
 
 /** false = faltan secretos. */
 export const hayCorreo = () => !!(secreto("RESEND_API_KEY") && secreto("CORREO_PARA"));
 
 /** Resend no repite el mismo id durante 24 horas. Lanza si no salió. */
-export async function enviarCorreo(id: string, asunto: string, html: string) {
+export async function enviarCorreo(id: string, asunto: string, html: string, para?: string) {
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${secreto("RESEND_API_KEY")}`, "Content-Type": "application/json", "Idempotency-Key": id },
-    body: JSON.stringify({ from: secreto("CORREO_DE") || "FINAMEC <avisos@finamec.com>", to: [secreto("CORREO_PARA")], subject: asunto, html }),
+    body: JSON.stringify({ from: secreto("CORREO_DE") || "FINAMEC <avisos@finamec.com>", to: [para || secreto("CORREO_PARA")], ...(para && { reply_to: "soporte@uniline.mx" }), subject: asunto, html }),
     signal: AbortSignal.timeout(20000),
   });
   const d = await r.json().catch(() => null);

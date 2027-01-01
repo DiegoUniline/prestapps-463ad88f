@@ -1,9 +1,10 @@
-// Manda el correo de cada empresa nueva. Lo despierta la base solo cuando hay pendientes; no recibe ni devuelve datos.
+// Manda los correos de cada empresa nueva: el aviso al dueño de la plataforma y la bienvenida a quien se registró. Lo despierta la base solo cuando hay pendientes; no recibe ni devuelve datos.
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 import { boton, enviarCorreo, escapar, hayCorreo, plantilla } from "../_shared/correo.ts";
+import { bienvenida } from "./bienvenida.ts";
 
 interface Alta {
-  id: string; empresa: string; telefono: string | null; responsable: string | null; correo: string | null; plan: string | null;
+  id: string; tipo: "dueno" | "bienvenida"; empresa: string; telefono: string | null; responsable: string | null; correo: string | null; plan: string | null;
   estado: string | null; vence: string | null; sola: boolean; fecha: string; total: number;
 }
 
@@ -47,9 +48,11 @@ Deno.serve(async () => {
     return Response.json({ error: "No se pudo revisar" }, { status: 500 });
   }
   for (const a of data as Alta[]) {
-    const fallo = await enviarCorreo(`alta-v2-${a.id}`, `Nueva empresa: ${a.empresa.replace(/\s+/g, " ").slice(0, 120)}`, cuerpo(a)).then(() => null, (e) => String(e?.message ?? e));
-    if (fallo) console.error("[aviso-altas]", a.id, fallo);
-    const { error: e2 } = await db.rpc("avisos_alta_resultado", { p_empresa: a.id, p_error: fallo });
+    const envio = a.tipo === "dueno" ? enviarCorreo(`alta-v2-${a.id}`, `Nueva empresa: ${a.empresa.replace(/\s+/g, " ").slice(0, 120)}`, cuerpo(a))
+      : a.correo ? enviarCorreo(`bienvenida-${a.id}`, "Tu cuenta de FINAMEC ya está lista", bienvenida(a), a.correo) : Promise.reject(new Error("Sin correo"));
+    const fallo = await envio.then(() => null, (e) => String(e?.message ?? e));
+    if (fallo) console.error("[aviso-altas]", a.tipo, a.id, fallo);
+    const { error: e2 } = await db.rpc("avisos_alta_resultado", { p_empresa: a.id, p_error: fallo, p_tipo: a.tipo });
     if (e2) console.error("[aviso-altas] resultado:", e2.message);
   }
   return Response.json({ ok: true });
