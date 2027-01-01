@@ -85,12 +85,8 @@ INSERT INTO public.wa_caidas (numero_id, desde, hasta) SELECT id, now() - interv
 SELECT tests.as_user(tests.id('admin_a'));
 SELECT tests.eq((SELECT v->>'pct' FROM jsonb_each(public.wa_salud()) AS x(k, v)), '90.00', 'calcula el tiempo en línea, solo de mi empresa');
 SELECT tests.throws($$SELECT public.wa_qr_evento('QA2', 'cerrado')$$, '42501', NULL, 'nadie finge una desconexión');
-SELECT tests.throws($$SELECT public.wa_numero_sistema(NULL)$$, '42501', NULL, 'ni elige el número de FINAMEC');
 SELECT tests.throws($$SELECT * FROM public.wa_caidas$$, '42501', NULL, 'las caídas no se leen directo');
 SELECT tests.as_postgres();
-SELECT public.wa_numero_sistema((SELECT id FROM viejo));
-SELECT tests.ok((pg_temp.n('QA2')).sistema, 'FINAMEC usa ese número');
-SELECT tests.throws($$SELECT public.wa_numero_sistema((SELECT id FROM public.wa_numeros WHERE conexion_id = 'W1'))$$, 'P0001', NULL, 'solo números por QR');
 
 -- ── Pausar un número no detiene a la empresa ──
 DELETE FROM public.whatsapp_cola;

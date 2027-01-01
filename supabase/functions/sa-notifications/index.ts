@@ -1,5 +1,9 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+import { AVISOS, CODIGO, llenar } from "../_shared/avisos.ts";
+import { hades, hadesConfigurado, HadesError } from "../_shared/hades.ts";
+import { enviarSistema, leerSistema, numeroSistema, perfilSistema, sincronizarSistema } from "../_shared/wa-sistema.ts";
+import { telefonoCanonico } from "../_shared/whatsapp-hades.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
@@ -57,6 +61,7 @@ serve(withCors(async (req) => {
   try {
     if (action === "logs") {
       const SYSTEM_TIPOS = [
+        ...Object.keys(AVISOS),
         "factura_generada", "factura_generada_stripe", "pago_exitoso",
         "recordatorio_gracia", "suscripcion_suspendida",
         "recordatorio_vencimiento", "alerta_pago", "alerta_cobro_fallido", "test_factura",
@@ -69,44 +74,6 @@ serve(withCors(async (req) => {
         .limit(500);
       if (error) throw error;
       return new Response(JSON.stringify(data), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    if (action === "templates") {
-      const { data, error } = await supabase
-        .from("system_notification_templates")
-        .select("*");
-      if (error) throw error;
-      return new Response(JSON.stringify(data), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    if (action === "save-template" && req.method === "POST") {
-      const body = await req.json();
-      const { template_key, message_template } = body;
-
-      const { data: existing } = await supabase
-        .from("system_notification_templates")
-        .select("id")
-        .eq("template_key", template_key)
-        .maybeSingle();
-
-      if (existing) {
-        const { error } = await supabase
-          .from("system_notification_templates")
-          .update({ message_template, updated_at: new Date().toISOString() })
-          .eq("id", existing.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase
-          .from("system_notification_templates")
-          .insert({ template_key, message_template });
-        if (error) throw error;
-      }
-
-      return new Response(JSON.stringify({ success: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -133,60 +100,58 @@ serve(withCors(async (req) => {
       });
     }
 
-    if (action === "system-wa-config") {
-      const { data, error } = await supabase
-        .from("system_notification_templates")
-        .select("message_template")
-        .eq("template_key", "__system_wa_config")
-        .maybeSingle();
-      if (error) throw error;
-      let config = { api_url: "", api_token: "" };
-      try { config = JSON.parse(data?.message_template || "{}"); } catch {}
-      // Números por QR que pueden mandar los avisos y códigos de FINAMEC.
-      const { data: numeros, error: eNum } = await supabase.from("wa_numeros")
-        .select("id, nombre, numero, sistema, estado, empresas(nombre)").eq("proveedor", "qr").neq("estado", "conectando").order("created_at");
-      if (eNum) throw eNum;
-      return new Response(JSON.stringify({ ...config, numeros }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+    const ok = (body: unknown) => new Response(JSON.stringify(body), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+    // ── WhatsApp de FINAMEC (número oficial por Hades) ──
+    if (action === "wa-sistema") {
+      const [cfg, n] = await Promise.all([leerSistema(supabase), numeroSistema(supabase)]);
+      return ok({
+        disponible: hadesConfigurado(), numero: n?.numero ?? null, estado: n?.estado ?? null, avisos_a: cfg.avisos_a, codigo: n?.plantillas[CODIGO] ?? null,
+        avisos: Object.entries(AVISOS).map(([tipo, d]) => ({ tipo, titulo: d.titulo, texto: llenar(d.texto, d.ejemplo), estado: n?.plantillas[d.nombre] ?? null })),
       });
     }
-
-    if (action === "save-system-wa-numero" && req.method === "POST") {
-      const { numero_id } = await req.json();
-      const { error } = await supabase.rpc("wa_numero_sistema", { p_id: numero_id || null });
-      if (error) throw error;
-      return new Response(JSON.stringify({ success: true }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    if (action === "save-system-wa-config" && req.method === "POST") {
-      const body = await req.json();
-      const { api_url, api_token } = body;
-      const configJson = JSON.stringify({ api_url: api_url || "", api_token: api_token || "" });
-
-      const { data: existing } = await supabase
-        .from("system_notification_templates")
-        .select("id")
-        .eq("template_key", "__system_wa_config")
-        .maybeSingle();
-
-      if (existing) {
-        const { error } = await supabase
-          .from("system_notification_templates")
-          .update({ message_template: configJson, updated_at: new Date().toISOString() })
-          .eq("id", existing.id);
+    if (action.startsWith("wa-sistema-") && req.method === "POST") {
+      const body = await req.json().catch(() => ({}));
+      if (action === "wa-sistema-enlace") {
+        const origen = req.headers.get("Origin") || "";
+        if (!/^https?:\/\//.test(origen)) throw new Error("Solicitud inválida");
+        const { data: perfil, error } = await supabase.from("profiles").select("empresa_id").eq("id", userData.user.id).single();
         if (error) throw error;
-      } else {
-        const { error } = await supabase
-          .from("system_notification_templates")
-          .insert({ template_key: "__system_wa_config", message_template: configJson });
-        if (error) throw error;
+        if (!perfil.empresa_id) throw new Error("Tu usuario no tiene empresa asignada");
+        const r = await hades<{ url: string }>("/enlaces", { cuerpo: { perfil_id: await perfilSistema(supabase, perfil.empresa_id), url_retorno: `${origen}/super-admin?tab=whatsapp&hades=listo` } });
+        return ok({ url: r.url });
       }
-
-      return new Response(JSON.stringify({ success: true }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      if (action === "wa-sistema-sincronizar") {
+        await sincronizarSistema(supabase);
+        return ok({ success: true });
+      }
+      if (action === "wa-sistema-avisos") {
+        const tel = telefonoCanonico(String(body.telefono ?? ""));
+        const avisos_a = tel.length === 10 ? `52${tel}` : tel;
+        if (!/^\d{11,15}$/.test(avisos_a)) throw new Error("Escribe el teléfono a 10 dígitos");
+        const { error } = await supabase.from("wa_sistema").update({ avisos_a }).eq("id", true);
+        if (error) throw error;
+        return ok({ success: true });
+      }
+      const n = await numeroSistema(supabase);
+      if (!n) throw new Error("Conecta primero el WhatsApp de FINAMEC");
+      if (action === "wa-sistema-prueba") {
+        const d = AVISOS[String(body.tipo)];
+        if (!d) throw new Error("Ese aviso no existe");
+        const r = await enviarSistema(supabase, n, (await leerSistema(supabase)).avisos_a, d.nombre, d.ejemplo, `finamec-prueba-${crypto.randomUUID()}`, { texto: llenar(d.texto, d.ejemplo) });
+        if (!r.success) throw new Error(r.error ?? "No se pudo enviar");
+        return ok({ success: true });
+      }
+      if (action === "wa-sistema-desconectar") {
+        try {
+          await hades(`/conexiones/${encodeURIComponent(n.conexion_id)}`, { metodo: "DELETE" });
+        } catch (e) {
+          if (!(e instanceof HadesError && e.status === 404)) throw e;
+        }
+        const { error } = await supabase.from("wa_numeros").update({ estado: "desconectado" }).eq("id", n.id);
+        if (error) throw error;
+        return ok({ success: true });
+      }
     }
 
     return new Response(JSON.stringify({ error: "Unknown action" }), {
@@ -194,7 +159,7 @@ serve(withCors(async (req) => {
       status: 400,
     });
   } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = error instanceof Error ? error.message : (error as { message?: string })?.message ?? String(error);
     return new Response(JSON.stringify({ error: msg }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 500,

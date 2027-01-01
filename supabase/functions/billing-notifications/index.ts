@@ -1,15 +1,13 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "npm:stripe@18.5.0";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
-import { configSistema, type ConfigSistema, enviarSistema } from "../_shared/wa-sistema.ts";
+import { avisar, fecha, pesos } from "../_shared/avisos.ts";
 import { planEnStripe } from "../_shared/planStripe.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-/** Nombre comercial que ven los clientes en los mensajes (en la app: src/config/marca.ts). */
-const APP_NAME = Deno.env.get("APP_NAME") || "FINAMEC";
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") || "").split(",").map((o) => o.trim()).filter(Boolean);
 
 const withCors = (handler: (req: Request) => Response | Promise<Response>) => async (req: Request) => {
@@ -82,7 +80,6 @@ const logStep = (step: string, details?: unknown) => {
 };
 
 const DIAS_GRACIA = 3;
-const SUPERADMIN_PHONE = "523171035768";
 
 interface AdminProfile {
   id: string;
@@ -90,19 +87,10 @@ interface AdminProfile {
   nombre_completo: string;
 }
 
-interface FailedCharge {
-  empresa_id: string;
-  prestamo_id: string;
-  monto: number;
-  error_mensaje: string | null;
-  cliente_id: string;
-}
-
 interface NotificationResult {
   empresa_id: string;
   action: string;
   daysLeft?: number;
-  esTrial?: boolean;
   count?: number;
 }
 
@@ -111,28 +99,6 @@ function errorMessage(e: unknown): string | undefined {
   if (e instanceof Error) return e.message;
   if (typeof e === "object" && e !== null && "message" in e && typeof e.message === "string") return e.message;
   return undefined;
-}
-
-// ── Notify Super Admin directly ──
-async function notifySuperAdmin(
-  supabase: SupabaseClient,
-  waConfig: ConfigSistema,
-  mensaje: string,
-) {
-  try {
-    const result = await enviarSistema(waConfig, SUPERADMIN_PHONE, mensaje);
-    logStep("SuperAdmin WA", { success: result.success });
-    await supabase.from("whatsapp_log").insert({
-      empresa_id: null,
-      telefono: result.phoneUsed || SUPERADMIN_PHONE,
-      tipo: "alerta_superadmin",
-      mensaje,
-      status: result.success ? "enviado" : "error",
-      error_detalle: result.success ? null : (result.error || "No se pudo entregar"),
-    });
-  } catch (e) {
-    logStep("notifySuperAdmin error", { error: errorMessage(e) });
-  }
 }
 
 async function getEmpresaAdmins(supabase: SupabaseClient, empresaId: string): Promise<AdminProfile[]> {
@@ -150,53 +116,6 @@ async function getEmpresaAdmins(supabase: SupabaseClient, empresaId: string): Pr
   const adminSet = new Set((admins || []).map((a: { user_id: string }) => a.user_id));
   return (profiles || []).filter((p: AdminProfile) => adminSet.has(p.id));
 }
-
-async function alreadyNotifiedToday(supabase: SupabaseClient, empresaId: string, tipo: string, today: string) {
-  const { data } = await supabase
-    .from("whatsapp_log")
-    .select("id")
-    .eq("empresa_id", empresaId)
-    .eq("tipo", tipo)
-    .eq("status", "enviado")
-    .gte("created_at", today)
-    .limit(1);
-  return !!data?.length;
-}
-
-async function notifyEmpresaAdmins(
-  supabase: SupabaseClient,
-  empresaId: string,
-  mensaje: string,
-  tipo: string,
-) {
-  try {
-    const waConfig = await configSistema(supabase);
-    if (!waConfig) { logStep("No WA config found"); return; }
-
-    const profiles = await getEmpresaAdmins(supabase, empresaId);
-
-    for (const profile of profiles) {
-      if (!profile.telefono) continue;
-      const result = await enviarSistema(waConfig, profile.telefono, mensaje);
-      logStep("WA notification", { phone: result.phoneUsed, success: result.success, tipo });
-      await supabase.from("whatsapp_log").insert({
-        empresa_id: empresaId,
-        telefono: result.phoneUsed || profile.telefono,
-        tipo,
-        mensaje,
-        status: result.success ? "enviado" : "error",
-        error_detalle: result.success ? null : (result.error || "No se pudo entregar"),
-      });
-    }
-  } catch (e) {
-    logStep("notifyEmpresaAdmins error", { error: errorMessage(e) });
-  }
-}
-
-const formatMXN = (n: number) =>
-  `$${n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const formatDate = (d: Date) =>
-  d.toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
 
 serve(withCors(async (req) => {
   if (req.method === "OPTIONS") {
@@ -222,209 +141,78 @@ serve(withCors(async (req) => {
   try {
     logStep("Function started", { today });
 
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    // 1. Notify about invoices generated today (day 1 of month)
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    // Los avisos se dejan en la cola (avisos_plataforma): salen por correo y WhatsApp y su clave evita repetirlos.
+
+    // 1. Facturas de hoy
     const { data: todayInvoices } = await supabase
       .from("facturas")
-      .select("*, suscripciones!suscripcion_id(*, planes(*))")
+      .select("id, empresa_id, numero_factura, total, fecha_vencimiento, suscripciones!suscripcion_id(stripe_subscription_id)")
       .eq("periodo_inicio", today)
       .is("fecha_pago", null);
-
-    for (const factura of (todayInvoices || [])) {
-      const sub = factura.suscripciones;
+    for (const f of todayInvoices || []) {
+      const sub = f.suscripciones as unknown as { stripe_subscription_id: string | null } | null;
       if (!sub) continue;
-
-      const { data: empData } = await supabase
-        .from("empresas")
-        .select("nombre")
-        .eq("id", factura.empresa_id)
-        .single();
-      const empresaNombre = empData?.nombre || "tu empresa";
-      const planNombre = sub.planes?.nombre || "tu plan";
-      const mesNombre = now.toLocaleDateString("es-MX", { month: "long", year: "numeric" });
-      const isStripeBilled = !!sub.stripe_subscription_id;
-
-      // Check if we already notified for this invoice today
-      if (await alreadyNotifiedToday(supabase, factura.empresa_id, "factura_generada", today)) continue;
-
-      if (isStripeBilled) {
-        await notifyEmpresaAdmins(supabase, factura.empresa_id,
-          `Hola 👋 *${empresaNombre}*\n\n` +
-          `Gracias por usar *${APP_NAME}*. Hemos generado tu factura del mes de *${mesNombre}*.\n\n` +
-          `🧾 *${factura.numero_factura}*\n` +
-          `💵 *${formatMXN(factura.total)} MXN* · ${planNombre} (${factura.num_usuarios} usuario${factura.num_usuarios > 1 ? "s" : ""})\n\n` +
-          `💳 Se cobrará automáticamente a tu tarjeta.\n` +
-          `Si el cobro falla, cuentas con *${DIAS_GRACIA} días* antes de que se pause tu servicio.\n\n` +
-          `¿Necesitas cambiar tu tarjeta? Entra a *Mi Suscripción* en la app. 📱`,
-          "factura_generada",
-        );
-      } else {
-        const fechaVenc = factura.fecha_vencimiento
-          ? formatDate(new Date(factura.fecha_vencimiento))
-          : `${DIAS_GRACIA} días`;
-
-        await notifyEmpresaAdmins(supabase, factura.empresa_id,
-          `Hola 👋 *${empresaNombre}*\n\n` +
-          `Gracias por usar *${APP_NAME}*. Tu factura de *${mesNombre}* ya está lista.\n\n` +
-          `🧾 *${factura.numero_factura}*\n` +
-          `💵 *${formatMXN(factura.total)} MXN* · ${planNombre} (${factura.num_usuarios} usuario${factura.num_usuarios > 1 ? "s" : ""})\n` +
-          `📅 Fecha límite: *${fechaVenc}*\n\n` +
-          `Tienes *${DIAS_GRACIA} días* para pagar sin que se interrumpa tu servicio.\n\n` +
-          `👉 Entra a *Mi Suscripción* en la app para completar tu pago. 📱`,
-          "factura_generada",
-        );
-      }
-
-      results.push({ empresa_id: factura.empresa_id, action: "factura_notificada" });
+      const limite = fecha(f.fecha_vencimiento);
+      await avisar(supabase, f.empresa_id, "factura_lista", f.id, {
+        factura: f.numero_factura, monto: pesos(Number(f.total)),
+        forma: sub.stripe_subscription_id ? "Se cobra a tu tarjeta" : limite ? `Págala antes del ${limite}` : `Tienes ${DIAS_GRACIA} días para pagarla`,
+      });
+      results.push({ empresa_id: f.empresa_id, action: "factura_notificada" });
     }
 
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    // 2. Notify about successful payments today
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    // 2. Pagos de hoy. Los de Stripe ya los avisó stripe-webhook con la misma clave.
     const { data: paidToday } = await supabase
       .from("facturas")
-      .select("*, suscripciones!suscripcion_id(*, planes(*))")
+      .select("id, empresa_id, numero_factura, total, stripe_invoice_id, suscripciones!suscripcion_id(fecha_proximo_cobro)")
       .eq("estado", "pagada")
+      .gt("total", 0)
       .gte("fecha_pago", today);
-
-    for (const factura of (paidToday || [])) {
-      const sub = factura.suscripciones;
+    for (const f of paidToday || []) {
+      const sub = f.suscripciones as unknown as { fecha_proximo_cobro: string | null } | null;
       if (!sub) continue;
-
-      // Check if we already sent pago_exitoso today for this empresa
-      if (await alreadyNotifiedToday(supabase, factura.empresa_id, "pago_exitoso", today)) continue;
-
-      const { data: empData } = await supabase
-        .from("empresas")
-        .select("nombre")
-        .eq("id", factura.empresa_id)
-        .single();
-      const empresaNombre = empData?.nombre || "tu empresa";
-      const planNombre = sub.planes?.nombre || "tu plan";
-      const mesNombre = now.toLocaleDateString("es-MX", { month: "long", year: "numeric" });
-      const nextCobro = sub.fecha_proximo_cobro
-        ? formatDate(new Date(sub.fecha_proximo_cobro))
-        : "";
-
-      await notifyEmpresaAdmins(supabase, factura.empresa_id,
-        `✅ *${empresaNombre}* — Pago confirmado\n\n` +
-        `Tu pago de *${formatMXN(factura.total)} MXN* del mes de *${mesNombre}* se procesó correctamente.\n\n` +
-        `🧾 ${factura.numero_factura}\n` +
-        (nextCobro ? `📅 Próximo cobro: *${nextCobro}*\n\n` : "\n") +
-        `¡Sigue creciendo tu negocio con *${APP_NAME}*! 💪`,
-        "pago_exitoso",
-      );
-
-      // Notify Super Admin about this payment
-      const waConfig = await configSistema(supabase);
-      if (waConfig) {
-        await notifySuperAdmin(supabase, waConfig,
-          `💰 *Cobro exitoso*\n\n` +
-          `🏢 *${empresaNombre}*\n` +
-          `🧾 ${factura.numero_factura}\n` +
-          `💵 *${formatMXN(factura.total)} MXN*\n` +
-          `📦 ${planNombre} (${factura.num_usuarios} usuario${factura.num_usuarios > 1 ? "s" : ""})\n` +
-          (nextCobro ? `📅 Próximo cobro: ${nextCobro}\n` : "") +
-          `\n✅ Pago procesado correctamente.`
-        );
-      }
-
-      results.push({ empresa_id: factura.empresa_id, action: "pago_notificado" });
+      const datos = { monto: pesos(Number(f.total)), factura: f.numero_factura, proximo: fecha(sub.fecha_proximo_cobro) };
+      await avisar(supabase, f.empresa_id, "pago_recibido", f.stripe_invoice_id ?? f.id, datos);
+      await avisar(supabase, f.empresa_id, "dueno_pago", f.stripe_invoice_id ?? f.id, datos);
+      results.push({ empresa_id: f.empresa_id, action: "pago_notificado" });
     }
 
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    // 3. Grace period reminders
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    // 3. Días de gracia
     const { data: graciaSubs } = await supabase
       .from("suscripciones")
       .select("id, empresa_id, actualizado_en")
       .eq("estado", "gracia");
-
-    for (const sub of (graciaSubs || [])) {
-      const graciaStart = sub.actualizado_en ? new Date(sub.actualizado_en) : now;
-      const daysSinceGracia = Math.floor((now.getTime() - graciaStart.getTime()) / (1000 * 60 * 60 * 24));
-      const daysLeft = DIAS_GRACIA - daysSinceGracia;
-
-      if (daysLeft > 0) {
-        if (await alreadyNotifiedToday(supabase, sub.empresa_id, "recordatorio_gracia", today)) continue;
-        const { data: empData } = await supabase
-          .from("empresas")
-          .select("nombre")
-          .eq("id", sub.empresa_id)
-          .single();
-
-        await notifyEmpresaAdmins(supabase, sub.empresa_id,
-          `⏳ *${empData?.nombre || "tu empresa"}* — Pago pendiente\n\n` +
-          `Tu suscripción sigue sin pagarse. Te ${daysLeft === 1 ? "queda *1 día*" : `quedan *${daysLeft} días*`} antes de que pausemos tu servicio.\n\n` +
-          `👉 Entra a *Mi Suscripción* en la app y resuelve tu pago hoy.\n\n` +
-          `¡Estamos para ayudarte! 🙏`,
-          "recordatorio_gracia",
-        );
-        results.push({ empresa_id: sub.empresa_id, action: "gracia_reminder", daysLeft });
-      }
+    for (const sub of graciaSubs || []) {
+      const desde = sub.actualizado_en ? new Date(sub.actualizado_en) : now;
+      const daysLeft = DIAS_GRACIA - Math.floor((now.getTime() - desde.getTime()) / 86_400_000);
+      if (daysLeft <= 0) continue;
+      await avisar(supabase, sub.empresa_id, "pago_pendiente", `${sub.id}:${today}`, { plazo: daysLeft === 1 ? "1 día" : `${daysLeft} días` });
+      results.push({ empresa_id: sub.empresa_id, action: "gracia_reminder", daysLeft });
     }
 
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    // 4. Recently suspended — notify once
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    // 4. Pausadas hoy
     const { data: suspendedSubs } = await supabase
       .from("suscripciones")
-      .select("id, empresa_id, actualizado_en")
+      .select("id, empresa_id")
       .eq("estado", "suspendida")
       .gte("actualizado_en", today);
-
-    for (const sub of (suspendedSubs || [])) {
-      // Check if we already notified suspension today
-      if (await alreadyNotifiedToday(supabase, sub.empresa_id, "suscripcion_suspendida", today)) continue;
-
-      const { data: empData } = await supabase
-        .from("empresas")
-        .select("nombre")
-        .eq("id", sub.empresa_id)
-        .single();
-
-      await notifyEmpresaAdmins(supabase, sub.empresa_id,
-        `⚠️ *${empData?.nombre || "tu empresa"}* — Servicio pausado\n\n` +
-        `No recibimos tu pago a tiempo y tu cuenta ha sido suspendida temporalmente.\n\n` +
-        `🔒 Los módulos operativos están restringidos hasta que regularices tu pago.\n\n` +
-        `Para reactivar al instante:\n` +
-        `1️⃣ Abre la app → *Mi Suscripción*\n` +
-        `2️⃣ Registra o actualiza tu método de pago\n` +
-        `3️⃣ Tu acceso se restaura de inmediato ✅\n\n` +
-        `Tus datos están seguros, no se perderá nada. 🔐\n\n` +
-        `¿Necesitas ayuda? Responde aquí y te apoyamos. 💬`,
-        "suscripcion_suspendida",
-      );
-      // Notify Super Admin about suspension
-      const waConfig3 = await configSistema(supabase);
-      if (waConfig3) {
-        await notifySuperAdmin(supabase, waConfig3,
-          `🚫 *Empresa suspendida*\n\n` +
-          `🏢 *${empData?.nombre || "—"}*\n` +
-          `No pagó a tiempo y su servicio fue pausado.\n\n` +
-          `Requiere seguimiento.`
-        );
-      }
-
+    for (const sub of suspendedSubs || []) {
+      await avisar(supabase, sub.empresa_id, "cuenta_pausada", `${sub.id}:${today}`);
+      await avisar(supabase, sub.empresa_id, "dueno_atencion", `pausa:${sub.id}:${today}`, { motivo: "No pagó a tiempo y su servicio se pausó" });
       results.push({ empresa_id: sub.empresa_id, action: "suspension_notificada" });
     }
 
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    // 5. Expiring tomorrow — renewal reminder with Stripe link
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    // 5. Vencen mañana, con su liga de pago. Las pruebas gratis las avisa la base (avisos_prueba_por_vencer).
     const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
     const tomorrowStr = tomorrow.toISOString().split("T")[0];
 
     const { data: expiringSubs } = await supabase
       .from("suscripciones")
       .select("*, planes(*)")
-      .in("estado", ["trial", "activa"])
+      .eq("estado", "activa")
       .eq("fecha_vencimiento", tomorrowStr);
 
     for (const sub of (expiringSubs || [])) {
       try {
-        if (await alreadyNotifiedToday(supabase, sub.empresa_id, "recordatorio_vencimiento", today)) continue;
         const { data: empData } = await supabase
           .from("empresas")
           .select("nombre")
@@ -499,95 +287,24 @@ serve(withCors(async (req) => {
           }
         }
 
-        const planNombre = sub.planes?.nombre || "tu plan";
-        const precio = sub.planes?.precio_base_mes ? formatMXN(sub.planes.precio_base_mes) : "";
-        const esTrial = sub.estado === "trial";
-        const fechaVenc = formatDate(tomorrow);
-
-        let mensaje = "";
-        if (esTrial) {
-          mensaje =
-            `👋 *${empresaNombre}*\n\n` +
-            `Tu prueba gratuita de *${APP_NAME}* termina *mañana ${fechaVenc}*. ⏰\n\n` +
-            `🎯 No pierdas el avance que llevas — activa tu plan y sigue operando sin pausa.\n\n` +
-            `📦 ${planNombre}\n` +
-            (precio ? `💵 Desde *${precio} MXN/mes*\n\n` : "\n") +
-            (checkoutUrl
-              ? `👉 Paga aquí y renueva al instante:\n${checkoutUrl}\n\n`
-              : `👉 Entra a *Mi Suscripción* en la app para activar tu plan.\n\n`) +
-            `Tu información está segura 🔐 y lista para seguir trabajando.`;
-        } else {
-          mensaje =
-            `👋 *${empresaNombre}*\n\n` +
-            `Tu suscripción de *${APP_NAME}* vence *mañana ${fechaVenc}*. ⏰\n\n` +
-            `📦 ${planNombre}\n` +
-            (precio ? `💵 *${precio} MXN/mes*\n\n` : "\n") +
-            `Renueva hoy para que tu servicio no se interrumpa:\n\n` +
-            (checkoutUrl
-              ? `👉 Paga con un clic:\n${checkoutUrl}\n\n`
-              : `👉 Entra a *Mi Suscripción* en la app para renovar.\n\n`) +
-            `Al pagar, tu plan se activa de inmediato. ✅\n` +
-            `Tus datos están seguros. 🔐`;
-        }
-
-        await notifyEmpresaAdmins(supabase, sub.empresa_id, mensaje, "recordatorio_vencimiento");
-        results.push({ empresa_id: sub.empresa_id, action: "expiration_reminder", esTrial });
+        await avisar(supabase, sub.empresa_id, "suscripcion_por_vencer", `${sub.id}:${tomorrowStr}`, { link: checkoutUrl });
+        results.push({ empresa_id: sub.empresa_id, action: "expiration_reminder" });
       } catch (err) {
         logStep("Error expiration reminder", { empresa_id: sub.empresa_id, error: errorMessage(err) });
       }
     }
 
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    // 6. Failed auto-charges (from stripe-auto-charge at 2AM)
-    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    // 6. Cobros automáticos a clientes de las empresas que no pasaron hoy
     const { data: failedCharges } = await supabase
       .from("stripe_charges_log")
-      .select("empresa_id, prestamo_id, monto, error_mensaje, cliente_id")
+      .select("empresa_id")
       .eq("status", "failed")
       .gte("created_at", today);
-
-    // Group by empresa
-    const failedByEmpresa = new Map<string, FailedCharge[]>();
-    for (const charge of (failedCharges || []) as FailedCharge[]) {
-      const arr = failedByEmpresa.get(charge.empresa_id) || [];
-      arr.push(charge);
-      failedByEmpresa.set(charge.empresa_id, arr);
-    }
-
-    for (const [empresaId, charges] of failedByEmpresa) {
-      // Check if already notified
-      if (await alreadyNotifiedToday(supabase, empresaId, "alerta_cobro_fallido", today)) continue;
-
-      const { data: empData } = await supabase
-        .from("empresas")
-        .select("nombre")
-        .eq("id", empresaId)
-        .single();
-
-      const detalle = charges.map(c =>
-        `• Préstamo ${c.prestamo_id.slice(0, 8)} — $${c.monto.toFixed(2)} — ${c.error_mensaje || "Error"}`
-      ).join("\n");
-
-      await notifyEmpresaAdmins(supabase, empresaId,
-        `⚠️ *${empData?.nombre || "tu empresa"}* — Cobros automáticos fallidos\n\n` +
-        `Los siguientes cobros automáticos de hoy no se pudieron procesar:\n\n` +
-        `${detalle}\n\n` +
-        `Verifica los métodos de pago de tus clientes en la app. 📱`,
-        "alerta_cobro_fallido",
-      );
-      // Notify Super Admin about failed charges
-      const waConfig2 = await configSistema(supabase);
-      if (waConfig2) {
-        await notifySuperAdmin(supabase, waConfig2,
-          `❌ *Cobros fallidos*\n\n` +
-          `🏢 *${empData?.nombre || empresaId}*\n` +
-          `📊 ${charges.length} cobro${charges.length > 1 ? "s" : ""} fallido${charges.length > 1 ? "s" : ""}\n\n` +
-          `${detalle}\n\n` +
-          `⚠️ Requiere seguimiento.`
-        );
-      }
-
-      results.push({ empresa_id: empresaId, action: "cobro_fallido_notificado", count: charges.length });
+    const porEmpresa = new Map<string, number>();
+    for (const c of failedCharges || []) porEmpresa.set(c.empresa_id, (porEmpresa.get(c.empresa_id) ?? 0) + 1);
+    for (const [empresaId, count] of porEmpresa) {
+      await avisar(supabase, empresaId, "cobros_fallidos", `${empresaId}:${today}`, { cuantos: count });
+      results.push({ empresa_id: empresaId, action: "cobro_fallido_notificado", count });
     }
 
     logStep("Billing notifications complete", { resultsCount: results.length });

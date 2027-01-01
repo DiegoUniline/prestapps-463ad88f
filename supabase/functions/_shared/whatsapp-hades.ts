@@ -63,7 +63,7 @@ export interface MensajeWa {
 }
 
 // Meta rechaza variables vacías, con saltos de línea o con más de 4 espacios seguidos.
-const variable = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim() || "-";
+export const variable = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim() || "-";
 
 export function cuerpoMensaje(conexionId: string, m: MensajeWa, ventanaAbierta: boolean, estados: Record<string, string>) {
   const base = { conexion_id: conexionId, para: m.telefono, ...(ventanaAbierta && m.respondeA ? { responde_a: m.respondeA } : {}) };

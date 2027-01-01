@@ -1,15 +1,13 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "npm:stripe@18.5.0";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.57.2";
-import { configSistema, enviarSistema } from "../_shared/wa-sistema.ts";
+import { avisar, fecha, pesos } from "../_shared/avisos.ts";
 import { pagoDeFactura, suscripcionDeFactura } from "../_shared/facturaStripe.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-/** Nombre comercial que ven los clientes en los mensajes (en la app: src/config/marca.ts). */
-const APP_NAME = Deno.env.get("APP_NAME") || "FINAMEC";
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") || "").split(",").map((o) => o.trim()).filter(Boolean);
 
 const withCors = (handler: (req: Request) => Response | Promise<Response>) => async (req: Request) => {
@@ -49,12 +47,6 @@ function getReadableError(code: string, message: string): string {
 
 // Pre-"basil" top-level fields; the current Stripe typings no longer declare them.
 type ChargeLegacy = Stripe.Charge & { invoice?: string | Stripe.Invoice | null };
-
-interface AdminProfile {
-  id: string;
-  telefono: string | null;
-  nombre_completo: string;
-}
 
 // Same semantics as `e?.message`: Error instances and plain error objects alike.
 function errorMessage(e: unknown): string | undefined {
@@ -301,28 +293,12 @@ serve(withCors(async (req) => {
 
         logStep("Invoice recorded", { empresaId: sub.empresa_id });
 
-        // Send WhatsApp success notification
-        const invoiceAmount = ((invoice.amount_paid || 0) / 100).toFixed(2);
-        const { data: empresaInfo } = await supabase
-          .from("empresas")
-          .select("nombre")
-          .eq("id", sub.empresa_id)
-          .single();
-        const empNombre = empresaInfo?.nombre || "tu empresa";
-        const proxCobro = fechaProximoCobro
-          ? new Date(fechaProximoCobro + "T12:00:00").toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" })
-          : "próximo mes";
-
-        await sendWhatsAppAlert(supabase, sub.empresa_id, {
-          tipo: "pago_exitoso",
-          mensaje: `¡Hola! 🎉\n\n` +
-            `Tu pago de suscripción de *${empNombre}* se procesó correctamente.\n\n` +
-            `✅ *Monto cobrado:* $${invoiceAmount} MXN\n` +
-            `📅 *Próximo cobro:* ${proxCobro}\n` +
-            `🧾 *Factura:* ${facturaNumero}\n\n` +
-            `Gracias por confiar en *${APP_NAME}*. ¡Sigue creciendo tu negocio! 🚀\n\n` +
-            `Si tienes dudas sobre tu factura, responde a este mensaje. 💬`,
-        });
+        // Por correo y WhatsApp, a la empresa y al dueño. Lo manda aviso-altas.
+        if (invoice.amount_paid) {
+          const datos = { monto: pesos(invoice.amount_paid / 100), factura: facturaNumero, proximo: fecha(fechaProximoCobro) };
+          await avisar(supabase, sub.empresa_id, "pago_recibido", String(invoice.id), datos);
+          await avisar(supabase, sub.empresa_id, "dueno_pago", String(invoice.id), datos);
+        }
 
         break;
       }
@@ -423,29 +399,9 @@ serve(withCors(async (req) => {
 
           if (suscripcionData?.empresa_id) {
 
-            // Get empresa name for personalized message
-            const { data: empresaData } = await supabase
-              .from("empresas")
-              .select("nombre")
-              .eq("id", suscripcionData.empresa_id)
-              .single();
-            const empresaNombre = empresaData?.nombre || "tu empresa";
-
-            const friendlyError = getReadableError(failureCode, failureMessage);
-
-            await sendWhatsAppAlert(supabase, suscripcionData.empresa_id, {
-              tipo: "pago_fallido",
-              mensaje: `¡Hola! 👋\n\n` +
-                `Te escribimos de *${APP_NAME}* porque no pudimos procesar tu pago de suscripción para *${empresaNombre}*.\n\n` +
-                `💰 *Monto:* $${amount} ${currency}\n` +
-                `❌ *Motivo:* ${friendlyError}\n\n` +
-                `🔄 *¿Qué puedes hacer?*\n` +
-                `1️⃣ Verifica que tu tarjeta tenga fondos suficientes\n` +
-                `2️⃣ Actualiza tu método de pago desde la app en *Mi Suscripción*\n` +
-                `3️⃣ Si el problema persiste, contacta a tu banco\n\n` +
-                `Tu acceso no se verá afectado de inmediato, pero te recomendamos regularizar tu pago lo antes posible para evitar interrupciones. 🙏\n\n` +
-                `¿Necesitas ayuda? Responde a este mensaje y con gusto te asistimos. 💬`,
-            });
+            const monto = pesos((charge.amount || 0) / 100), motivo = getReadableError(failureCode, failureMessage);
+            await avisar(supabase, suscripcionData.empresa_id, "pago_fallido", charge.id, { monto, motivo });
+            await avisar(supabase, suscripcionData.empresa_id, "dueno_atencion", charge.id, { motivo: `No pasó el cobro de ${monto}: ${motivo}` });
           }
         }
         break;
@@ -477,75 +433,3 @@ serve(withCors(async (req) => {
     });
   }
 }));
-
-// ── WhatsApp alert helper ──────────────────────────
-async function getEmpresaAdmins(supabase: SupabaseClient, empresaId: string): Promise<AdminProfile[]> {
-  const { data: profiles } = await supabase
-    .from("profiles")
-    .select("id, telefono, nombre_completo")
-    .eq("empresa_id", empresaId);
-  const ids = (profiles || []).map((p: AdminProfile) => p.id);
-  if (!ids.length) return [];
-  const { data: admins } = await supabase
-    .from("user_roles")
-    .select("user_id")
-    .eq("role", "admin")
-    .in("user_id", ids);
-  const adminSet = new Set((admins || []).map((a: { user_id: string }) => a.user_id));
-  return (profiles || []).filter((p: AdminProfile) => adminSet.has(p.id));
-}
-
-async function sendWhatsAppAlert(
-  supabase: SupabaseClient,
-  empresaId: string,
-  opts: { tipo: string; mensaje: string }
-) {
-  try {
-    // Use SYSTEM WA config (API central del sistema)
-    const waConfig = await configSistema(supabase);
-
-    if (!waConfig) {
-      logStep("System WA config not set, skipping", { empresaId });
-      return;
-    }
-
-    // Get empresa lada_pais
-    const { data: empresaData } = await supabase
-      .from("empresas")
-      .select("lada_pais")
-      .eq("id", empresaId)
-      .single();
-    const ladaPais = empresaData?.lada_pais || "52";
-
-    // Get admin profiles for this empresa
-    const profiles = await getEmpresaAdmins(supabase, empresaId);
-    if (!profiles.length) {
-      logStep("No admin users found", { empresaId });
-      return;
-    }
-
-    for (const profile of profiles) {
-      if (!profile.telefono) continue;
-
-      const result = await enviarSistema(waConfig, profile.telefono, opts.mensaje, ladaPais);
-
-      logStep("WhatsApp alert sent", {
-        originalPhone: profile.telefono,
-        phoneUsed: result.phoneUsed,
-        success: result.success,
-        ladaPais,
-      });
-
-      await supabase.from("whatsapp_log").insert({
-        empresa_id: empresaId,
-        telefono: result.phoneUsed || profile.telefono,
-        tipo: "alerta_pago",
-        mensaje: opts.mensaje,
-        status: result.success ? "enviado" : "error",
-        error_detalle: result.success ? null : (result.error || "No se pudo entregar"),
-      });
-    }
-  } catch (e) {
-    logStep("sendWhatsAppAlert error", { error: errorMessage(e) });
-  }
-}

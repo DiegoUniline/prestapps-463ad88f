@@ -2,6 +2,7 @@
 // que hace es repetible, así que un aviso duplicado no cambia nada.
 import { firmaValida } from "../_shared/hades.ts";
 import { sincronizar } from "../_shared/hades-empresa.ts";
+import { leerSistema, sincronizarSistema } from "../_shared/wa-sistema.ts";
 import { type CobroLinea, revisar, verificarCobro } from "../_shared/cobros.ts";
 import { AppError, clienteServicio, despues, json, llamarFuncion, procesarCola, servir, type SupabaseClient } from "../_shared/http.ts";
 import { leerCambio, leerMensaje, type MensajeMeta } from "../_shared/mensaje-wa.ts";
@@ -37,6 +38,23 @@ async function empresaDe(db: SupabaseClient, e: Evento): Promise<string | null> 
     return data?.empresa_id as string | null ?? null;
   };
   return await buscar("hades_config", "perfil_id", e.perfil?.id) ?? await buscar("wa_numeros", "conexion_id", e.conexion?.id);
+}
+
+/** Vuelve a leer la cuenta del aviso: la de una empresa o la de FINAMEC. false = no es de nadie. */
+async function releer(db: SupabaseClient, e: Evento): Promise<boolean> {
+  if (e.perfil?.id && (await leerSistema(db)).perfil_id === e.perfil.id) {
+    await sincronizarSistema(db);
+    return true;
+  }
+  const { data: n, error } = await db.from("wa_numeros").select("id").eq("conexion_id", e.conexion?.id ?? "").eq("sistema", true).maybeSingle();
+  if (error) throw error;
+  if (n) {
+    await sincronizarSistema(db);
+    return true;
+  }
+  const empresa = await empresaDe(db, e);
+  if (empresa) await sincronizar(db, empresa);
+  return !!empresa;
 }
 
 async function pago(db: SupabaseClient, e: Evento) {
@@ -84,9 +102,7 @@ async function mensaje(db: SupabaseClient, e: Evento) {
   let r = await guardar();
   if (r.error === "numero") {
     // Número recién conectado que todavía no se había leído de Hades.
-    const empresa = await empresaDe(db, e);
-    if (!empresa) return;
-    await sincronizar(db, empresa);
+    if (!await releer(db, e)) return;
     r = await guardar();
   }
   if (r.error || !r.nuevo) return;
@@ -119,9 +135,6 @@ servir(async (req) => {
   if (tipo.startsWith("pago.")) await pago(db, e);
   else if (["mensaje.recibido", "mensaje.desde_app", "mensaje.saliente"].includes(tipo)) await mensaje(db, e);
   else if (tipo.startsWith("mensaje.") && ESTADOS.includes(tipo.slice(8))) await estado(db, e, tipo.slice(8));
-  else if (tipo.startsWith("conexion.") || tipo === "plantilla.estado") {
-    const empresa = await empresaDe(db, e);
-    if (empresa) await sincronizar(db, empresa);
-  }
+  else if (tipo.startsWith("conexion.") || tipo === "plantilla.estado") await releer(db, e);
   return json({ ok: true });
 });

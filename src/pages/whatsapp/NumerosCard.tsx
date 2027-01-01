@@ -68,7 +68,7 @@ export function NumerosCard({ conIa }: { conIa: boolean }) {
   const [params, setParams] = useSearchParams();
   const { data: numeros, isLoading, isError, refetch } = useQuery({
     queryKey: ["wa", "numeros", empresaId], enabled: !!empresaId,
-    queryFn: async () => { const { data, error } = await waDb.from("wa_numeros").select("id, numero, nombre, estado, plantillas, cobrador_id, principal, ia_activa, proveedor, detalle").eq("empresa_id", empresaId).order("principal", { ascending: false }).order("created_at"); if (error) throw error; return data as Fila[]; },
+    queryFn: async () => { const { data, error } = await waDb.from("wa_numeros").select("id, numero, nombre, estado, plantillas, cobrador_id, principal, ia_activa, proveedor, detalle").eq("empresa_id", empresaId).eq("sistema", false).order("principal", { ascending: false }).order("created_at"); if (error) throw error; return data as Fila[]; },
   });
   const [pregunta, setPregunta] = useState(false);
   const [qr, setQr] = useState<{ id?: string; numero?: string | null } | null>(null);
