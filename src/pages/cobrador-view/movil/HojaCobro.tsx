@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { usePuedeAbonar } from "@/hooks/usePuedeAbonar";
 import { useUbicacion } from "@/hooks/useUbicacion";
 import { useAuthStore } from "@/stores/authStore";
 import { hoyNegocio } from "@/lib/fechaNegocio";
@@ -15,7 +16,7 @@ import type { Comprobante } from "./useComprobante";
 const TECLAS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"];
 
 export function HojaCobro({ parada: p, cajas, cerrar, masOpciones, comprobante }: {
-  parada: Parada; cajas: { id: string; nombre: string }[]; cerrar: () => void; masOpciones: () => void; comprobante: Comprobante;
+  parada: Parada; cajas: { id: string; nombre: string }[]; cerrar: () => void; masOpciones: (abono?: number) => void; comprobante: Comprobante;
 }) {
   const user = useAuthStore((s) => s.user);
   const { metodos, metodo, setMetodo, caja, setCaja, recordar } = useCajaMetodo(cajas);
@@ -28,6 +29,10 @@ export function HojaCobro({ parada: p, cajas, cerrar, masOpciones, comprobante }
 
   const monto = Number(texto) || 0;
   const demas = monto - p.saldo > 0.005;
+
+  // Lo que pasa de lo vencido y su cuota puede ir directo a capital.
+  const sobra = monto - Math.max(p.debe, p.cuotaMonto);
+  const puedeAbonar = usePuedeAbonar();
 
   const opciones = [
     { texto: "Cuota", valor: p.cuotaMonto },
@@ -83,6 +88,12 @@ export function HojaCobro({ parada: p, cajas, cerrar, masOpciones, comprobante }
       <div className="mt-2 flex gap-2 overflow-x-auto">
         {metodos.map((m) => <Ficha key={m.id} className="flex-1 whitespace-nowrap" activa={metodo === m.nombre} onClick={() => setMetodo(m.nombre)}>{m.nombre}</Ficha>)}
       </div>
+      {puedeAbonar && sobra > 0.005 && !demas && monto < p.saldo - 0.005 && (
+        <div className="mt-3 flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-3">
+          <p className="min-w-0 flex-1 text-[13px] leading-snug"><b>Le sobran {$$(sobra)}.</b> Se adelantan sus cuotas.</p>
+          <button type="button" onClick={() => masOpciones(monto)} className="h-10 shrink-0 rounded-xl border border-primary bg-card px-3 text-[13px] font-bold text-primary">Abonar a capital</button>
+        </div>
+      )}
       <div className="mt-3 grid grid-cols-3 gap-1.5">
         {TECLAS.map((t) => (
           <button key={t} type="button" aria-label={t === "⌫" ? "Borrar" : t} onClick={() => pulsar(t)} className="h-12 rounded-xl bg-muted/60 text-xl font-semibold active:bg-muted">{t}</button>
@@ -93,7 +104,7 @@ export function HojaCobro({ parada: p, cajas, cerrar, masOpciones, comprobante }
         className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-bold text-primary-foreground disabled:opacity-50">
         {guardando && <Loader2 className="h-5 w-5 animate-spin" />}Confirmar {$$(monto)}
       </button>
-      <button type="button" onClick={masOpciones} className="mt-1 h-11 w-full text-[13px] font-semibold text-muted-foreground">Descontar mora o cambiar fecha</button>
+      <button type="button" onClick={() => masOpciones()} className="mt-1 h-11 w-full text-[13px] font-semibold text-muted-foreground">Condonar, abonar a capital o cambiar fecha</button>
     </Hoja>
   );
 }

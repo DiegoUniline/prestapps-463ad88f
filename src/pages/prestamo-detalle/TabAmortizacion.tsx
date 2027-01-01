@@ -21,6 +21,16 @@ interface TabAmortizacionProps {
   setShowOptional: (show: boolean) => void;
 }
 
+/** Parte de la cuota que se cubrió con un abono a capital. */
+function NotaAbono({ c }: { c: CuotaAmort }) {
+  if (!c.capital_abonado) return null;
+  return (
+    <span className="block w-max rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary" title={c.interes_ahorrado ? `Interés que ya no se cobra: ${$$(c.interes_ahorrado)}` : undefined}>
+      Abono a capital {$$(c.capital_abonado)}
+    </span>
+  );
+}
+
 export function TabAmortizacion({
   amort, amortFilter, setAmortFilter, isCancelado, proximaCuota, setHoveredRow, setPagoOpen,
   setPromesaOpen, setSelectedCuota, showOptional, setShowOptional,
@@ -108,7 +118,8 @@ export function TabAmortizacion({
                     {(c.mora || 0) > 0 ? $$(c.mora) : "—"}
                   </TableCell>
                   <TableCell className={cn("px-3 text-[13px] font-medium", (Number(c.capital_pagado || 0) + Number(c.interes_pagado || 0) + Number(c.mora_pagada || 0)) > 0 ? "text-[hsl(142,72%,37%)]" : "text-[hsl(220,14%,83%)]")}>
-                    {(() => { const paid = Number(c.capital_pagado || 0) + Number(c.interes_pagado || 0) + Number(c.mora_pagada || 0); return paid > 0 ? $$(paid) : "—"; })()}
+                    {(() => { const paid = Number(c.capital_pagado || 0) + Number(c.interes_pagado || 0) + Number(c.mora_pagada || 0); return paid > 0 ? $$(paid) : c.capital_abonado ? "" : "—"; })()}
+                    <NotaAbono c={c} />
                   </TableCell>
                   <TableCell className="px-3 text-[13px] font-medium">{dash(c.saldo_total) || $$(c.saldo_total)}</TableCell>
                   <TableCell className={cn("px-3 text-[13px] font-medium", saldoAtrasado > 0 ? "text-destructive font-bold" : "text-[hsl(220,14%,83%)]")}>
@@ -211,6 +222,7 @@ export function TabAmortizacion({
                   {(c.mora || 0) > 0 && (
                     <div className="flex justify-between"><span className="text-muted-foreground">Mora</span><span className="text-destructive font-bold">{$$(c.mora)}</span></div>
                   )}
+                  {!!c.capital_abonado && <div className="col-span-2"><NotaAbono c={c} /></div>}
                   {paid > 0 && (
                     <div className="flex justify-between"><span className="text-muted-foreground">Pagado</span><span className="text-[hsl(142,72%,37%)] font-medium">{$$(paid)}</span></div>
                   )}

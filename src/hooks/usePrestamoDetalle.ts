@@ -48,7 +48,7 @@ export function useAmortizacion(prestamoId: string | undefined) {
           fecha_vencimiento, fecha_pagada, fecha_calculo, dias_atraso,
           mora, capital_pagado, interes_pagado, mora_pagada,
           saldo_capital, saldo_interes, saldo_mora, saldo_total,
-          status, descuento_mora, avisado
+          status, descuento_mora, descuento_interes, avisado, capital_abonado, interes_ahorrado
         `)
         .eq("prestamo_id", prestamoId)
         .order("num_cuota", { ascending: true });
@@ -73,6 +73,7 @@ export function usePagos(prestamoId: string | undefined) {
         .select(`
           id, prestamo_id, cuota_id, monto_recibido, metodo_pago,
           aplicado_capital, aplicado_interes, aplicado_mora,
+          excedente, abono_capital, interes_ahorrado, descuentos, motivo_condonacion,
           caja_id, cobrador_id, ruta_id, registrado_por,
           gps_lat, gps_lng, created_at, fecha_pago,
           anulado, anulado_por, anulado_en, motivo_anulacion,

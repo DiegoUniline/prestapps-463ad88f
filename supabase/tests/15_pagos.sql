@@ -49,7 +49,7 @@ ROLLBACK;
 -- ── registrar_pago_completo ──
 BEGIN;
 -- Con permiso de editar pagos se acepta una fecha distinta de hoy (sin él, ver 33_fase0).
-INSERT INTO public.role_permissions (empresa_id, role, module, action, allowed) VALUES (tests.id('emp_a'), 'cobrador', 'pagos', 'editar', true);
+INSERT INTO public.role_permissions (empresa_id, role, module, action, allowed) VALUES (tests.id('emp_a'), 'cobrador', 'pagos', 'editar', true), (tests.id('emp_a'), 'cobrador', 'pagos', 'condonar', true);
 SELECT tests.as_user(tests.id('cob_a'));
 SELECT tests.throws(format($$SELECT public.registrar_pago_completo(%L, NULL, %L, %L, %L, NULL, 300, 'Efectivo', '2026-10-12', NULL, NULL,
                                                                    %L::jsonb, %L::jsonb)$$,
@@ -111,7 +111,7 @@ SELECT tests.throws(format($$SELECT public.liquidar_prestamo(%L, %L, 'completo',
                     'P0001', '%cambiaron%', 'monto esperado distinto al saldo real (1000 vs 1220)');
 SELECT tests.throws(format($$SELECT public.liquidar_prestamo(%L, %L, 'completo', p_monto_esperado => 1220.05)$$, tests.id('pre_a'), tests.id('caja_a1')),
                     'P0001', '%cambiaron%', 'diferencia mayor a la tolerancia (0.01 por cuota) rechazada');
-SELECT tests.throws(format($$SELECT public.liquidar_prestamo(%L, %L, 'descuento', 50, 0, p_monto_esperado => 1220)$$, tests.id('pre_a'), tests.id('caja_a1')),
+SELECT tests.throws(format($$SELECT public.liquidar_prestamo(%L, %L, 'descuento', 50, 0, p_monto_esperado => 1220, p_nota => 'Acuerdo')$$, tests.id('pre_a'), tests.id('caja_a1')),
                     'P0001', '%cambiaron%', 'monto esperado sin el descuento rechazado');
 SELECT tests.as_postgres();
 SELECT tests.eq((SELECT count(*) FROM public.pagos WHERE prestamo_id = tests.id('pre_a')), 4::bigint, 'sin pagos tras los rechazos');
@@ -136,7 +136,7 @@ ROLLBACK;
 
 BEGIN;
 SELECT tests.as_user(tests.id('admin_a'));
-SELECT tests.eq((public.liquidar_prestamo(tests.id('pre_a'), tests.id('caja_a1'), 'solo_capital', p_monto_esperado => 1000) - 'pago' - 'prestamo_id'),
+SELECT tests.eq((public.liquidar_prestamo(tests.id('pre_a'), tests.id('caja_a1'), 'solo_capital', p_monto_esperado => 1000, p_nota => 'Liquidación solo capital (condonado: $220.00)') - 'pago' - 'prestamo_id'),
                 '{"monto": 1000, "condonado": 220, "cuotas": 4}'::jsonb, 'solo capital: cobra 1000 y condona 200 de interés + 20 de mora');
 SELECT tests.as_postgres();
 SELECT tests.eq((SELECT notas FROM public.prestamos WHERE id = tests.id('pre_a')), 'Liquidación solo capital (condonado: $220.00)', 'nota de solo capital');
@@ -144,7 +144,7 @@ ROLLBACK;
 
 BEGIN;
 SELECT tests.as_user(tests.id('admin_a'));
-SELECT tests.eq((public.liquidar_prestamo(tests.id('pre_a'), tests.id('caja_a1'), 'descuento', 50, 10, p_monto_esperado => 1190) - 'pago' - 'prestamo_id'),
+SELECT tests.eq((public.liquidar_prestamo(tests.id('pre_a'), tests.id('caja_a1'), 'descuento', 50, 10, p_monto_esperado => 1190, p_nota => 'Acuerdo') - 'pago' - 'prestamo_id'),
                 '{"monto": 1190, "condonado": 30, "cuotas": 4}'::jsonb, 'descuento 50 % mora + 10 % interés: 1220 − 10 − 20');
 ROLLBACK;
 

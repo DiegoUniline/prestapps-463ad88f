@@ -10,7 +10,7 @@ CREATE FUNCTION pg_temp.estado() RETURNS text LANGUAGE sql AS $$ SELECT estado::
 -- Liquidar condonando cierra el préstamo y no revive al editar una nota.
 BEGIN;
 SELECT tests.as_user(tests.id('admin_a'));
-SELECT tests.lives(format($$SELECT public.liquidar_prestamo(%L, %L, 'solo_capital')$$, tests.id('pre_a'), tests.id('caja_a1')), 'liquida solo capital');
+SELECT tests.lives(format($$SELECT public.liquidar_prestamo(%L, %L, 'solo_capital', p_nota => 'Acuerdo')$$, tests.id('pre_a'), tests.id('caja_a1')), 'liquida solo capital');
 SELECT tests.eq(pg_temp.estado() || ':' || pg_temp.debe()::numeric(12,2), 'Liquidado:0.00', 'solo capital deja el préstamo Liquidado en 0');
 SELECT tests.eq(pg_temp.caja('caja_a1'), 10400::numeric, 'entra a caja solo el capital');
 SELECT tests.lives(format($$SELECT public.editar_prestamo(%L, '{"notas": "x"}')$$, tests.id('pre_a')), 'edita nota de un liquidado');

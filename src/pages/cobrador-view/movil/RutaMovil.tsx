@@ -72,7 +72,7 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
   const [renovar, setRenovar] = useState<Parada | null>(null);
   const [ver, setVer] = useState<string | null>(null);
   const [hoja, setHoja] = useState<"cola" | "pin" | null>(null);
-  const [completo, setCompleto] = useState<{ parada: Parada; cuotas: CuotaPago[] } | null>(null);
+  const [completo, setCompleto] = useState<{ parada: Parada; cuotas: CuotaPago[]; abono?: number } | null>(null);
 
   const grupos = useMemo(() => {
     const g = { pendiente: [] as Parada[], promesa: [] as Parada[], listo: [] as Parada[] };
@@ -92,10 +92,10 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
       .sort((a, b) => a.cliente.localeCompare(b.cliente));
   }, [paradas, texto]);
 
-  const abrirCompleto = async (p: Parada) => {
+  const abrirCompleto = async (p: Parada, abono?: number) => {
     setCobro(null);
     try {
-      setCompleto({ parada: p, cuotas: await cuotasPorCobrar(p.id) });
+      setCompleto({ parada: p, cuotas: await cuotasPorCobrar(p.id), abono });
     } catch {
       toast.error("No se pudieron cargar las cuotas");
     }
@@ -178,8 +178,8 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
       {pantalla === "perfil" && <Perfil cobradorId={cobradorId} empresaId={empresaId} email={email} navigate={navigate} />}
 
       {cobro && (cobro.creditos?.filter((c) => c.saldo > 0).length ?? 0) > 1 ? (
-        <HojaCobroVarios creditos={cobro.creditos!} cajas={cajas} cerrar={() => setCobro(null)} masOpciones={abrirCompleto} comprobante={comprobante} />
-      ) : cobro && <HojaCobro parada={cobro.creditos?.find((c) => c.saldo > 0) ?? cobro} cajas={cajas} cerrar={() => setCobro(null)} masOpciones={() => abrirCompleto(cobro.creditos?.find((c) => c.saldo > 0) ?? cobro)} comprobante={comprobante} />}
+        <HojaCobroVarios creditos={cobro.creditos!} cajas={cajas} cerrar={() => setCobro(null)} masOpciones={(p) => abrirCompleto(p)} comprobante={comprobante} />
+      ) : cobro && <HojaCobro parada={cobro.creditos?.find((c) => c.saldo > 0) ?? cobro} cajas={cajas} cerrar={() => setCobro(null)} masOpciones={(abono) => abrirCompleto(cobro.creditos?.find((c) => c.saldo > 0) ?? cobro, abono)} comprobante={comprobante} />}
       {hoja === "cola" && <HojaCola cerrar={() => setHoja(null)} />}
       {hoja === "pin" && <HojaPin cerrar={() => setHoja(null)} />}
       {visita && <HojaVisita parada={visita} cerrar={() => setVisita(null)} />}
@@ -187,7 +187,7 @@ export function RutaMovil({ empresaId, cobradorId, email }: { empresaId: string;
       {ver && <PrestamoQuickDrawer open onOpenChange={(o) => !o && setVer(null)} prestamoId={ver} />}
       {completo && (
         <PagoModal open onOpenChange={(o) => !o && setCompleto(null)} prestamoId={completo.parada.id} cuotasPendientes={completo.cuotas}
-          cajas={cajas} rutaId={completo.parada.rutaId} cobradorId={completo.parada.cobradorId} montoInicial={montoSugerido(completo.parada, hoy)} />
+          cajas={cajas} rutaId={completo.parada.rutaId} cobradorId={completo.parada.cobradorId} montoInicial={completo.abono ?? montoSugerido(completo.parada, hoy)} excedenteInicial={completo.abono ? "menos_cuotas" : undefined} />
       )}
 
       <nav aria-label="Cobranza" className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background safe-area-bottom">
