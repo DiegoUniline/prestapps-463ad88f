@@ -1,6 +1,7 @@
 // Limpieza diaria de empresa-assets:
 //  - temp-receipts/<empresa>/…: recibos/documentos temporales de WhatsApp con más de 2 días.
 //  - clientes/…: fotos con más de 1 día que ya no usa ningún cliente (reemplazadas o de clientes borrados).
+//  - expedientes: archivos con más de 1 día que ya no están en ningún expediente.
 // body { dry_run: true } solo cuenta, no borra.
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
@@ -125,7 +126,16 @@ Deno.serve(withCors(async (req) => {
     // Si alguna foto_cliente tiene un formato que no se reconoce, no se borra ninguna foto.
     const huerfanas = desconocidas ? [] : fotos.filter((a) => a.creado < ahora - DIA && !usadas.has(a.path));
 
+    // 3) Expedientes: fotos repetidas o de clientes borrados
+    const { data: sueltos, error: expErr } = await admin.rpc("expedientes_huerfanos");
+    if (expErr) console.error("[limpieza-storage] expedientes:", expErr.message);
+    const expedientes = (sueltos ?? []) as string[];
+
     if (!dryRun) {
+      if (expedientes.length) {
+        const { error } = await admin.storage.from("expedientes").remove(expedientes);
+        if (error) throw new Error(`expedientes: ${error.message}`);
+      }
       await borrar(admin, temporales.map((a) => a.path));
       await borrar(admin, huerfanas.map((a) => a.path));
       await borrar(admin, huerfanas.map((a) => a.path.replace(/^clientes\//, "mini/")));
@@ -136,6 +146,7 @@ Deno.serve(withCors(async (req) => {
       temporales: resumen(temporales),
       fotos_huerfanas: resumen(huerfanas),
       fotos_en_uso: resumen(fotos.filter((a) => usadas.has(a.path))),
+      expedientes_huerfanos: expedientes.length,
       fotos_formato_desconocido: desconocidas,
     };
     console.log("limpieza-storage:", JSON.stringify(res));

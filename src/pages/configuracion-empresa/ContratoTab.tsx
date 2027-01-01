@@ -5,6 +5,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Save } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FOTOS, type Pide } from "@/lib/tramite";
 import { useEmpresaConfig, useSaveEmpresaConfig, type EmpresaConfig, type ContratoCampos } from "@/hooks/useEmpresaConfig";
 
 // ── Contract field labels ──
@@ -125,6 +127,41 @@ export function ContratoTab() {
             </CardContent>
           </Card>
         </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Fotos en el celular</CardTitle>
+            <CardDescription>Lo que se pide al usar "Continuar en el celular"</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {FOTOS.map((f) => (
+              <div key={f.tipo} className="flex items-center justify-between gap-3 rounded-lg border p-2">
+                <span className="text-sm">{f.nombre}</span>
+                <Select value={local.tramite_pasos[f.tipo]} onValueChange={(v) => setLocal({ ...local, tramite_pasos: { ...local.tramite_pasos, [f.tipo]: v as Pide } })}>
+                  <SelectTrigger className="h-9 w-32 shrink-0" aria-label={f.nombre}><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="si">Obligatoria</SelectItem><SelectItem value="opcional">Opcional</SelectItem><SelectItem value="no">No pedir</SelectItem></SelectContent>
+                </Select>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+        <Card className="lg:col-span-2">
+          <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
+            <div className="space-y-1.5">
+              <CardTitle className="text-base">Pagaré</CardTitle>
+              <CardDescription>Se firma junto con el contrato. Pide a tu abogado que revise este texto antes de usarlo.</CardDescription>
+            </div>
+            <Switch checked={local.pagare_activo} onCheckedChange={(v) => setLocal({ ...local, pagare_activo: v })} aria-label="Incluir pagaré" />
+          </CardHeader>
+          {local.pagare_activo && (
+            <CardContent>
+              <Textarea value={local.pagare_plantilla} onChange={(e) => setLocal({ ...local, pagare_plantilla: e.target.value })} rows={9} className="font-mono text-sm" aria-label="Texto del pagaré" />
+              <p className="mt-2 text-xs text-muted-foreground">Además de los campos del contrato puedes usar {"{{folio}}"}, {"{{lugar_pago}}"}, {"{{fecha_ultimo_pago}}"} y {"{{fecha_hoy}}"}.</p>
+            </CardContent>
+          )}
+        </Card>
       </div>
 
       <Button onClick={() => saveConfig.mutate(local)} disabled={saveConfig.isPending} className="w-full">

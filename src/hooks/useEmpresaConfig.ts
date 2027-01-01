@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { toast } from "sonner";
 import type { Json } from "@/integrations/supabase/types";
+import { PAGARE_BASE, PASOS_BASE, type PasosEmpresa } from "@/lib/tramite";
 
 export type TicketCampos = {
   cliente_nombre: boolean;
@@ -42,6 +43,10 @@ export interface EmpresaConfig {
   contrato_campos: ContratoCampos;
   permite_abono_capital: boolean;
   condonacion_tope: number;
+  /** Fotos que se piden en el celular: obligatoria, opcional o no */
+  tramite_pasos: PasosEmpresa;
+  pagare_activo: boolean;
+  pagare_plantilla: string;
 }
 
 const DEFAULT_TICKET_CAMPOS: TicketCampos = {
@@ -74,7 +79,8 @@ function asObject(v: Json | null): Record<string, Json | undefined> {
 
 const CONFIG_COLUMNS = `
   id, empresa_id, ticket_mostrar_logo, ticket_encabezado, ticket_pie,
-  ticket_campos, contrato_plantilla, contrato_campos, permite_abono_capital, condonacion_tope
+  ticket_campos, contrato_plantilla, contrato_campos, permite_abono_capital, condonacion_tope,
+  tramite_pasos, pagare_activo, pagare_plantilla
 `;
 
 export function useEmpresaConfig() {
@@ -101,6 +107,9 @@ export function useEmpresaConfig() {
           contrato_campos: { ...DEFAULT_CONTRATO_CAMPOS, ...asObject(d.contrato_campos) },
           permite_abono_capital: d.permite_abono_capital,
           condonacion_tope: Number(d.condonacion_tope),
+          tramite_pasos: { ...PASOS_BASE, ...(asObject(d.tramite_pasos) as Partial<PasosEmpresa>) },
+          pagare_activo: d.pagare_activo,
+          pagare_plantilla: d.pagare_plantilla || PAGARE_BASE,
         };
       }
       return {
@@ -114,6 +123,9 @@ export function useEmpresaConfig() {
         contrato_campos: DEFAULT_CONTRATO_CAMPOS,
         permite_abono_capital: true,
         condonacion_tope: 0,
+        tramite_pasos: PASOS_BASE,
+        pagare_activo: true,
+        pagare_plantilla: PAGARE_BASE,
       };
     },
     staleTime: 5 * 60 * 1000,
@@ -134,6 +146,10 @@ export function useSaveEmpresaConfig() {
         contrato_campos: config.contrato_campos,
         permite_abono_capital: config.permite_abono_capital,
         condonacion_tope: config.condonacion_tope,
+        tramite_pasos: config.tramite_pasos,
+        pagare_activo: config.pagare_activo,
+        // Sin cambios se guarda vacío: así sigue al texto estándar si se mejora.
+        pagare_plantilla: config.pagare_plantilla.trim() === PAGARE_BASE ? null : config.pagare_plantilla.trim() || null,
         updated_at: new Date().toISOString(),
       };
 

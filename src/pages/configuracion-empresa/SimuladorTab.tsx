@@ -164,7 +164,12 @@ export function SimuladorTab() {
           mora_pagada: 0,
         };
       });
-      const doc = await generarContrato(prestamoData, mockCuotas);
+      const texto = config ? Object.entries({
+        cliente_nombre: prestamoData.clienteNombre, cliente_dni: prestamoData.clienteDni, cliente_documento: "INE", cliente_direccion: prestamoData.clienteDireccion, cliente_telefono: prestamoData.clienteTelefono,
+        monto_solicitado: "$1,000.00", monto_total_pagar: "$1,200.00", num_cuotas: "12", valor_cuota: "$100.00", frecuencia: "semanal", modalidad: "interés fijo", tasa_interes: "20", tipo_mora: "porcentaje", valor_mora: "5%",
+        fecha_primer_pago: fmtDate(prestamoData.fechaPrimerPago), fecha_registro: fmtDate(prestamoData.fechaRegistro), empresa_nombre: prestamoData.empresaNombre, notas: prestamoData.notas,
+      }).reduce((t, [k, v]) => t.split(`{{${k}}}`).join(v), config.contrato_plantilla) : null;
+      const doc = await generarContrato(prestamoData, mockCuotas, config && texto ? { texto, campos: config.contrato_campos } : undefined);
       void guardarPdf(doc, "contrato-prueba.pdf");
       toast.success("Contrato descargado");
     } catch (e) {

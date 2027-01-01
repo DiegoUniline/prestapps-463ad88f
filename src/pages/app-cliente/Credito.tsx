@@ -9,6 +9,7 @@ import { Arriba, Cabeza, GRIS, Hoja, Menu, useApp } from "./piezas";
 
 type N = number | null;
 interface Documento {
+  texto?: string; campos?: Record<string, boolean>;
   empresa: string; logo: string | null; cliente: { nombre: string; dni: string | null; direccion: string | null; telefono: string | null };
   prestamo: { folio: string | null; modalidad: string; monto: N; total: N; cuotas: number; frecuencia: string; tasa: N; cuota: N; redondeada: N; gastos: N; tipo_mora: string | null; valor_mora: N; estado: string; registro: string | null; primer_pago: string | null };
   cuotas: { num_cuota: number; capital: number; interes: number; capital_interes: number; fecha_vencimiento: string; dias_atraso: number; mora: number; saldo_total: number; status: string; fecha_pagada: string | null; capital_pagado: number; interes_pagado: number; mora_pagada: number }[];
@@ -53,7 +54,7 @@ export function Credito() {
         modalidad: t.modalidad, montoSolicitado: n(t.monto), montoTotalPagar: n(t.total), numCuotas: t.cuotas, frecuencia: t.frecuencia, tasaInteres: n(t.tasa), cuotaCalculada: n(t.cuota), cuotaRedondeada: n(t.redondeada), gastosLegales: n(t.gastos),
         tipoMora: t.tipo_mora ?? "porcentaje", valorMora: n(t.valor_mora), estado: t.estado, fechaRegistro: fmtDate(t.registro), fechaPrimerPago: fmtDate(t.primer_pago), caja: "—", ruta: "—", notas: "",
       };
-      const doc = cual === "contrato" ? await pdf.generarContrato(datos, x.cuotas) : await pdf.generarEstadoCuenta(datos, x.cuotas, x.pagos);
+      const doc = cual === "contrato" ? await pdf.generarContrato(datos, x.cuotas, x.texto ? { texto: x.texto, campos: x.campos ?? {} } : undefined) : await pdf.generarEstadoCuenta(datos, x.cuotas, x.pagos);
       await guardarPdf(doc, `${cual === "contrato" ? "contrato" : "estado-de-cuenta"}-${t.folio ?? "prestamo"}.pdf`);
     } catch (e) {
       if (e instanceof SesionVencida) vencida();

@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ArrowLeft, Pencil, Save, X, Trash2, MapPin, Loader2, User, Briefcase, Users, ShieldCheck, FileText, CreditCard, Upload, Camera, Building2, Landmark, MessageCircle } from "lucide-react";
+import { ArrowLeft, Pencil, Save, X, Trash2, MapPin, Loader2, User, Briefcase, Users, ShieldCheck, FileText, CreditCard, Upload, Camera, Building2, Landmark, MessageCircle, FolderOpen } from "lucide-react";
 import { useCliente, useCreateCliente, useUpdateCliente, useDeleteCliente } from "@/hooks/useClientes";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useWaPanel } from "@/hooks/useWaPanel";
@@ -24,6 +24,7 @@ import type { ClienteInsert } from "@/types/cliente";
 import { $$, errorMessage, fmtDate } from "@/lib/utils";
 import { comprimirImagen } from "@/lib/imagen";
 import { RiesgoClienteCard } from "@/components/RiesgoClienteCard";
+import { ExpedienteCliente } from "@/components/ExpedienteCliente";
 import BuroCreditoSection from "@/components/BuroCreditoSection";
 
 // ── Hooks ────────────────────────────────────────────────────────
@@ -366,11 +367,12 @@ export default function ClienteDetallePage() {
 
       {/* Tabs */}
       <Tabs defaultValue="personal" className="space-y-4">
-        <TabsList className="w-full grid grid-cols-4 md:grid-cols-7 h-auto">
+        <TabsList className="w-full grid grid-cols-4 lg:grid-cols-8 h-auto">
           <TabsTrigger value="personal" className="text-xs gap-1.5 py-2"><User className="h-3.5 w-3.5" /><span className="hidden sm:inline">Personal</span><span className="sm:hidden">Datos</span></TabsTrigger>
           <TabsTrigger value="trabajo" className="text-xs gap-1.5 py-2"><Briefcase className="h-3.5 w-3.5" />Trabajo</TabsTrigger>
           <TabsTrigger value="referencias" className="text-xs gap-1.5 py-2"><Users className="h-3.5 w-3.5" /><span className="hidden sm:inline">Referencias</span><span className="sm:hidden">Refs</span></TabsTrigger>
           <TabsTrigger value="aval" className="text-xs gap-1.5 py-2"><ShieldCheck className="h-3.5 w-3.5" />Aval</TabsTrigger>
+          {!isNew && <TabsTrigger value="documentos" className="text-xs gap-1.5 py-2"><FolderOpen className="h-3.5 w-3.5" />Documentos</TabsTrigger>}
           {!isNew && <TabsTrigger value="prestamos" className="text-xs gap-1.5 py-2"><FileText className="h-3.5 w-3.5" />Préstamos</TabsTrigger>}
           {!isNew && <TabsTrigger value="pagos" className="text-xs gap-1.5 py-2"><CreditCard className="h-3.5 w-3.5" />Pagos</TabsTrigger>}
           {!isNew && <TabsTrigger value="buro" className="text-xs gap-1.5 py-2"><Landmark className="h-3.5 w-3.5" />Buró</TabsTrigger>}
@@ -595,6 +597,9 @@ export default function ClienteDetallePage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* ── Tab: Documentos ── */}
+        {!isNew && cliente && <TabsContent value="documentos"><ExpedienteCliente clienteId={cliente.id} nombre={cliente.nombre_completo} telefono={cliente.telefono} /></TabsContent>}
 
         {/* ── Tab: Préstamos ───────────────────────────────── */}
         {!isNew && (

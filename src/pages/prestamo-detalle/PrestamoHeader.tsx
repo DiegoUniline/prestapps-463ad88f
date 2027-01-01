@@ -12,6 +12,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { PhotoLightbox } from "@/components/shared/PhotoLightbox";
 import type { AppRole } from "@/hooks/useCurrentUserRole";
 import { useCan } from "@/hooks/usePermisos";
+import { FirmaPrestamo } from "@/components/FirmaPrestamo";
 import { estadoBadge, type PrestamoDetalle, type CuotaAmort, type DocType } from "./utils";
 
 interface PrestamoHeaderProps {
@@ -103,6 +104,7 @@ export function PrestamoHeader({
         <Button variant="secondary" size="sm" className="h-8 text-[11px] md:text-[12px] text-muted-foreground hover:text-primary" onClick={() => handlePdf("contrato")}>
           <FileSignature className="h-3.5 w-3.5 mr-1" />Contrato
         </Button>
+        {cliente && <FirmaPrestamo prestamo={prestamo} cliente={cliente} estado={estado} folio={folioId} />}
         <Button variant="secondary" size="sm" className="h-8 text-[11px] md:text-[12px] text-muted-foreground hover:text-primary" onClick={() => handlePdf("pagos")}>
           <Receipt className="h-3.5 w-3.5 mr-1" />Pagos
         </Button>

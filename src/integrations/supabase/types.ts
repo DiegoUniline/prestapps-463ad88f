@@ -1022,6 +1022,9 @@ export type Database = {
       empresa_config: {
         Row: {
           condonacion_tope: number
+          pagare_activo: boolean
+          pagare_plantilla: string | null
+          tramite_pasos: Json
           permite_abono_capital: boolean
           contrato_campos: Json | null
           contrato_plantilla: string | null
@@ -1036,6 +1039,9 @@ export type Database = {
         }
         Insert: {
           condonacion_tope?: number
+          pagare_activo?: boolean
+          pagare_plantilla?: string | null
+          tramite_pasos?: Json
           permite_abono_capital?: boolean
           contrato_campos?: Json | null
           contrato_plantilla?: string | null
@@ -1050,6 +1056,9 @@ export type Database = {
         }
         Update: {
           condonacion_tope?: number
+          pagare_activo?: boolean
+          pagare_plantilla?: string | null
+          tramite_pasos?: Json
           permite_abono_capital?: boolean
           contrato_campos?: Json | null
           contrato_plantilla?: string | null
