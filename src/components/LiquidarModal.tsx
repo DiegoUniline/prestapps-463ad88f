@@ -1,10 +1,12 @@
 import { useState, useMemo } from "react";
 import { invalidateFinanceQueries } from "@/lib/invalidateFinance";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Autorizacion, Motivo } from "@/components/cobro";
+import { leerCobroOpciones, puedeCondonar } from "@/lib/cobroOpciones";
+import { hoyNegocio } from "@/lib/fechaNegocio";
 import { useGeoLocation } from "@/hooks/useGeoLocation";
 import { rpcLiquidarPrestamo } from "@/lib/rpcIntegridad";
 import { toast } from "sonner";
-import { format } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,6 +50,7 @@ export function LiquidarModal({ open, onOpenChange, prestamoId, cuotasPendientes
   const [descuentoInteres, setDescuentoInteres] = useState(0);
   const [cajaId, setCajaId] = useState(cajas[0]?.id || "");
   const [saving, setSaving] = useState(false);
+  const [motivo, setMotivo] = useState("");
 
   const totals = useMemo(() => {
     const capital = cuotasPendientes.reduce((s, c) => s + c.saldo_capital, 0);
@@ -66,18 +69,20 @@ export function LiquidarModal({ open, onOpenChange, prestamoId, cuotasPendientes
     return totals.capital + interesConDescuento + moraConDescuento;
   }, [mode, totals, descuentoMora, descuentoInteres]);
 
-  const descuentoTotal = totals.total - montoAPagar;
+  const descuentoTotal = Math.round((totals.total - montoAPagar) * 100) / 100;
+  const c2 = (n: number) => Math.round(n * 100) / 100;
+  const condonar = mode === "completo" ? { mora: 0, interes: 0, motivo } : mode === "solo_capital" ? { mora: c2(totals.mora), interes: c2(totals.interes), motivo }
+    : { mora: c2(totals.mora * descuentoMora / 100), interes: c2(totals.interes * descuentoInteres / 100), motivo };
+  const { data: datos } = useQuery({
+    queryKey: ["cobro-opciones", prestamoId, "liquidar"], enabled: open && !!prestamoId, staleTime: 0,
+    queryFn: () => leerCobroOpciones(prestamoId, 0, hoyNegocio(), { mora: 0, interes: 0 }),
+  });
+  const puede = descuentoTotal <= 0 || (!!motivo.trim() && !!datos && puedeCondonar(datos, condonar));
 
   const handleLiquidar = async () => {
     if (!cajaId || montoAPagar <= 0) return;
     setSaving(true);
     try {
-      const notaLiquidacion = mode === "completo"
-        ? "Liquidación total"
-        : mode === "solo_capital"
-          ? `Liquidación solo capital (condonado: ${$$(descuentoTotal)})`
-          : `Liquidación con descuento mora ${descuentoMora}%${descuentoInteres > 0 ? ` + interés ${descuentoInteres}%` : ""} (condonado: ${$$(descuentoTotal)})`;
-
       // Una sola transacción: condonaciones por cuota + pago + nota + rebuild de amortización
       const res = await rpcLiquidarPrestamo({
         prestamoId,
@@ -87,11 +92,11 @@ export function LiquidarModal({ open, onOpenChange, prestamoId, cuotasPendientes
         descInteresPct: mode === "descuento" ? descuentoInteres : 0,
         cobradorId: cobradorId || null,
         rutaId: rutaId || null,
-        fechaPago: format(new Date(), "yyyy-MM-dd"),
+        fechaPago: hoyNegocio(),
         gpsLat: geo.lat || null,
         gpsLng: geo.lng || null,
         montoEsperado: Math.round(montoAPagar * 100) / 100,
-        nota: notaLiquidacion,
+        nota: descuentoTotal > 0 ? motivo.trim() : "",
       });
 
       invalidateFinanceQueries(queryClient, { prestamoId });
@@ -112,7 +117,7 @@ export function LiquidarModal({ open, onOpenChange, prestamoId, cuotasPendientes
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <HandCoins className="h-5 w-5 text-primary" />
@@ -200,6 +205,13 @@ export function LiquidarModal({ open, onOpenChange, prestamoId, cuotasPendientes
           </div>
         )}
 
+        {descuentoTotal > 0 && (
+          <div className="space-y-3 rounded-lg border p-3">
+            <Motivo valor={motivo} cambiar={setMotivo} />
+            {datos && <Autorizacion prestamoId={prestamoId} datos={datos} c={condonar} />}
+          </div>
+        )}
+
         {/* Caja */}
         <div className="space-y-1.5">
           <Label className="text-[13px]">Caja *</Label>
@@ -237,7 +249,7 @@ export function LiquidarModal({ open, onOpenChange, prestamoId, cuotasPendientes
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
           <Button
             onClick={handleLiquidar}
-            disabled={saving || !cajaId || montoAPagar <= 0}
+            disabled={saving || !cajaId || montoAPagar <= 0 || !puede}
             className="bg-primary hover:bg-primary/90"
           >
             {saving ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <HandCoins className="h-4 w-4 mr-1.5" />}

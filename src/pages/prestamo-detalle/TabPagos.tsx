@@ -30,6 +30,19 @@ interface TabPagosProps {
   totalPagosCapital: number;
 }
 
+/** Lo que se eligió en el cobro: abono a capital y lo condonado con su motivo. */
+function NotaPago({ pg }: { pg: PagoRow }) {
+  const cond = Array.isArray(pg.descuentos)
+    ? pg.descuentos.reduce<number>((t, d) => { const x = d as { mora?: number; interes?: number; monto?: number }; return t + Number(x.mora ?? x.monto ?? 0) + Number(x.interes ?? 0); }, 0) : 0;
+  if (!pg.abono_capital && cond <= 0) return null;
+  return (
+    <span className="mt-1 flex flex-wrap gap-1 whitespace-normal">
+      {pg.abono_capital > 0 && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">Abono a capital {$$(pg.abono_capital)} · {pg.excedente === "menor_cuota" ? "cuota más baja" : "menos cuotas"}</span>}
+      {cond > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900 dark:bg-amber-400/15 dark:text-amber-300">Condonado {$$(cond)}{pg.motivo_condonacion ? ` · ${pg.motivo_condonacion}` : ""}</span>}
+    </span>
+  );
+}
+
 export function TabPagos({
   pagosRaw, isCancelado, handleSendReceiptWA, pdfPrestamo, pdfPagos, shortId, setDocPreview,
   setEditPagoData, setEditPagoOpen, setSelectedPago, setAnularPagoOpen, totalPagosMonto,
@@ -66,6 +79,7 @@ export function TabPagos({
                     <div className="flex justify-between"><span className="text-muted-foreground">Método</span><span>{pg.metodo_pago || "Efectivo"}</span></div>
                     <div className="flex justify-between"><span className="text-muted-foreground">Caja</span><span>{cajaName}</span></div>
                   </div>
+                  <NotaPago pg={pg} />
                   <div className="flex items-center justify-between mt-2 pt-2 border-t">
                     {isAnulado ? (
                       <span className="inline-flex items-center rounded px-2 py-0.5 text-[10px] font-medium border border-destructive text-destructive">
@@ -129,7 +143,7 @@ export function TabPagos({
                     )}>
                       <TableCell className="px-3 text-[12px]">{fmtDate(pg.created_at)}</TableCell>
                       <TableCell className="px-3 text-[12px] text-muted-foreground">#{i + 1}</TableCell>
-                      <TableCell className="px-3 text-[13px] font-medium">{$$(Number(pg.monto_recibido))}</TableCell>
+                      <TableCell className="px-3 text-[13px] font-medium">{$$(Number(pg.monto_recibido))}<NotaPago pg={pg} /></TableCell>
                       <TableCell className={cn("px-3 text-[12px]", (pg.aplicado_mora || 0) > 0 ? "text-destructive" : "text-[hsl(220,14%,83%)]")}>{(pg.aplicado_mora || 0) > 0 ? $$(pg.aplicado_mora) : "—"}</TableCell>
                       <TableCell className="px-3 text-[12px]">{dash(pg.aplicado_interes) || $$(pg.aplicado_interes)}</TableCell>
                       <TableCell className="px-3 text-[12px]">{dash(pg.aplicado_capital) || $$(pg.aplicado_capital)}</TableCell>

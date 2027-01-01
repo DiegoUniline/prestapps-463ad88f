@@ -27,19 +27,19 @@ export function CobrarCliente({ clienteId, nombre, cerrar }: { clienteId: string
       return data;
     },
   });
-  const [completo, setCompleto] = useState<{ parada: Parada; cuotas: CuotaPago[] } | null>(null);
+  const [completo, setCompleto] = useState<{ parada: Parada; cuotas: CuotaPago[]; abono?: number } | null>(null);
   // Se conserva lo que se abrió: al guardar, la lista se actualiza por detrás del comprobante.
   const [abiertos, setAbiertos] = useState<Parada[] | null>(null);
   const vigentes = data?.creditos.filter((c) => c.saldo > 0);
   if (vigentes?.length && !abiertos) setAbiertos(vigentes);
 
-  const abrirCompleto = async (p: Parada) => {
-    try { setCompleto({ parada: p, cuotas: await cuotasPorCobrar(p.id) }); } catch { toast.error("No se pudieron cargar las cuotas"); }
+  const abrirCompleto = async (p: Parada, abono?: number) => {
+    try { setCompleto({ parada: p, cuotas: await cuotasPorCobrar(p.id), abono }); } catch { toast.error("No se pudieron cargar las cuotas"); }
   };
 
   if (completo) return (
     <PagoModal open onOpenChange={(o) => !o && cerrar()} prestamoId={completo.parada.id} cuotasPendientes={completo.cuotas} cajas={cajas}
-      rutaId={completo.parada.rutaId} cobradorId={completo.parada.cobradorId} montoInicial={montoSugerido(completo.parada, hoyNegocio())} />
+      rutaId={completo.parada.rutaId} cobradorId={completo.parada.cobradorId} montoInicial={completo.abono ?? montoSugerido(completo.parada, hoyNegocio())} excedenteInicial={completo.abono ? "menos_cuotas" : undefined} />
   );
   if (!abiertos) return (
     <Hoja abierta cerrar={cerrar} titulo={nombre}>
@@ -48,6 +48,6 @@ export function CobrarCliente({ clienteId, nombre, cerrar }: { clienteId: string
     </Hoja>
   );
   return abiertos.length > 1
-    ? <HojaCobroVarios creditos={abiertos} otros={data?.otros} cajas={cajas} cerrar={cerrar} masOpciones={abrirCompleto} comprobante={comprobante} />
-    : <HojaCobro parada={abiertos[0]} cajas={cajas} cerrar={cerrar} masOpciones={() => abrirCompleto(abiertos[0])} comprobante={comprobante} />;
+    ? <HojaCobroVarios creditos={abiertos} otros={data?.otros} cajas={cajas} cerrar={cerrar} masOpciones={(p) => abrirCompleto(p)} comprobante={comprobante} />
+    : <HojaCobro parada={abiertos[0]} cajas={cajas} cerrar={cerrar} masOpciones={(abono) => abrirCompleto(abiertos[0], abono)} comprobante={comprobante} />;
 }

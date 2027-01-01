@@ -16,6 +16,8 @@ export type Database = {
     Tables: {
       amortizacion: {
         Row: {
+          capital_abonado: number
+          interes_ahorrado: number
           avisado: boolean | null
           capital: number | null
           capital_interes: number | null
@@ -43,6 +45,8 @@ export type Database = {
           status: string | null
         }
         Insert: {
+          capital_abonado?: number
+          interes_ahorrado?: number
           avisado?: boolean | null
           capital?: number | null
           capital_interes?: number | null
@@ -70,6 +74,8 @@ export type Database = {
           status?: string | null
         }
         Update: {
+          capital_abonado?: number
+          interes_ahorrado?: number
           avisado?: boolean | null
           capital?: number | null
           capital_interes?: number | null
@@ -1015,6 +1021,8 @@ export type Database = {
       }
       empresa_config: {
         Row: {
+          condonacion_tope: number
+          permite_abono_capital: boolean
           contrato_campos: Json | null
           contrato_plantilla: string | null
           created_at: string | null
@@ -1027,6 +1035,8 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          condonacion_tope?: number
+          permite_abono_capital?: boolean
           contrato_campos?: Json | null
           contrato_plantilla?: string | null
           created_at?: string | null
@@ -1039,6 +1049,8 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          condonacion_tope?: number
+          permite_abono_capital?: boolean
           contrato_campos?: Json | null
           contrato_plantilla?: string | null
           created_at?: string | null
@@ -1433,6 +1445,10 @@ export type Database = {
       }
       pagos: {
         Row: {
+          abono_capital: number
+          excedente: string | null
+          interes_ahorrado: number
+          motivo_condonacion: string | null
           anulado: boolean
           anulado_en: string | null
           anulado_por: string | null
@@ -1460,6 +1476,10 @@ export type Database = {
           ruta_id: string | null
         }
         Insert: {
+          abono_capital?: number
+          excedente?: string | null
+          interes_ahorrado?: number
+          motivo_condonacion?: string | null
           anulado?: boolean
           anulado_en?: string | null
           anulado_por?: string | null
@@ -1487,6 +1507,10 @@ export type Database = {
           ruta_id?: string | null
         }
         Update: {
+          abono_capital?: number
+          excedente?: string | null
+          interes_ahorrado?: number
+          motivo_condonacion?: string | null
           anulado?: boolean
           anulado_en?: string | null
           anulado_por?: string | null

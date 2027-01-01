@@ -1,3 +1,4 @@
+import type { OpcionesPago } from "@/lib/cobroOpciones";
 import { rpc } from "@/lib/supabaseQuery";
 import { useAuthStore } from "@/stores/authStore";
 import { procesarColaWhatsApp } from "@/lib/whatsappCola";
@@ -174,7 +175,8 @@ export interface RegistrarPagoArgs {
   gpsLng: number | null;
   /** null: el servidor reparte el monto (mora, interés y capital, cuota por cuota). */
   distribution: { cuotaId: string; mora: number; interes: number; capital: number }[] | null;
-  descuentos?: { cuota_id: string; monto: number }[] | null;
+  /** Qué hacer con lo que sobra y qué se condona. Con esto el servidor reparte y no usa `distribution`. */
+  opciones?: OpcionesPago | null;
 }
 
 export function rpcRegistrarPagoCompleto(a: RegistrarPagoArgs) {
@@ -189,7 +191,7 @@ export function rpcRegistrarPagoCompleto(a: RegistrarPagoArgs) {
     p_gps_lat: a.gpsLat,
     p_gps_lng: a.gpsLng,
     p_distribution: a.distribution,
-    p_descuentos: a.descuentos?.length ? a.descuentos : null,
+    p_descuentos: a.opciones ?? null,
   });
 }
 

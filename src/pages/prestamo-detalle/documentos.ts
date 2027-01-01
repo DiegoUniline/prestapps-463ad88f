@@ -84,7 +84,7 @@ export function buildPdfData({ prestamo, cliente, caja, ruta, estado, empresaDat
     saldo_total: Number(c.saldo_total || 0),
     status: c.status || "Pendiente",
     fecha_pagada: c.fecha_pagada,
-    capital_pagado: Number(c.capital_pagado || 0),
+    capital_pagado: Number(c.capital_pagado || 0) + Number(c.capital_abonado || 0),
     interes_pagado: Number(c.interes_pagado || 0),
     mora_pagada: Number(c.mora_pagada || 0),
   }));

@@ -193,7 +193,7 @@ export function HojaCobroVarios({ creditos: todos, cajas, cerrar, masOpciones, c
         {guardando && <Loader2 className="h-5 w-5 animate-spin" />}Cobrar {$$(monto)}
       </button>
       </div>
-      {activos.length === 1 && <button type="button" onClick={() => masOpciones(activos[0])} className="mt-1 h-11 w-full text-[13px] font-semibold text-muted-foreground">Descontar mora o cambiar fecha en {activos[0].folio}</button>}
+      {activos.length === 1 && <button type="button" onClick={() => masOpciones(activos[0])} className="mt-1 h-11 w-full text-[13px] font-semibold text-muted-foreground">Condonar, abonar a capital o cambiar fecha en {activos[0].folio}</button>}
     </Hoja>
   );
 }

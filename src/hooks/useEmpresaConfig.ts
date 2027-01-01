@@ -40,6 +40,8 @@ export interface EmpresaConfig {
   ticket_campos: TicketCampos;
   contrato_plantilla: string;
   contrato_campos: ContratoCampos;
+  permite_abono_capital: boolean;
+  condonacion_tope: number;
 }
 
 const DEFAULT_TICKET_CAMPOS: TicketCampos = {
@@ -72,7 +74,7 @@ function asObject(v: Json | null): Record<string, Json | undefined> {
 
 const CONFIG_COLUMNS = `
   id, empresa_id, ticket_mostrar_logo, ticket_encabezado, ticket_pie,
-  ticket_campos, contrato_plantilla, contrato_campos
+  ticket_campos, contrato_plantilla, contrato_campos, permite_abono_capital, condonacion_tope
 `;
 
 export function useEmpresaConfig() {
@@ -97,6 +99,8 @@ export function useEmpresaConfig() {
           ticket_campos: { ...DEFAULT_TICKET_CAMPOS, ...asObject(d.ticket_campos) },
           contrato_plantilla: d.contrato_plantilla || DEFAULT_CONTRATO_PLANTILLA,
           contrato_campos: { ...DEFAULT_CONTRATO_CAMPOS, ...asObject(d.contrato_campos) },
+          permite_abono_capital: d.permite_abono_capital,
+          condonacion_tope: Number(d.condonacion_tope),
         };
       }
       return {
@@ -108,6 +112,8 @@ export function useEmpresaConfig() {
         ticket_campos: DEFAULT_TICKET_CAMPOS,
         contrato_plantilla: DEFAULT_CONTRATO_PLANTILLA,
         contrato_campos: DEFAULT_CONTRATO_CAMPOS,
+        permite_abono_capital: true,
+        condonacion_tope: 0,
       };
     },
     staleTime: 5 * 60 * 1000,
@@ -126,6 +132,8 @@ export function useSaveEmpresaConfig() {
         ticket_campos: config.ticket_campos,
         contrato_plantilla: config.contrato_plantilla,
         contrato_campos: config.contrato_campos,
+        permite_abono_capital: config.permite_abono_capital,
+        condonacion_tope: config.condonacion_tope,
         updated_at: new Date().toISOString(),
       };
 

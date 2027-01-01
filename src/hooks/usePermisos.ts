@@ -16,7 +16,7 @@ export type PermisoModule =
 export type PermisoAction =
   | "ver" | "agregar" | "editar" | "eliminar"
   // Acciones especiales
-  | "anular_pago" | "cancelar_prestamo" | "reestructurar"
+  | "anular_pago" | "condonar" | "abono_capital" | "cancelar_prestamo" | "reestructurar"
   | "reasignar" | "liquidar_ruta" | "aprobar_solicitud"
   | "rechazar_solicitud" | "enviar_whatsapp";
 
@@ -51,6 +51,8 @@ export const MODULE_DEFINITIONS: ModuleDef[] = [
     key: "pagos", label: "Pagos", actions: [
       ...baseActions,
       { key: "anular_pago", label: "Anular Pago" },
+      { key: "abono_capital", label: "Abonar a capital" },
+      { key: "condonar", label: "Condonar y autorizar condonaciones" },
     ],
   },
   { key: "promesas", label: "Promesas", actions: baseActions },

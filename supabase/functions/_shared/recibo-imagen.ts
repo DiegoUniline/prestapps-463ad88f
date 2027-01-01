@@ -8,6 +8,8 @@ export interface ReciboDatos {
   empresa: string; empresa_telefono: string | null; empresa_direccion: string | null; simbolo: string;
   cliente: string; dni: string | null; telefono: string | null; folio: string; fecha: string; metodo: string;
   monto: number; mora: number; interes: number; capital: number; descuento: number;
+  /** Parte del capital que se abonó de más y el interés que por eso ya no se cobra. */
+  abono?: number; ahorro?: number;
   cuotas_pagadas: number; num_cuotas: number; saldo: number;
   /** Un cobro repartido entre varios créditos. */
   creditos?: { folio: string; monto: number; saldo: number }[];
@@ -106,12 +108,15 @@ export function reciboSvg(d: ReciboDatos, cfg: TicketConfig = {}, logo?: string 
   if (ver("prestamo_id") && !varios.length) fila("Crédito", d.folio);
   for (const c of varios) fila(limpio(c.folio), ver("saldo_pendiente") ? `${$(c.monto)} · queda ${$(c.saldo)}` : $(c.monto));
   // El desglose solo aporta si el pago cubrió algo más que capital.
-  if (d.mora > 0 || d.interes > 0) {
-    if (ver("aplicado_capital") && d.capital > 0) fila("A capital", $(d.capital));
+  const abono = Number(d.abono ?? 0), capital = Math.round((d.capital - abono) * 100) / 100;
+  if (d.mora > 0 || d.interes > 0 || abono > 0) {
+    if (ver("aplicado_capital") && capital > 0) fila("A capital", $(capital));
     if (ver("aplicado_interes") && d.interes > 0) fila("A interés", $(d.interes));
     if (ver("aplicado_mora") && d.mora > 0) fila("A mora", $(d.mora));
   }
-  if (d.descuento > 0) fila("Descuento", $(d.descuento));
+  if (abono > 0) fila("Abono a capital", $(abono));
+  if (Number(d.ahorro ?? 0) > 0) fila("Interés que ya no pagas", $(Number(d.ahorro)));
+  if (d.descuento > 0) fila("Te condonamos", $(d.descuento));
   if (ver("cobrador")) fila("Te atendió", d.cobrador);
   y += 16;
 
@@ -173,6 +178,8 @@ export function reciboTexto(mensaje: string | null | undefined, d: ReciboDatos, 
     base || `Hola ${d.cliente.trim()}, recibimos tu pago. ¡Gracias!`, "",
     `✅ *Pago:* ${monto}`,
     varios ? null : `📋 *Crédito:* ${d.folio}`,
+    Number(d.abono ?? 0) > 0 ? `📉 *Abono a capital:* ${dinero(d, Number(d.abono))}${Number(d.ahorro ?? 0) > 0 ? `. Ya no pagas ${dinero(d, Number(d.ahorro))} de interés` : ""}` : null,
+    d.descuento > 0 ? `🤝 *Te condonamos:* ${dinero(d, d.descuento)}` : null,
     d.saldo <= 0 ? "🎉 *Crédito liquidado*" : `💰 *Te queda:* ${dinero(d, d.saldo)}`,
     d.saldo > 0 && d.proxima_fecha
       ? vaAtrasado(d) ? `⚠️ *Cuota pendiente:* ${dinero(d, d.proxima_monto)}, venció el ${d.proxima_fecha}` : `📅 *Próximo pago:* ${dinero(d, d.proxima_monto)} el ${d.proxima_fecha}`

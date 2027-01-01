@@ -4,7 +4,9 @@ import { format, startOfMonth, endOfMonth, parseISO } from "date-fns";
 import { hoyNegocioDate, rangoNegocio } from "@/lib/fechaNegocio";
 import { es } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchAllRows } from "@/lib/supabaseQuery";
+import { fetchAllRows, rpc } from "@/lib/supabaseQuery";
+import { COLUMNAS_CONDONACIONES, type Condonacion, Condonaciones, totalesCondonaciones } from "@/pages/reportes/Condonaciones";
+import { useSearchParams } from "react-router-dom";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
@@ -133,7 +135,8 @@ export default function ReportesPage() {
   const { empresaId } = useEmpresa();
   const [from, setFrom] = useState(() => startOfMonth(hoyNegocioDate()));
   const [to, setTo] = useState(() => endOfMonth(hoyNegocioDate()));
-  const [tab, setTab] = useState("prestamos");
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(params.get("tab") === "condonaciones" ? "condonaciones" : "prestamos");
 
   const fromStr = format(from, "yyyy-MM-dd");
   const toStr = format(to, "yyyy-MM-dd");
@@ -176,7 +179,7 @@ export default function ReportesPage() {
     queryFn: async () => {
       const data = await fetchAllRows(supabase
         .from("amortizacion")
-        .select("id, num_cuota, capital, interes, capital_interes, mora, capital_pagado, interes_pagado, mora_pagada, saldo_capital, saldo_interes, saldo_mora, saldo_total, status, fecha_vencimiento, dias_atraso, prestamo_id, prestamos(id, clientes(nombre_completo), rutas(nombre))")
+        .select("id, num_cuota, capital, interes, capital_interes, mora, capital_pagado, capital_abonado, interes_pagado, mora_pagada, saldo_capital, saldo_interes, saldo_mora, saldo_total, status, fecha_vencimiento, dias_atraso, prestamo_id, prestamos(id, clientes(nombre_completo), rutas(nombre))")
         .eq("empresa_id", empresaId!)
         .gte("fecha_vencimiento", fromStr)
         .lte("fecha_vencimiento", toStr)
@@ -186,12 +189,24 @@ export default function ReportesPage() {
     enabled: !!empresaId,
   });
 
+  const { data: condonacionesRaw = [], isLoading: cargandoCondonaciones } = useQuery({
+    queryKey: ["rpt-condonaciones", empresaId, fromStr, toStr],
+    queryFn: async () => {
+      const { data, error } = await rpc<Condonacion[]>("condonaciones_reporte", { p_desde: fromStr, p_hasta: toStr });
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!empresaId && tab === "condonaciones",
+  });
+
   // ── Filters ──
   const [estadoFilter, setEstadoFilter] = useState("todos");
   const [cuotaStatusFilter, setCuotaStatusFilter] = useState("todos");
   const [searchFilter, setSearchFilter] = useState("");
 
   // ── Computed data ──
+
+  const condonaciones = useMemo(() => condonacionesRaw.filter((c) => c.cliente.toLowerCase().includes(searchFilter.toLowerCase())), [condonacionesRaw, searchFilter]);
 
   // PRÉSTAMOS
   const prestamosData = useMemo(() => {
@@ -353,6 +368,7 @@ export default function ReportesPage() {
       prestamos: { title: "Reporte de Préstamos", columns: prestamosColumns, rows: prestamosData, totals: prestamosTotals },
       cobranza: { title: "Reporte de Cobranza", columns: pagosColumns, rows: pagosData, totals: pagosTotals },
       cuotas: { title: "Reporte de Cuotas", columns: cuotasColumns, rows: cuotasData, totals: cuotasTotals },
+      condonaciones: { title: "Reporte de Condonaciones", columns: COLUMNAS_CONDONACIONES, rows: condonaciones, totals: totalesCondonaciones(condonaciones) },
     };
     const cfg = configs[tab];
     const opts = { ...cfg, dateRange };
@@ -394,6 +410,7 @@ export default function ReportesPage() {
           <TabsTrigger value="prestamos" className="text-xs">Préstamos</TabsTrigger>
           <TabsTrigger value="cobranza" className="text-xs">Cobranza</TabsTrigger>
           <TabsTrigger value="cuotas" className="text-xs">Cuotas</TabsTrigger>
+          <TabsTrigger value="condonaciones" className="text-xs">Condonaciones</TabsTrigger>
         </TabsList>
 
         <TabsContent value="resumen" className="mt-3">
@@ -458,6 +475,9 @@ export default function ReportesPage() {
               <ReportTable columns={cuotasColumns} rows={cuotasData} totals={cuotasTotals} />
             </CardContent>
           </Card>
+        </TabsContent>
+        <TabsContent value="condonaciones" className="mt-3">
+          <Condonaciones filas={condonaciones} cargando={cargandoCondonaciones} />
         </TabsContent>
       </Tabs>
       </div>

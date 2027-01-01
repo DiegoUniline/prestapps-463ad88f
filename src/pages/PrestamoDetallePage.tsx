@@ -27,6 +27,7 @@ import { sendReceiptAsImage } from "@/lib/whatsappReceipt";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import { cuotaVisualStatus, type Actividad, type CuotaAmort, type PagoRow } from "@/pages/prestamo-detalle/utils";
+import { CondonacionesPendientes } from "@/components/CondonacionesPendientes";
 import { KpiCards } from "@/pages/prestamo-detalle/ui";
 import { buildActividad, buildPdfData } from "@/pages/prestamo-detalle/documentos";
 import { PrestamoHeader } from "@/pages/prestamo-detalle/PrestamoHeader";
@@ -124,7 +125,7 @@ export default function PrestamoDetallePage() {
   const ruta = prestamo.rutas;
 
   // KPI calculations
-  const totalPagado = amort.reduce((s, c) => s + Number(c.capital_pagado || 0) + Number(c.interes_pagado || 0) + Number(c.mora_pagada || 0), 0);
+  const totalPagado = amort.reduce((s, c) => s + Number(c.capital_pagado || 0) + Number(c.interes_pagado || 0) + Number(c.mora_pagada || 0) + Number(c.capital_abonado || 0), 0);
   const saldoPendiente = amort.reduce((s, c) => s + Number(c.saldo_total || 0), 0);
   const cuotasVencidas = amort.filter((c) => cuotaVisualStatus(c) === "Vencida").length;
   const cuotasPagadas = amort.filter((c) => cuotaVisualStatus(c) === "Pagada").length;
@@ -273,6 +274,7 @@ export default function PrestamoDetallePage() {
 
       {/* ── KPI CARDS ─────────────────────────────────────────── */}
       <KpiCards kpis={kpis} />
+      <CondonacionesPendientes prestamoId={prestamo.id} />
 
       {/* ── BODY ── */}
       {(() => {

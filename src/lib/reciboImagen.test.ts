@@ -19,6 +19,13 @@ describe("recibo como imagen", () => {
     expect(reciboSvg(d, { ticket_campos: { cobrador: false } }).svg).not.toContain("Te atendió");
     expect(reciboSvg({ ...d, saldo: 0, proxima_fecha: null }).svg).toContain("Crédito liquidado");
   });
+  it("separa el abono a capital y dice lo condonado", () => {
+    const a = { ...d, capital: 4000, interes: 300, abono: 3000, ahorro: 900, descuento: 50 };
+    const { svg } = reciboSvg(a);
+    for (const t of ["$1,000.00", "Abono a capital", "$3,000.00", "Interés que ya no pagas", "$900.00", "Te condonamos"]) expect(svg).toContain(t);
+    expect(reciboTexto("", a)).toContain("*Abono a capital:* $3,000.00. Ya no pagas $900.00 de interés");
+    expect(svg).not.toContain("Descuento");
+  });
   it("nombres con letras decoradas o emojis", () => {
     expect(limpio("KARLA 𝐂𝐎𝐒𝐒 😎 ")).toBe("KARLA COSS");
   });

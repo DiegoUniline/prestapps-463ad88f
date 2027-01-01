@@ -1,6 +1,6 @@
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { invalidateFinanceQueries } from "@/lib/invalidateFinance";
-import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQueryClient, useQuery } from "@tanstack/react-query";
 import { useGeoLocation } from "@/hooks/useGeoLocation";
 import { supabase } from "@/integrations/supabase/client";
 import { esOperacionYaGuardada, rpcRegistrarPagoCompleto } from "@/lib/rpcIntegridad";
@@ -21,6 +21,9 @@ import { QuickCreateDialog, EntityType } from "@/components/shared/QuickCreateDi
 import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
+import { ElegirExcedente, PanelCondonar } from "@/components/cobro";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { type Condonar, type Excedente, leerCobroOpciones, puedeCondonar, repartirPago } from "@/lib/cobroOpciones";
 import { cn, $$, errorMessage } from "@/lib/utils";
 import { HandCoins, Info, Loader2, AlertTriangle, CalendarIcon } from "lucide-react";
 
@@ -38,15 +41,6 @@ interface Cuota {
   fecha_vencimiento: string;
 }
 
-interface PaymentDistribution {
-  cuotaId: string;
-  cuota: number;
-  mora: number;
-  interes: number;
-  capital: number;
-  total: number;
-}
-
 interface PagoModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -56,11 +50,13 @@ interface PagoModalProps {
   rutaId?: string | null;
   cobradorId?: string | null;
   montoInicial?: number;
+  /** Qué hacer con lo que sobre, si ya se eligió antes de abrir. */
+  excedenteInicial?: Excedente;
 }
 
+const NADA: Condonar = { mora: 0, interes: 0, motivo: "" };
 
-
-export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, cajas, rutaId, cobradorId, montoInicial }: PagoModalProps) {
+export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, cajas, rutaId, cobradorId, montoInicial, excedenteInicial = "adelantar" }: PagoModalProps) {
   const queryClient = useQueryClient();
   const { empresaId } = useEmpresa();
   const geo = useGeoLocation();
@@ -87,7 +83,8 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
   });
 
   const [montoRecibido, setMontoRecibido] = useState("");
-  const [descuento, setDescuento] = useState("");
+  const [modo, setModo] = useState<Excedente>(excedenteInicial);
+  const [condonar, setCondonar] = useState<Condonar>(NADA);
   const [metodo, setMetodo] = useState("");
   const [cajaId, setCajaId] = useState(cajas[0]?.id || "");
   const [fechaPago, setFechaPago] = useState<Date>(new Date());
@@ -128,56 +125,31 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
 
   const totalAdeudado = cuotasPendientes.reduce((s, c) => s + c.saldo_total, 0);
   const montoNum = parseFloat(montoRecibido) || 0;
-  const descuentoNum = parseFloat(descuento) || 0;
-  const montoEfectivo = montoNum + descuentoNum;
+  const condonado = Math.round((condonar.mora + condonar.interes) * 100) / 100;
 
-  // Distribute payment across installments (mora → interés → capital order)
-  const distribution = useMemo((): PaymentDistribution[] => {
-    if (montoEfectivo <= 0) return [];
-    let remaining = montoEfectivo;
-    const result: PaymentDistribution[] = [];
+  // La base dice cuánto sobra, cómo queda con cada opción y qué puede condonar este usuario.
+  const pedido = { monto: montoNum, fecha: format(fechaPago, "yyyy-MM-dd"), mora: condonar.mora, interes: condonar.interes };
+  const clave = useDebouncedValue(JSON.stringify(pedido), 350);
+  const { data: datos, isPlaceholderData, isFetching } = useQuery({
+    queryKey: ["cobro-opciones", prestamoId, clave],
+    queryFn: () => { const q = JSON.parse(clave) as typeof pedido; return leerCobroOpciones(prestamoId, q.monto, q.fecha, q); },
+    enabled: open && !!prestamoId,
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+  });
+  const alDia = !!datos && !isPlaceholderData && !isFetching && clave === JSON.stringify(pedido);
+  const ofrece = !!datos?.abono && !!datos.opciones;
+  const abono = ofrece && modo !== "adelantar" ? datos.sobra : 0;
 
-    for (const c of cuotasPendientes) {
-      if (remaining <= 0) break;
-      if (c.saldo_total <= 0) continue;
+  const distribution = useMemo(() => repartirPago(cuotasPendientes, montoNum - abono, condonar), [cuotasPendientes, montoNum, abono, condonar]);
+  const totalAplicado = distribution.reduce((s, d) => s + d.total, 0) + abono;
+  const sobrante = abono > 0 ? 0 : montoNum - totalAplicado;
+  const cuotasCubiertas = distribution.filter((d) => d.cubierta).length;
 
-      let mora = 0, interes = 0, capital = 0;
-
-      if (c.saldo_mora > 0 && remaining > 0) {
-        mora = Math.min(c.saldo_mora, remaining);
-        remaining -= mora;
-      }
-      if (c.saldo_interes > 0 && remaining > 0) {
-        interes = Math.min(c.saldo_interes, remaining);
-        remaining -= interes;
-      }
-      if (c.saldo_capital > 0 && remaining > 0) {
-        capital = Math.min(c.saldo_capital, remaining);
-        remaining -= capital;
-      }
-
-      const total = mora + interes + capital;
-      if (total > 0) {
-        result.push({ cuotaId: c.id, cuota: c.num_cuota, mora, interes, capital, total });
-      }
-    }
-
-    return result;
-  }, [montoEfectivo, cuotasPendientes]);
-
-  const totalAplicado = distribution.reduce((s, d) => s + d.total, 0);
-  const sobrante = montoEfectivo - totalAplicado;
-  const cuotasCubiertas = distribution.filter((d) => {
-    const c = cuotasPendientes.find((q) => q.num_cuota === d.cuota);
-    if (!c) return false;
-    return Math.abs(d.total - c.saldo_total) < 0.01;
-  }).length;
-
-  const cuotaDescuento = cuotasPendientes.find((c) => c.id === distribution[0]?.cuotaId);
-  const moraMaxDescuento = cuotaDescuento ? cuotaDescuento.saldo_mora : 0;
-  const descuentoExcedido = descuentoNum > 0 && descuentoNum - moraMaxDescuento > 0.005;
-
-  const canSubmit = montoNum > 0 && cajaId && distribution.length > 0 && !descuentoExcedido && sobrante <= 0.01 && !saving;
+  const conOpciones = abono > 0 || condonado > 0;
+  const condonaBien = condonado === 0 || (!!datos && condonar.mora <= datos.mora + 0.009 && condonar.interes <= datos.interes + 0.009 && !!condonar.motivo.trim() && puedeCondonar(datos, condonar));
+  // Con abono o condonación se confirma solo con los números recién calculados.
+  const canSubmit = montoNum > 0 && cajaId && totalAplicado > 0 && condonaBien && (!conOpciones || alDia) && sobrante <= 0.01 && !saving;
 
   const handleSubmit = async () => {
     setSaving(true);
@@ -193,7 +165,7 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
         capital: d.capital,
       }));
 
-      // Una sola transacción: descuento de mora + pago + amortización + caja + cobrador + estado
+      // Una sola transacción: condonación + pago + amortización + caja + cobrador + estado
       const res = await rpcRegistrarPagoCompleto({
         prestamoId,
         cajaId,
@@ -204,10 +176,11 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
         fechaPago: fechaPagoStr,
         gpsLat: geo.lat ?? null,
         gpsLng: geo.lng ?? null,
-        distribution: distJsonb,
-        descuentos: descuentoNum > 0 && distribution.length > 0
-          ? [{ cuota_id: distribution[0].cuotaId, monto: descuentoNum }]
-          : null,
+        distribution: conOpciones ? null : distJsonb,
+        opciones: conOpciones ? {
+          ...(abono > 0 && modo !== "adelantar" && { excedente: modo }),
+          ...(condonado > 0 && { mora: condonar.mora, interes: condonar.interes, motivo: condonar.motivo.trim() }),
+        } : null,
       });
 
       // Invalidate all finance-related queries
@@ -219,7 +192,8 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
 
       onOpenChange(false);
       setMontoRecibido("");
-      setDescuento("");
+      setCondonar(NADA);
+      setModo("adelantar");
       setFechaPago(new Date());
     } catch (err) {
       const msg = errorMessage(err) || String(err);
@@ -261,7 +235,7 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
 
           {/* Input fields — 2x2 grid */}
           <div className="grid grid-cols-2 gap-3">
-            <div>
+            <div className="col-span-2">
               <Label className="text-[12px] uppercase tracking-wider text-muted-foreground">Monto Recibido ($)</Label>
               <Input
                 type="number"
@@ -270,27 +244,16 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
                 placeholder="0.00"
                 value={montoRecibido}
                 onChange={(e) => setMontoRecibido(e.target.value)}
-                className="mt-1 h-9 text-[13px]"
+                className="mt-1 h-12 text-xl font-bold"
                 autoFocus
               />
             </div>
-            <div>
-              <Label className="text-[12px] uppercase tracking-wider text-muted-foreground">Descuento ($)</Label>
-              <Input
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="0.00"
-                value={descuento}
-                onChange={(e) => setDescuento(e.target.value)}
-                className="mt-1 h-9 text-[13px]"
-              />
-              {descuentoExcedido && (
-                <p className="text-[11px] text-destructive mt-1">
-                  Máximo {$$(moraMaxDescuento)} (mora de la cuota #{cuotaDescuento?.num_cuota ?? "—"})
-                </p>
-              )}
-            </div>
+            {datos && (ofrece || datos.mora + datos.interes > 0.009) && (
+              <div className="col-span-2 space-y-3">
+                {ofrece && <ElegirExcedente datos={datos} modo={modo} elegir={setModo} />}
+                <PanelCondonar prestamoId={prestamoId} datos={datos} c={condonar} cambiar={setCondonar} />
+              </div>
+            )}
             <div>
               <Label className="text-[12px] uppercase tracking-wider text-muted-foreground">Método de Pago</Label>
               <SearchableSelect
@@ -390,11 +353,11 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
           </div>
 
           {/* Payment summary: Monto a Pagar vs Monto Pagado */}
-          {(montoNum > 0 || descuentoNum > 0) && (() => {
+          {(montoNum > 0 || condonado > 0) && (() => {
             // Monto a Pagar = valor de la cuota actual (saldo_capital + saldo_interes + saldo_mora)
             const cuotaActual = cuotasPendientes.find(c => c.saldo_total > 0);
-            const montoCuota = cuotaActual ? cuotaActual.saldo_total : 0;
-            const montoAPagar = Math.max(0, montoCuota - descuentoNum);
+            const montoCuota = datos && datos.debe + condonado > 0 ? datos.debe + condonado : cuotaActual ? cuotaActual.saldo_total : 0;
+            const montoAPagar = Math.max(0, montoCuota - condonado);
             const diferencia = montoNum - montoAPagar;
             const isDeMenos = diferencia < -0.01;
             const isExacto = Math.abs(diferencia) <= 0.01;
@@ -405,11 +368,11 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
                   <div>
                     <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Monto a Pagar</p>
                     <p className="text-[15px] font-bold">{$$(montoAPagar)}</p>
-                    {descuentoNum > 0 && (
-                      <p className="text-[10px] text-muted-foreground">({$$(montoCuota)} - {$$(descuentoNum)} desc.)</p>
+                    {condonado > 0 && (
+                      <p className="text-[10px] text-muted-foreground">({$$(montoCuota)} - {$$(condonado)} condonado)</p>
                     )}
-                    {!descuentoNum && cuotaActual && (
-                      <p className="text-[10px] text-muted-foreground">Cuota #{cuotaActual.num_cuota}</p>
+                    {!condonado && cuotaActual && (
+                      <p className="text-[10px] text-muted-foreground">{datos && datos.debe > 0 ? "Vencido y cuota de hoy" : `Cuota #${cuotaActual.num_cuota}`}</p>
                     )}
                   </div>
                   <div>
@@ -423,9 +386,9 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
                   </div>
                   <div>
                     <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Monto a Aplicar</p>
-                    <p className="text-[15px] font-bold text-primary truncate">{$$(montoEfectivo)}</p>
-                    {descuentoNum > 0 && (
-                      <p className="text-[10px] text-muted-foreground">({$$(montoNum)} + {$$(descuentoNum)} desc.)</p>
+                    <p className="text-[15px] font-bold text-primary truncate">{$$(montoNum + condonado)}</p>
+                    {condonado > 0 && (
+                      <p className="text-[10px] text-muted-foreground">({$$(montoNum)} + {$$(condonado)} condonado)</p>
                     )}
                   </div>
                 </div>
@@ -434,7 +397,7 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
           })()}
 
           {/* Distribution preview */}
-          {distribution.length > 0 && (
+          {totalAplicado > 0 && (
             <>
               <Separator />
               <div>
@@ -455,8 +418,7 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
                     </thead>
                     <tbody>
                       {distribution.map((d) => {
-                        const c = cuotasPendientes.find((q) => q.num_cuota === d.cuota);
-                        const fullPaid = c && Math.abs(d.total - c.saldo_total) < 0.01;
+                        const fullPaid = d.cubierta;
                         return (
                           <tr key={d.cuota} className="border-t border-border/50">
                             <td className="px-3 py-1.5 font-medium">#{d.cuota}</td>
@@ -475,13 +437,21 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
                           </tr>
                         );
                       })}
+                      {abono > 0 && (
+                        <tr className="border-t border-border/50 bg-primary/5">
+                          <td colSpan={3} className="px-3 py-1.5 font-semibold text-primary">Abono a capital</td>
+                          <td className="px-3 py-1.5 text-right font-medium">{$$(abono)}</td>
+                          <td className="px-3 py-1.5 text-right font-medium">{$$(abono)}</td>
+                          <td />
+                        </tr>
+                      )}
                     </tbody>
                     <tfoot>
                       <tr className="border-t bg-table-header font-semibold text-[12px]">
                         <td className="px-3 py-1.5">Total</td>
                         <td className="px-3 py-1.5 text-right">{$$(distribution.reduce((s, d) => s + d.mora, 0))}</td>
                         <td className="px-3 py-1.5 text-right">{$$(distribution.reduce((s, d) => s + d.interes, 0))}</td>
-                        <td className="px-3 py-1.5 text-right">{$$(distribution.reduce((s, d) => s + d.capital, 0))}</td>
+                        <td className="px-3 py-1.5 text-right">{$$(distribution.reduce((s, d) => s + d.capital, 0) + abono)}</td>
                         <td className="px-3 py-1.5 text-right">{$$(totalAplicado)}</td>
                         <td className="px-3 py-1.5 text-center text-muted-foreground">{cuotasCubiertas} cubierta{cuotasCubiertas !== 1 ? "s" : ""}</td>
                       </tr>
