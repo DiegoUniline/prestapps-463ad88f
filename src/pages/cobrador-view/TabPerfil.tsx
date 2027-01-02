@@ -1,3 +1,4 @@
+import { avance } from "@/lib/soloInteres";
 import { supabase } from "@/integrations/supabase/client";
 import { $$, fmtDate } from "@/lib/utils";
 import { toast } from "sonner";
@@ -181,7 +182,7 @@ export function TabPerfil({
                       </div>
                       <div>
                         <p className="text-[9px] uppercase text-muted-foreground">Cuotas</p>
-                        <p className="text-xs font-semibold">{p.pagadas}/{p.cuotas}</p>
+                        <p className="text-xs font-semibold">{avance(p.pagadas, p.cuotas)}</p>
                       </div>
                     </div>
                     {p.mora > 0 && (

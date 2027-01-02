@@ -16,7 +16,7 @@ export function usePrestamoDetalle(prestamoId: string | undefined) {
           num_cuotas, frecuencia, modalidad, fecha_primer_pago, fecha_registro,
           caja_id, ruta_id, cobrador_id, estado, gastos_legales, tipo_mora,
           valor_mora, notas, cuota_calculada, cuota_redondeada, empresa,
-          cancelado_por, cancelado_en, motivo_cancelacion, reestructurado_de,
+          cancelado_por, cancelado_en, motivo_cancelacion, reestructurado_de, interes_por_dias,
           gps_lat, gps_lng, created_at, generado_por, empresa_id, codigo_interno,
           clientes ( id, id_cliente, nombre_completo, dni, direccion, telefono, correo, foto_cliente ),
           cajas ( id, nombre ),
@@ -48,7 +48,7 @@ export function useAmortizacion(prestamoId: string | undefined) {
           fecha_vencimiento, fecha_pagada, fecha_calculo, dias_atraso,
           mora, capital_pagado, interes_pagado, mora_pagada,
           saldo_capital, saldo_interes, saldo_mora, saldo_total,
-          status, descuento_mora, descuento_interes, avisado, capital_abonado, interes_ahorrado
+          status, descuento_mora, descuento_interes, avisado, capital_abonado, interes_ahorrado, es_capital
         `)
         .eq("prestamo_id", prestamoId)
         .order("num_cuota", { ascending: true });

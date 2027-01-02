@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Bell, ChevronRight, Clock, LogOut, Smartphone, X, XCircle } from "lucide-react";
-import { cuando, franja, loQueToca, mayuscula, porPagar, primerNombre, tira, unidad, type PrestamoCli } from "@/lib/appCliente";
+import { capitalDe, cuando, deInteres, franja, loQueToca, mayuscula, porPagar, primerNombre, tira, unidad, type PrestamoCli } from "@/lib/appCliente";
 import { esIos, instalar, usePwa } from "@/lib/pwa";
 import { cn, fmtDate } from "@/lib/utils";
 import { PedirAvisos, TarjetaPromo } from "./Avisos";
@@ -9,6 +9,16 @@ import { Barras, Cabeza, Cifra, claseBoton, COLOR_OSCURO, enlaceOficina, GRIS, H
 
 export function TarjetaPrestamo({ p }: { p: PrestamoCli }) {
   const { d, base, $ } = useApp();
+  if (deInteres(p)) {
+    const capital = capitalDe(p), sigue = porPagar(p)[0], pc = Math.round((1 - capital / p.monto) * 100);
+    return (
+      <Link to={`${base}/prestamos?p=${p.id}`} className="block space-y-3 rounded-3xl bg-white p-[18px]">
+        <span className="block"><span className={cn("block text-sm", GRIS)}>Préstamo de {$(p.monto)}{p.nombre && ` · ${primerNombre(p.nombre)}`}</span><span className="mt-0.5 block text-[23px] font-bold tracking-tight">Debes {$(capital)} de capital</span></span>
+        <span aria-hidden className="block h-3 overflow-hidden rounded-full bg-[#E9E9ED]"><span className="block h-full rounded-full bg-[#15803D]" style={{ width: `${pc}%` }} /></span>
+        <span className={cn("block text-sm", GRIS)}>{p.oficina ? "Este préstamo se paga en la oficina" : sigue && `Interés de ${$(sigue.debe)}, ${sigue.fecha < d.hoy ? "venció" : "vence"} ${cuando(sigue.fecha, d.hoy)}. Lo que pagues de más baja tu capital.`}</span>
+      </Link>
+    );
+  }
   const faltan = porPagar(p), listos = p.cuotas.length - faltan.length, ultima = p.cuotas.at(-1);
   return (
     <Link to={`${base}/prestamos?p=${p.id}`} className="block space-y-3 rounded-3xl bg-white p-[18px]">

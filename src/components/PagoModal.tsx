@@ -22,8 +22,9 @@ import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { ElegirExcedente, PanelCondonar } from "@/components/cobro";
+import { CobroInteres } from "@/components/soloInteres";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { type Condonar, type Excedente, leerCobroOpciones, puedeCondonar, repartirPago } from "@/lib/cobroOpciones";
+import { type Condonar, deInteres, type Excedente, leerCobroOpciones, puedeCondonar, repartirPago } from "@/lib/cobroOpciones";
 import { cn, $$, errorMessage } from "@/lib/utils";
 import { HandCoins, Info, Loader2, AlertTriangle, CalendarIcon } from "lucide-react";
 
@@ -141,6 +142,9 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
   const ofrece = !!datos?.abono && !!datos.opciones;
   const abono = ofrece && modo !== "adelantar" ? datos.sobra : 0;
 
+  // Solo intereses: la base reparte y dice cómo queda.
+  const interes = deInteres(datos);
+
   const distribution = useMemo(() => repartirPago(cuotasPendientes, montoNum - abono, condonar), [cuotasPendientes, montoNum, abono, condonar]);
   const totalAplicado = distribution.reduce((s, d) => s + d.total, 0) + abono;
   const sobrante = abono > 0 ? 0 : montoNum - totalAplicado;
@@ -149,7 +153,7 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
   const conOpciones = abono > 0 || condonado > 0;
   const condonaBien = condonado === 0 || (!!datos && condonar.mora <= datos.mora + 0.009 && condonar.interes <= datos.interes + 0.009 && !!condonar.motivo.trim() && puedeCondonar(datos, condonar));
   // Con abono o condonación se confirma solo con los números recién calculados.
-  const canSubmit = montoNum > 0 && cajaId && totalAplicado > 0 && condonaBien && (!conOpciones || alDia) && sobrante <= 0.01 && !saving;
+  const canSubmit = interes ? montoNum > 0 && cajaId && condonaBien && alDia && montoNum <= interes.liquida + 0.009 && !saving : montoNum > 0 && cajaId && totalAplicado > 0 && condonaBien && (!conOpciones || alDia) && sobrante <= 0.01 && !saving;
 
   const handleSubmit = async () => {
     setSaving(true);
@@ -176,7 +180,7 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
         fechaPago: fechaPagoStr,
         gpsLat: geo.lat ?? null,
         gpsLng: geo.lng ?? null,
-        distribution: conOpciones ? null : distJsonb,
+        distribution: interes || conOpciones ? null : distJsonb,
         opciones: conOpciones ? {
           ...(abono > 0 && modo !== "adelantar" && { excedente: modo }),
           ...(condonado > 0 && { mora: condonar.mora, interes: condonar.interes, motivo: condonar.motivo.trim() }),
@@ -222,7 +226,8 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
 
         <div className="px-5 space-y-4 pb-4 overflow-y-auto flex-1 min-h-0">
           {/* Summary bar */}
-          <div className="bg-secondary rounded-lg px-4 py-3 flex items-center justify-between">
+          {interes && <CobroInteres datos={interes} texto={montoRecibido} setTexto={setMontoRecibido} condonado={condonado} />}
+          {!interes && <div className="bg-secondary rounded-lg px-4 py-3 flex items-center justify-between">
             <div className="min-w-0">
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">Total Adeudado</p>
               <p className="kpi-num text-lg font-semibold">{$$(totalAdeudado)}</p>
@@ -231,11 +236,11 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
               <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">Cuotas Pendientes</p>
               <p className="kpi-num text-lg font-semibold">{cuotasPendientes.filter(c => c.saldo_total > 0).length}</p>
             </div>
-          </div>
+          </div>}
 
           {/* Input fields — 2x2 grid */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2">
+            {!interes && <div className="col-span-2">
               <Label className="text-[12px] uppercase tracking-wider text-muted-foreground">Monto Recibido ($)</Label>
               <Input
                 type="number"
@@ -247,7 +252,7 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
                 className="mt-1 h-12 text-xl font-bold"
                 autoFocus
               />
-            </div>
+            </div>}
             {datos && (ofrece || datos.mora + datos.interes > 0.009) && (
               <div className="col-span-2 space-y-3">
                 {ofrece && <ElegirExcedente datos={datos} modo={modo} elegir={setModo} />}
@@ -353,7 +358,7 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
           </div>
 
           {/* Payment summary: Monto a Pagar vs Monto Pagado */}
-          {(montoNum > 0 || condonado > 0) && (() => {
+          {!interes && (montoNum > 0 || condonado > 0) && (() => {
             // Monto a Pagar = valor de la cuota actual (saldo_capital + saldo_interes + saldo_mora)
             const cuotaActual = cuotasPendientes.find(c => c.saldo_total > 0);
             const montoCuota = datos && datos.debe + condonado > 0 ? datos.debe + condonado : cuotaActual ? cuotaActual.saldo_total : 0;
@@ -397,7 +402,7 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
           })()}
 
           {/* Distribution preview */}
-          {totalAplicado > 0 && (
+          {!interes && totalAplicado > 0 && (
             <>
               <Separator />
               <div>

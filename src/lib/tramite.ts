@@ -60,3 +60,20 @@ export function firmaCompleta(trazos: number[][], ancho: number) {
 export async function selloDe(f: Blob) {
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256", await f.arrayBuffer()))].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
+
+/** Textos de los préstamos de solo intereses; los mismos que usa la base cuando la empresa no escribió los suyos. */
+export const CONTRATO_INTERES = `Por medio del presente documento, el cliente {{cliente_nombre}}, identificado con {{cliente_documento}} {{cliente_dni}}, con domicilio en {{cliente_direccion}}, recibe en préstamo la cantidad de {{monto_solicitado}} y se compromete a pagar un interés del {{tasa_interes}}% {{por_periodo}} sobre el capital que deba.
+
+El primer pago de interés es de {{valor_cuota}} y deberá realizarse el día {{fecha_primer_pago}}; los siguientes se harán con frecuencia {{frecuencia}} mientras haya capital pendiente. El cliente puede abonar a capital en cualquier momento; cada abono reduce el interés de los periodos siguientes. El préstamo termina cuando se paga todo el capital y el interés que se deba.
+
+El incumplimiento de pago generará una mora de tipo {{tipo_mora}} con un valor de {{valor_mora}} por día sobre el interés vencido.
+
+El presente contrato se firma en la ciudad de ______________ a los ____ días del mes de ______________ del año ________.
+
+{{notas}}`;
+
+export const PAGARE_INTERES = `Debo y pagaré incondicionalmente, a la vista, por este pagaré a la orden de {{empresa_nombre}}, en {{lugar_pago}}, la cantidad de {{monto_solicitado}}.
+
+La cantidad anterior causará un interés del {{tasa_interes}}% {{por_periodo}} sobre el capital que deba, desde hoy y hasta su pago total. Si no pago a tiempo los intereses, se causarán intereses moratorios de {{valor_mora}} por día según lo pactado en el contrato {{folio}}.
+
+Suscrito el {{fecha_hoy}} por {{cliente_nombre}}, con domicilio en {{cliente_direccion}}.`;

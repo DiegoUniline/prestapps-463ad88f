@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { invalidateFinanceQueries } from "@/lib/invalidateFinance";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Autorizacion, Motivo } from "@/components/cobro";
-import { leerCobroOpciones, puedeCondonar } from "@/lib/cobroOpciones";
+import { deInteres, leerCobroOpciones, puedeCondonar } from "@/lib/cobroOpciones";
 import { hoyNegocio } from "@/lib/fechaNegocio";
 import { useGeoLocation } from "@/hooks/useGeoLocation";
 import { rpcLiquidarPrestamo } from "@/lib/rpcIntegridad";
@@ -52,13 +52,20 @@ export function LiquidarModal({ open, onOpenChange, prestamoId, cuotasPendientes
   const [saving, setSaving] = useState(false);
   const [motivo, setMotivo] = useState("");
 
+  const { data: datos } = useQuery({
+    queryKey: ["cobro-opciones", prestamoId, "liquidar"], enabled: open && !!prestamoId, staleTime: 0,
+    queryFn: () => leerCobroOpciones(prestamoId, 0, hoyNegocio(), { mora: 0, interes: 0 }),
+  });
   const totals = useMemo(() => {
+    // Solo intereses: no se cobra el periodo que no ha empezado ni, si así se pactó, los días que faltan.
+    const i = deInteres(datos);
+    if (i) return { capital: i.capital, interes: i.interes - i.ahorro, mora: i.mora, total: i.liquida };
     const capital = cuotasPendientes.reduce((s, c) => s + c.saldo_capital, 0);
     const interes = cuotasPendientes.reduce((s, c) => s + c.saldo_interes, 0);
     const mora = cuotasPendientes.reduce((s, c) => s + c.saldo_mora, 0);
     const total = capital + interes + mora;
     return { capital, interes, mora, total };
-  }, [cuotasPendientes]);
+  }, [cuotasPendientes, datos]);
 
   const montoAPagar = useMemo(() => {
     if (mode === "completo") return totals.total;
@@ -73,10 +80,6 @@ export function LiquidarModal({ open, onOpenChange, prestamoId, cuotasPendientes
   const c2 = (n: number) => Math.round(n * 100) / 100;
   const condonar = mode === "completo" ? { mora: 0, interes: 0, motivo } : mode === "solo_capital" ? { mora: c2(totals.mora), interes: c2(totals.interes), motivo }
     : { mora: c2(totals.mora * descuentoMora / 100), interes: c2(totals.interes * descuentoInteres / 100), motivo };
-  const { data: datos } = useQuery({
-    queryKey: ["cobro-opciones", prestamoId, "liquidar"], enabled: open && !!prestamoId, staleTime: 0,
-    queryFn: () => leerCobroOpciones(prestamoId, 0, hoyNegocio(), { mora: 0, interes: 0 }),
-  });
   const puede = descuentoTotal <= 0 || (!!motivo.trim() && !!datos && puedeCondonar(datos, condonar));
 
   const handleLiquidar = async () => {
@@ -249,7 +252,7 @@ export function LiquidarModal({ open, onOpenChange, prestamoId, cuotasPendientes
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
           <Button
             onClick={handleLiquidar}
-            disabled={saving || !cajaId || montoAPagar <= 0 || !puede}
+            disabled={saving || !cajaId || montoAPagar <= 0 || !puede || !datos}
             className="bg-primary hover:bg-primary/90"
           >
             {saving ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <HandCoins className="h-4 w-4 mr-1.5" />}

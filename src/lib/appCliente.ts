@@ -3,10 +3,11 @@ import { rpc } from "@/lib/supabaseQuery";
 import { fmtDate } from "@/lib/utils";
 
 /** Lo que entrega la base en cli_app('inicio'). Montos y fechas ya filtrados al teléfono que entró. */
-export interface CuotaCli { n: number; fecha: string; monto: number; debe: number; recargo: number }
+/** cap: el capital de un préstamo de solo intereses. luego: interés de un periodo que no ha empezado; se ve, no se debe. */
+export interface CuotaCli { n: number; fecha: string; monto: number; debe: number; recargo: number; cap?: boolean; luego?: boolean }
 export interface PrestamoCli {
   id: string; folio: string | null; cliente: string; nombre: string | null; monto: number; frecuencia: string; oficina: boolean;
-  saldo: number; pagado: number; cuotas: CuotaCli[]; promesa: string | null;
+  saldo: number; pagado: number; cuotas: CuotaCli[]; promesa: string | null; tipo?: string; tasa?: number | null;
 }
 export interface PagoCli {
   codigo: string; fecha: string; creado: string; monto: number; metodo: string;
@@ -47,13 +48,21 @@ export const dinero = (n: number, simbolo = "$") => {
   return simbolo + v.toLocaleString("en-US", Number.isInteger(v) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
-export const porPagar = (p: PrestamoCli) => p.cuotas.filter((c) => c.debe > DEBE);
+export const deInteres = (p: PrestamoCli) => p.tipo === "interes";
+export const capitalDe = (p: PrestamoCli) => p.cuotas.find((c) => c.cap)?.debe ?? 0;
+export const porPagar = (p: PrestamoCli) => p.cuotas.filter((c) => c.debe > DEBE && !c.cap);
+/** Lo que se puede pagar ya. En solo intereses: los periodos que empezaron y, al final, el capital. */
+const renglones = (p: PrestamoCli): CuotaCli[] => {
+  if (!deInteres(p)) return porPagar(p);
+  const ya = porPagar(p).filter((c) => !c.luego), resto = r2(p.saldo - ya.reduce((s, c) => s + c.debe, 0));
+  return resto > DEBE ? [...ya, { n: 0, fecha: "9999-12-31", monto: resto, debe: resto, recargo: 0, cap: true }] : ya;
+};
 /** Los que se pagan desde la app: en cobranza legal se arregla en la oficina. */
 export const pagables = (d: InicioCli) => d.prestamos.filter((p) => !p.oficina && porPagar(p).length > 0);
 
 /** Cuotas atrasadas y de hoy; si va al corriente, la que sigue. */
 export function tocan(p: PrestamoCli, hoy: string): CuotaCli[] {
-  const faltan = porPagar(p), ya = faltan.filter((c) => c.fecha <= hoy);
+  const faltan = porPagar(p).filter((c) => !c.luego), ya = faltan.filter((c) => c.fecha <= hoy);
   return ya.length ? ya : faltan.slice(0, 1);
 }
 
@@ -77,13 +86,14 @@ export function repartoDe(elegidos: PrestamoCli[], hoy: string, modo: Modo, otro
   const suma = (l: CuotaCli[]) => r2(l.reduce((s, c) => s + c.debe, 0));
   if (modo !== "otro") {
     return elegidos.map((p) => {
-      const faltan = porPagar(p);
-      return { prestamo: p.id, monto: suma(modo === "todo" ? faltan : faltan.slice(0, tocan(p, hoy).length + (modo === "mas" ? 1 : 0))) };
-    });
+      const faltan = renglones(p);
+      if (modo === "todo" && deInteres(p)) return { prestamo: p.id, monto: r2(p.saldo) };
+      return { prestamo: p.id, monto: suma(modo === "todo" ? faltan : faltan.slice(0, tocan(p, hoy).length + (modo === "mas" && !deInteres(p) ? 1 : 0))) };
+    }).filter((x) => x.monto > 0);
   }
   let queda = r2(otro);
   const a = new Map<string, number>();
-  for (const { id, c } of elegidos.flatMap((p) => porPagar(p).map((c) => ({ id: p.id, c }))).sort((x, y) => x.c.fecha.localeCompare(y.c.fecha) || x.id.localeCompare(y.id))) {
+  for (const { id, c } of elegidos.flatMap((p) => renglones(p).map((c) => ({ id: p.id, c }))).sort((x, y) => x.c.fecha.localeCompare(y.c.fecha) || x.id.localeCompare(y.id))) {
     const parte = Math.min(queda, c.debe);
     if (parte <= 0) break;
     a.set(id, r2((a.get(id) ?? 0) + parte));

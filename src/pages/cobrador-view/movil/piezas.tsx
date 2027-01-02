@@ -1,3 +1,4 @@
+import { nombreCuota } from "@/lib/soloInteres";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { BellRing, Check, Clock, MessageCircle, Phone, RefreshCw, Scale } from "lucide-react";
@@ -96,7 +97,7 @@ export function TarjetaParada({ p, hoy, km, numero, onCobrar, onVisita, onVer, o
         <span className="min-w-0">
           <span className="block truncate text-[15px] font-bold">{numero ? `${numero}. ` : ""}{p.cliente}</span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-            {[km != null && textoDistancia(km), p.creditos ? `${p.creditos.length} créditos` : p.cuota && `Cuota ${p.cuota} de ${p.cuotas}`, p.direccion || p.ruta].filter(Boolean).join(" · ")}
+            {[km != null && textoDistancia(km), p.creditos ? `${p.creditos.length} créditos` : p.cuota && nombreCuota(p.cuota, p.cuotas), p.direccion || p.ruta].filter(Boolean).join(" · ")}
           </span>
           <span className={cn("mt-1 block text-xs font-semibold", e.clase)}>{e.texto}</span>
           {p.encargo?.mio && !p.cobradoHoy && !p.visita && <span className="mt-1.5 inline-block rounded-md bg-[#2563EB] px-2 py-0.5 text-[11px] font-bold text-white">Te lo encargó supervisión{p.encargo.de && p.encargo.de !== p.encargo.a ? ` · Era de ${p.encargo.de.split(" ")[0]}` : ""}</span>}
@@ -110,7 +111,7 @@ export function TarjetaParada({ p, hoy, km, numero, onCobrar, onVisita, onVer, o
           {p.creditos.map((c) => (
             <li key={c.id}>
               <button type="button" onClick={() => onVer(c.id)} className="flex min-h-11 w-full items-center justify-between gap-3 py-1.5 text-left text-[13px]">
-                <span className="min-w-0"><span className="block truncate font-semibold">{c.folio}{c.cuota ? ` · Cuota ${c.cuota} de ${c.cuotas}` : ""}</span>
+                <span className="min-w-0"><span className="block truncate font-semibold">{c.folio}{c.cuota ? ` · ${nombreCuota(c.cuota, c.cuotas)}` : ""}</span>
                   <span className={cn("block truncate text-xs", estado(c, hoy).clase)}>{estado(c, hoy).texto}</span></span>
                 <span className="kpi-num shrink-0 font-semibold tabular-nums">{$$(montoSugerido(c, hoy))}</span>
               </button>

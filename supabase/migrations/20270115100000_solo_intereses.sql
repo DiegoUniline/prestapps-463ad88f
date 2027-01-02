@@ -136,7 +136,7 @@ END $$;
 -- Lo que debe un día: recargos e interés de los periodos que ya empezaron, y el capital. Nada si es de otro tipo.
 CREATE OR REPLACE FUNCTION public._si_deuda(p_prestamo uuid, p_dia date)
 RETURNS TABLE(mora numeric, interes numeric, capital numeric, ahorro numeric, tasa numeric, num integer, vence date, sigue date)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+LANGUAGE sql STABLE SET search_path TO 'public' AS $$
   WITH p AS (SELECT * FROM prestamos WHERE id = p_prestamo AND modalidad::text = 'interes'),
   a AS (SELECT z.*, coalesce(lag(z.fecha_vencimiento) OVER (ORDER BY z.num_cuota), (SELECT least(coalesce(fecha_registro, fecha_primer_pago), fecha_primer_pago) FROM p)) AS inicio
           FROM amortizacion z WHERE z.prestamo_id = (SELECT id FROM p) AND NOT z.es_capital),
@@ -149,7 +149,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION public._si_liquida(p_prestamo uuid) RETURNS numeric
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+LANGUAGE sql STABLE SET search_path TO 'public' AS $$
   SELECT mora + interes - ahorro + capital FROM public._si_deuda(p_prestamo, (now() AT TIME ZONE 'America/Mexico_City')::date)
 $$;
 
@@ -164,6 +164,8 @@ DO $$ DECLARE f text; BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', f);
   END LOOP;
 END $$;
+-- ruta_hoy corre con los permisos del usuario: estas solo leen, y lo que se ve lo decide RLS.
+GRANT EXECUTE ON FUNCTION public._si_fecha(prestamos, integer, date), public._si_ahorro(prestamos, numeric, date, date, date), public._si_deuda(uuid, date), public._si_liquida(uuid) TO authenticated;
 
 -- ── Lo que ya existe aprende el tipo nuevo. Cada cambio exige encontrar su texto exacto. ──
 CREATE FUNCTION pg_temp.parche(p_fn text, p_viejo text, p_nuevo text) RETURNS void LANGUAGE plpgsql AS $$
@@ -222,13 +224,13 @@ DO $mig$ BEGIN
       SELECT s.id, s.estado, s.mora, s.interes, s.mora_toda, s.motivo FROM condonacion_solicitudes s
        WHERE s.prestamo_id = p_prestamo AND s.solicitada_por = auth.uid() AND (s.estado = 'pendiente' OR s.id IN (SELECT id FROM public._condonacion_vigente(p_prestamo))) ORDER BY s.created_at DESC LIMIT 1) y;
     RETURN (
-      SELECT jsonb_build_object('tipo', 'interes', 'debe', x.debe, 'sobra', x.sobra, 'mora', s.mora, 'interes', s.interes, 'capital', s.capital, 'ahorro', s.ahorro, 'vence', s.vence, 'tasa', s.tasa,
-               'liquida', greatest(0, x.debe - s.ahorro) + s.capital, 'opciones', NULL,
+      SELECT jsonb_build_object('tipo', 'interes', 'debe', x.debe, 'sobra', x.sobra, 'mora', s.mora, 'interes', s.interes, 'capital', s.capital, 'ahorro', x.ahorro, 'vence', s.vence, 'tasa', s.tasa,
+               'liquida', greatest(0, x.debe - x.ahorro) + s.capital, 'opciones', NULL,
                'sigue', jsonb_build_object('capital', greatest(0, s.capital - x.sobra), 'fecha', s.sigue, 'interes', round(greatest(0, s.capital - x.sobra) * s.tasa / 100, 2)),
                'abono', true, 'condonar', public.tiene_permiso('pagos', 'condonar'), 'tope', public._condonar_tope(p_prestamo), 'solicitud', v_sol)
         FROM public._si_deuda(p_prestamo, public._fecha_pago_permitida(coalesce(p_fecha, (now() AT TIME ZONE 'America/Mexico_City')::date))) s
         CROSS JOIN LATERAL (SELECT greatest(0, s.mora + s.interes - least(s.mora, greatest(0, coalesce(p_mora, 0))) - least(s.interes, greatest(0, coalesce(p_interes, 0)))) AS debe) e
-        CROSS JOIN LATERAL (SELECT e.debe, greatest(0, round(coalesce(p_monto, 0), 2) - e.debe) AS sobra) x);
+        CROSS JOIN LATERAL (SELECT e.debe, greatest(0, round(coalesce(p_monto, 0), 2) - e.debe) AS sobra, least(s.ahorro, greatest(0, s.interes - greatest(0, coalesce(p_interes, 0)))) AS ahorro) x);
   END IF;
   v_lim := public._abono_limite($p$);
 
@@ -281,12 +283,24 @@ DO $mig$ BEGIN
   -- Lo que se muestra: no hay "cuota 3 de 10", hay intereses y capital.
   PERFORM pg_temp.parche('_recibo_datos', '''num_cuotas'', p.num_cuotas,', $p$'num_cuotas', p.num_cuotas, 'tipo', p.modalidad,
     'capital_debe', CASE WHEN p.modalidad::text = 'interes' THEN (SELECT z.saldo_capital FROM amortizacion z WHERE z.prestamo_id = p.id AND z.es_capital) END,$p$);
+  PERFORM pg_temp.parche('_recibo_datos', '''saldo'', a.saldo,', '''saldo'', coalesce(public._si_liquida(p.id), a.saldo),');
   PERFORM pg_temp.parche('ruta_hoy', '''cuotas'', p.num_cuotas,', '''cuotas'', CASE WHEN p.modalidad::text = ''interes'' THEN 0 ELSE p.num_cuotas END,');
+  -- El periodo que todavía no empieza no se ofrece cobrar: lo que se dé antes va a capital.
+  PERFORM pg_temp.parche('ruta_hoy', '''cuotaMonto'', coalesce((am.sig->>''s'')::numeric, 0),', $p$'cuotaMonto', CASE WHEN p.modalidad::text = 'interes' AND (am.sig->>'n')::int > (SELECT num FROM public._si_deuda(p.id, h.hoy)) THEN 0 ELSE coalesce((am.sig->>'s')::numeric, 0) END,$p$);
+  PERFORM pg_temp.parche('ruta_hoy', '''saldo'', coalesce(am.saldo, 0),', '''saldo'', CASE WHEN p.modalidad::text = ''interes'' THEN public._si_liquida(p.id) ELSE coalesce(am.saldo, 0) END,');
   PERFORM pg_temp.parche('cobrador_cobranza', 'SELECT b.*, p.num_cuotas,', 'SELECT b.*, CASE WHEN p.modalidad::text = ''interes'' THEN 0 ELSE p.num_cuotas END AS num_cuotas,');
   PERFORM pg_temp.parche('cobranza_diaria', 'coalesce(pr.num_cuotas, 0)', 'CASE WHEN pr.modalidad::text = ''interes'' THEN 0 ELSE coalesce(pr.num_cuotas, 0) END');
-  PERFORM pg_temp.parche('_cli_inicio', '''promesa'', pr.fecha) ORDER BY', $p$'promesa', pr.fecha, 'tipo', p.modalidad, 'tasa', p.tasa_interes, 'liquida', public._si_liquida(p.id)) ORDER BY$p$);
-  PERFORM pg_temp.parche('_cli_inicio', 'jsonb_build_object(''n'', z.num_cuota,', 'jsonb_build_object(''n'', z.num_cuota, ''cap'', z.es_capital,');
+  PERFORM pg_temp.parche('_cli_inicio', '''promesa'', pr.fecha) ORDER BY', $p$'promesa', pr.fecha, 'tipo', p.modalidad, 'tasa', p.tasa_interes) ORDER BY$p$);
+  PERFORM pg_temp.parche('_cli_inicio', 'jsonb_build_object(''n'', z.num_cuota,', 'jsonb_build_object(''n'', z.num_cuota, ''cap'', z.es_capital, ''luego'', p.modalidad::text = ''interes'' AND NOT z.es_capital AND coalesce(z.antes >= v_hoy, false),');
+  PERFORM pg_temp.parche('_cli_inicio', 'FROM amortizacion z WHERE z.prestamo_id = p.id) a', 'FROM (SELECT y.*, lag(y.fecha_vencimiento) OVER (ORDER BY y.num_cuota) AS antes FROM amortizacion y WHERE y.prestamo_id = p.id) z) a');
+  PERFORM pg_temp.parche('_cli_inicio', '''saldo'', a.saldo,', '''saldo'', coalesce(public._si_liquida(p.id), a.saldo),');
+  PERFORM pg_temp.parche('_cli_inicio', '''cuotas'', b.n)', '''cuotas'', CASE WHEN p.modalidad::text = ''interes'' THEN 0 ELSE b.n END)');
   PERFORM pg_temp.parche('_cli_documento', 'jsonb_build_object(''num_cuota'', a.num_cuota,', 'jsonb_build_object(''num_cuota'', a.num_cuota, ''es_capital'', a.es_capital,');
+
+  PERFORM pg_temp.parche('prestamos_listado', '''totalCuotas'', coalesce(pr.num_cuotas, 0),', '''totalCuotas'', CASE WHEN pr.modalidad::text = ''interes'' THEN 0 ELSE coalesce(pr.num_cuotas, 0) END,');
+  PERFORM pg_temp.parche('cobrador_cartera', '''cuotas'', p.num_cuotas,', '''cuotas'', CASE WHEN p.modalidad::text = ''interes'' THEN 0 ELSE p.num_cuotas END,');
+  PERFORM pg_temp.parche('supervision_historia', '''cuotas'', p.num_cuotas,', '''cuotas'', CASE WHEN p.modalidad::text = ''interes'' THEN 0 ELSE p.num_cuotas END,');
+  PERFORM pg_temp.parche('trg_encolar_recibo', '(r->>''cuotas_pagadas'') || '' de '' || (r->>''num_cuotas'')', 'CASE WHEN r->>''tipo'' = ''interes'' THEN ''solo intereses'' ELSE (r->>''cuotas_pagadas'') || '' de '' || (r->>''num_cuotas'') END');
 
   -- Contrato y pagaré propios de este tipo
   PERFORM pg_temp.parche('_contrato_documento', 'BEGIN

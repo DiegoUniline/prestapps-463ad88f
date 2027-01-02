@@ -1,3 +1,6 @@
+import { AvanceCapital } from "@/components/soloInteres";
+import { hoyNegocio } from "@/lib/fechaNegocio";
+import { esInteres, porEmpezar } from "@/lib/soloInteres";
 import { useState } from "react";
 import { LiquidarModal } from "@/components/LiquidarModal";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -127,7 +130,10 @@ export default function PrestamoDetallePage() {
 
   // KPI calculations
   const totalPagado = amort.reduce((s, c) => s + Number(c.capital_pagado || 0) + Number(c.interes_pagado || 0) + Number(c.mora_pagada || 0) + Number(c.capital_abonado || 0), 0);
-  const saldoPendiente = amort.reduce((s, c) => s + Number(c.saldo_total || 0), 0);
+  // Solo intereses: el periodo que no ha empezado se muestra, pero no se debe.
+  const interes = esInteres(prestamo.modalidad), hoy = hoyNegocio();
+  const luego = (c: (typeof amort)[number]) => interes && porEmpezar(amort, c, hoy);
+  const saldoPendiente = amort.filter((c) => !luego(c)).reduce((s, c) => s + Number(c.saldo_total || 0), 0);
   const cuotasVencidas = amort.filter((c) => cuotaVisualStatus(c) === "Vencida").length;
   const cuotasPagadas = amort.filter((c) => cuotaVisualStatus(c) === "Pagada").length;
   const saldoMoroso = amort.reduce((s, c) => s + Number(c.saldo_mora || 0), 0);
@@ -157,6 +163,17 @@ export default function PrestamoDetallePage() {
     { label: "Cuotas Vencidas", value: String(cuotasVencidas), color: cuotasVencidas > 0 ? "text-destructive" : "text-foreground" },
     { label: "Saldo Moroso", value: $$(saldoMoroso), color: saldoMoroso > 0 ? "text-destructive" : "text-foreground" },
     { label: "Saldo Atrasado", value: $$(saldoAtrasadoTotal), color: saldoAtrasadoTotal > 0 ? "text-destructive" : "text-foreground", sub: saldoAtrasadoTotal > 0 ? `Saldo ${$$(saldoAtrasadoCuotas)} + Mora ${$$(moraAtrasada)}` : "Sin atraso" },
+  ];
+
+  const capital = amort.filter((c) => c.es_capital).reduce((s, c) => s + Number(c.saldo_capital || 0), 0);
+  const interesCobrado = amort.reduce((s, c) => s + Number(c.interes_pagado || 0) + Number(c.mora_pagada || 0), 0);
+  const sigue = proximaCuota && !proximaCuota.es_capital ? proximaCuota : undefined;
+  const hoyDebe = saldoPendiente - capital;
+  const kpisVista: typeof kpis = !interes ? kpis : [
+    { label: "Capital que debe", value: $$(capital), color: "text-foreground", sub: `Prestado ${$$(prestamo.monto_solicitado)}` },
+    { label: "Interés por cobrar", value: $$(hoyDebe), color: hoyDebe > 0 ? "text-primary" : "text-foreground", sub: hoyDebe <= 0 ? "Este periodo ya está pagado" : saldoMoroso > 0 ? `Incluye ${$$(saldoMoroso)} de recargos` : "Periodos que ya empezaron" },
+    { label: "Próximo interés", value: sigue ? $$(sigue.saldo_total) : "—", color: "text-foreground", sub: sigue ? `${sigue.fecha_vencimiento < hoy ? "Venció" : "Vence"} el ${fmtDate(sigue.fecha_vencimiento)}` : undefined },
+    { label: "Intereses vencidos", value: String(cuotasVencidas), color: cuotasVencidas > 0 ? "text-destructive" : "text-foreground", sub: cuotasVencidas > 0 ? `${diasMora} días de atraso` : "Al corriente" },
   ];
 
   // Pagos totals (exclude annulled)
@@ -196,7 +213,7 @@ export default function PrestamoDetallePage() {
 
   const buildReceiptCaption = (pg: PagoRow, i: number) => {
     const cuotaMatch = amort.find(c => c.id === pg.cuota_id);
-    return `✅ *Comprobante de pago recibido*\n\n👤 *${cliente?.nombre_completo}*\n💰 Monto: *${$$(Number(pg.monto_recibido))}*\n📋 Préstamo: ${folioId}\n📅 Cuota ${cuotaMatch?.num_cuota || (i + 1)} de ${prestamo.num_cuotas}\n\n🙏 ¡Gracias por tu pago! Tu compromiso es muy importante para nosotros.`;
+    return `✅ *Comprobante de pago recibido*\n\n👤 *${cliente?.nombre_completo}*\n💰 Monto: *${$$(Number(pg.monto_recibido))}*\n📋 Préstamo: ${folioId}\n${interes ? `💵 Capital que debes: ${$$(capital)}` : `📅 Cuota ${cuotaMatch?.num_cuota || (i + 1)} de ${prestamo.num_cuotas}`}\n\n🙏 ¡Gracias por tu pago! Tu compromiso es muy importante para nosotros.`;
   };
 
   const handleSendReceiptWA = (pg: PagoRow, i: number) => {
@@ -265,7 +282,7 @@ export default function PrestamoDetallePage() {
         setFotoLightbox={setFotoLightbox}
         handlePdf={handlePdf}
         isCancelado={isCancelado}
-        proximaCuota={proximaCuota}
+        proximaCuota={proximaCuota && !luego(proximaCuota) ? proximaCuota : undefined}
         role={role}
         setCancelarOpen={setCancelarOpen}
         setEditarOpen={setEditarOpen}
@@ -278,7 +295,8 @@ export default function PrestamoDetallePage() {
       />
 
       {/* ── KPI CARDS ─────────────────────────────────────────── */}
-      <KpiCards kpis={kpis} />
+      <KpiCards kpis={kpisVista} />
+      {interes && <AvanceCapital prestado={Number(prestamo.monto_solicitado)} debe={capital} interes={interesCobrado} />}
       <CondonacionesPendientes prestamoId={prestamo.id} />
 
       {/* ── BODY ── */}
@@ -306,7 +324,7 @@ export default function PrestamoDetallePage() {
             <div className="lg:hidden mb-3 rounded-xl border bg-card px-3 py-2">
               <div className="overflow-x-auto -mx-1">
                 <TabsList className="min-w-max">
-                  {[{ value: "amortizacion", label: "Cuotas" }, { value: "pagos", label: "Pagos" }, { value: "resumen", label: "Resumen" }, { value: "promesas", label: "Promesas" }, { value: "actividad", label: "Actividad" }].map((t) => (
+                  {[{ value: "amortizacion", label: interes ? "Intereses" : "Cuotas" }, { value: "pagos", label: "Pagos" }, { value: "resumen", label: "Resumen" }, { value: "promesas", label: "Promesas" }, { value: "actividad", label: "Actividad" }].map((t) => (
                     <TabsTrigger key={t.value} value={t.value} className="text-[12px]">{t.label}</TabsTrigger>
                   ))}
                 </TabsList>
@@ -324,7 +342,7 @@ export default function PrestamoDetallePage() {
                 {/* Desktop tab bar */}
                 <div className="hidden lg:block border-b border-border px-5 py-2.5">
                   <TabsList>
-                    {[{ value: "amortizacion", label: "Amortización" }, { value: "pagos", label: "Pagos" }, { value: "promesas", label: "Promesas" }, { value: "actividad", label: "Actividad" }].map((t) => (
+                    {[{ value: "amortizacion", label: interes ? "Intereses y capital" : "Amortización" }, { value: "pagos", label: "Pagos" }, { value: "promesas", label: "Promesas" }, { value: "actividad", label: "Actividad" }].map((t) => (
                       <TabsTrigger key={t.value} value={t.value} className="text-[13px]">{t.label}</TabsTrigger>
                     ))}
                   </TabsList>
@@ -375,7 +393,7 @@ export default function PrestamoDetallePage() {
 
                 {/* ── TAB: Promesas ───────────────────────────────── */}
                 <TabsContent value="promesas" className="m-0">
-                  <TabPromesas promesas={promesasRaw} nueva={!isCancelado && proximaCuota ? () => { setSelectedCuota(proximaCuota); setPromesaOpen(true); } : undefined} />
+                  <TabPromesas promesas={promesasRaw} nueva={!isCancelado && proximaCuota && !luego(proximaCuota) ? () => { setSelectedCuota(proximaCuota); setPromesaOpen(true); } : undefined} />
                 </TabsContent>
 
                 {/* ── TAB: Actividad ──────────────────────────────── */}

@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEmpresa } from "@/contexts/EmpresaContext";
 import { toast } from "sonner";
 import type { Json } from "@/integrations/supabase/types";
-import { PAGARE_BASE, PASOS_BASE, type PasosEmpresa } from "@/lib/tramite";
+import { CONTRATO_INTERES, PAGARE_BASE, PAGARE_INTERES, PASOS_BASE, type PasosEmpresa } from "@/lib/tramite";
 
 export type TicketCampos = {
   cliente_nombre: boolean;
@@ -47,6 +47,10 @@ export interface EmpresaConfig {
   tramite_pasos: PasosEmpresa;
   pagare_activo: boolean;
   pagare_plantilla: string;
+  /** Solo intereses: al liquidar antes, cobrar solo los días que pasaron. */
+  interes_por_dias: boolean;
+  contrato_interes: string;
+  pagare_interes: string;
 }
 
 const DEFAULT_TICKET_CAMPOS: TicketCampos = {
@@ -80,7 +84,7 @@ function asObject(v: Json | null): Record<string, Json | undefined> {
 const CONFIG_COLUMNS = `
   id, empresa_id, ticket_mostrar_logo, ticket_encabezado, ticket_pie,
   ticket_campos, contrato_plantilla, contrato_campos, permite_abono_capital, condonacion_tope,
-  tramite_pasos, pagare_activo, pagare_plantilla
+  tramite_pasos, pagare_activo, pagare_plantilla, interes_por_dias, contrato_interes, pagare_interes
 `;
 
 export function useEmpresaConfig() {
@@ -110,6 +114,9 @@ export function useEmpresaConfig() {
           tramite_pasos: { ...PASOS_BASE, ...(asObject(d.tramite_pasos) as Partial<PasosEmpresa>) },
           pagare_activo: d.pagare_activo,
           pagare_plantilla: d.pagare_plantilla || PAGARE_BASE,
+          interes_por_dias: d.interes_por_dias,
+          contrato_interes: d.contrato_interes || CONTRATO_INTERES,
+          pagare_interes: d.pagare_interes || PAGARE_INTERES,
         };
       }
       return {
@@ -126,6 +133,9 @@ export function useEmpresaConfig() {
         tramite_pasos: PASOS_BASE,
         pagare_activo: true,
         pagare_plantilla: PAGARE_BASE,
+        interes_por_dias: false,
+        contrato_interes: CONTRATO_INTERES,
+        pagare_interes: PAGARE_INTERES,
       };
     },
     staleTime: 5 * 60 * 1000,
@@ -150,6 +160,9 @@ export function useSaveEmpresaConfig() {
         pagare_activo: config.pagare_activo,
         // Sin cambios se guarda vacío: así sigue al texto estándar si se mejora.
         pagare_plantilla: config.pagare_plantilla.trim() === PAGARE_BASE ? null : config.pagare_plantilla.trim() || null,
+        interes_por_dias: config.interes_por_dias,
+        contrato_interes: config.contrato_interes.trim() === CONTRATO_INTERES ? null : config.contrato_interes.trim() || null,
+        pagare_interes: config.pagare_interes.trim() === PAGARE_INTERES ? null : config.pagare_interes.trim() || null,
         updated_at: new Date().toISOString(),
       };
 

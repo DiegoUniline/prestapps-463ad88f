@@ -16,6 +16,8 @@ export type Database = {
     Tables: {
       amortizacion: {
         Row: {
+          es_capital: boolean
+          tasa: number | null
           capital_abonado: number
           interes_ahorrado: number
           avisado: boolean | null
@@ -45,6 +47,8 @@ export type Database = {
           status: string | null
         }
         Insert: {
+          es_capital?: boolean
+          tasa?: number | null
           capital_abonado?: number
           interes_ahorrado?: number
           avisado?: boolean | null
@@ -74,6 +78,8 @@ export type Database = {
           status?: string | null
         }
         Update: {
+          es_capital?: boolean
+          tasa?: number | null
           capital_abonado?: number
           interes_ahorrado?: number
           avisado?: boolean | null
@@ -1021,6 +1027,9 @@ export type Database = {
       }
       empresa_config: {
         Row: {
+          contrato_interes: string | null
+          interes_por_dias: boolean
+          pagare_interes: string | null
           condonacion_tope: number
           pagare_activo: boolean
           pagare_plantilla: string | null
@@ -1038,6 +1047,9 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          contrato_interes?: string | null
+          interes_por_dias?: boolean
+          pagare_interes?: string | null
           condonacion_tope?: number
           pagare_activo?: boolean
           pagare_plantilla?: string | null
@@ -1055,6 +1067,9 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          contrato_interes?: string | null
+          interes_por_dias?: boolean
+          pagare_interes?: string | null
           condonacion_tope?: number
           pagare_activo?: boolean
           pagare_plantilla?: string | null
@@ -1632,6 +1647,10 @@ export type Database = {
       }
       prestamos: {
         Row: {
+          ancla_fecha: string | null
+          ancla_num: number | null
+          dias_ignorados: number[]
+          interes_por_dias: boolean
           caja_id: string | null
           cancelado_en: string | null
           cancelado_por: string | null
@@ -1668,6 +1687,10 @@ export type Database = {
           valor_mora: number | null
         }
         Insert: {
+          ancla_fecha?: string | null
+          ancla_num?: number | null
+          dias_ignorados?: number[]
+          interes_por_dias?: boolean
           caja_id?: string | null
           cancelado_en?: string | null
           cancelado_por?: string | null
@@ -1704,6 +1727,10 @@ export type Database = {
           valor_mora?: number | null
         }
         Update: {
+          ancla_fecha?: string | null
+          ancla_num?: number | null
+          dias_ignorados?: number[]
+          interes_por_dias?: boolean
           caja_id?: string | null
           cancelado_en?: string | null
           cancelado_por?: string | null
@@ -3251,7 +3278,7 @@ export type Database = {
         | "Cancelado"
         | "Juridico"
         | "Reestructurado"
-      prestamo_modalidad: "fijo" | "insolutos"
+      prestamo_modalidad: "fijo" | "insolutos" | "interes"
       sexo_tipo: "Masculino" | "Femenino" | "Otro"
       situacion_laboral:
         | "Empleado"
@@ -3409,7 +3436,7 @@ export const Constants = {
         "Juridico",
         "Reestructurado",
       ],
-      prestamo_modalidad: ["fijo", "insolutos"],
+      prestamo_modalidad: ["fijo", "insolutos", "interes"],
       sexo_tipo: ["Masculino", "Femenino", "Otro"],
       situacion_laboral: [
         "Empleado",

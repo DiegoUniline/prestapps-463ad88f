@@ -120,4 +120,7 @@ SELECT tests.eq((SELECT (d->>'texto' LIKE '%interés del 5% mensual sobre el cap
 SELECT tests.eq((SELECT count(*) FROM public._prestar_clientes(tests.id('emp_a')) WHERE prestamo_id IN (SELECT id FROM t)), 0::bigint, 'no se ofrece renovarlo solo');
 SELECT tests.as_user(tests.id('cob_a'));
 SELECT tests.throws($$SELECT public._si_reconstruir(pg_temp.i('a'))$$, '42501', NULL, 'las funciones internas no se llaman desde fuera');
+SELECT tests.eq((SELECT concat_ws('|', x->>'cuotas', (x->>'cuotaMonto')::float8, (x->>'saldo')::float8) FROM jsonb_array_elements(public.ruta_hoy(NULL, pg_temp.i('a'))) x), '0|0|9000', 'en la ruta: el siguiente periodo no se cobra y liquidar son 9,000');
+SELECT tests.as_user(tests.id('admin_b'));
+SELECT tests.eq(public._si_liquida(pg_temp.i('a')), NULL::numeric, 'otra empresa no ve cuánto debe');
 ROLLBACK;

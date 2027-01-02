@@ -10,7 +10,7 @@ export interface ReciboDatos {
   monto: number; mora: number; interes: number; capital: number; descuento: number;
   /** Parte del capital que se abonó de más y el interés que por eso ya no se cobra. */
   abono?: number; ahorro?: number;
-  cuotas_pagadas: number; num_cuotas: number; saldo: number;
+  cuotas_pagadas: number; num_cuotas: number; saldo: number; tipo?: string;
   /** Un cobro repartido entre varios créditos. */
   creditos?: { folio: string; monto: number; saldo: number }[];
   proxima_fecha: string | null; proxima_monto: number | null; cobrador: string | null;
@@ -122,7 +122,7 @@ export function reciboSvg(d: ReciboDatos, cfg: TicketConfig = {}, logo?: string 
 
   // Cómo va el crédito
   const liquidado = d.saldo <= 0;
-  const conCuotas = !varios.length && d.num_cuotas > 0, conSaldo = ver("saldo_pendiente");
+  const interes = !varios.length && d.tipo === "interes", conCuotas = !varios.length && !interes && d.num_cuotas > 0, conSaldo = ver("saldo_pendiente");
   const conProxima = !liquidado && !!d.proxima_fecha;
   if (conCuotas || conSaldo || conProxima) {
     const y0 = y, i = g.length;
@@ -144,7 +144,7 @@ export function reciboSvg(d: ReciboDatos, cfg: TicketConfig = {}, logo?: string 
     }
     if (conProxima) {
       const tarde = vaAtrasado(d);
-      texto(tarde ? "Cuota pendiente" : "Próximo pago", M + 36, yy + 28, 28, 500, GRIS);
+      texto(tarde ? (interes ? "Interés pendiente" : "Cuota pendiente") : interes ? "Próximo interés" : "Próximo pago", M + 36, yy + 28, 28, 500, GRIS);
       texto(`${$(d.proxima_monto)} · ${tarde ? "venció " : ""}${limpio(d.proxima_fecha)}`, ANCHO - M - 36, yy + 28, 28, 700, tarde ? "#B91C1C" : TINTA, "end");
       yy += 46;
     }
@@ -182,7 +182,7 @@ export function reciboTexto(mensaje: string | null | undefined, d: ReciboDatos, 
     d.descuento > 0 ? `🤝 *Te condonamos:* ${dinero(d, d.descuento)}` : null,
     d.saldo <= 0 ? "🎉 *Crédito liquidado*" : `💰 *Te queda:* ${dinero(d, d.saldo)}`,
     d.saldo > 0 && d.proxima_fecha
-      ? vaAtrasado(d) ? `⚠️ *Cuota pendiente:* ${dinero(d, d.proxima_monto)}, venció el ${d.proxima_fecha}` : `📅 *Próximo pago:* ${dinero(d, d.proxima_monto)} el ${d.proxima_fecha}`
+      ? vaAtrasado(d) ? `⚠️ *${d.tipo === "interes" ? "Interés pendiente" : "Cuota pendiente"}:* ${dinero(d, d.proxima_monto)}, venció el ${d.proxima_fecha}` : `📅 *${d.tipo === "interes" ? "Próximo interés" : "Próximo pago"}:* ${dinero(d, d.proxima_monto)} el ${d.proxima_fecha}`
       : null,
   ].filter((l) => l !== null).join("\n") + pie;
 }

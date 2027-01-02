@@ -1,3 +1,7 @@
+import { ElegirTipo, VistaInteres } from "@/components/soloInteres";
+import { useEmpresaConfig } from "@/hooks/useEmpresaConfig";
+import { esInteres, interesDe, porPeriodo } from "@/lib/soloInteres";
+import { Switch } from "@/components/ui/switch";
 import { RiesgoClienteCard } from "@/components/RiesgoClienteCard";
 import { semanasDe } from "@/lib/riesgo";
 import { useState, useMemo } from "react";
@@ -106,7 +110,11 @@ export default function NuevoPrestamoPage() {
   // Cálculos
   const monto = parseFloat(montoSolicitado) || 0;
   const tasa = parseFloat(tasaInteres) || 0;
-  const cuotas = parseInt(numCuotas) || 0;
+  const soloInteres = esInteres(modalidad);
+  const cuotas = soloInteres ? 0 : parseInt(numCuotas) || 0;
+  const { data: config } = useEmpresaConfig();
+  const [porDias, setPorDias] = useState<boolean | null>(null);
+  const interesPorDias = porDias ?? config?.interes_por_dias ?? false;
 
   const interesTotal = calcularInteresTotal(monto, cuotas, tasa, modalidad);
   const montoTotalPagar = monto + interesTotal;
@@ -172,9 +180,11 @@ export default function NuevoPrestamoPage() {
 
   const createMutation = useMutation({
     mutationFn: async () => {
-      if (!clienteId || !monto || !cuotas) {
+      if (!clienteId || !monto || (!cuotas && !soloInteres)) {
         throw new Error("Completa los campos obligatorios");
       }
+      if (soloInteres && !(tasa > 0)) throw new Error("Escribe la tasa de interés");
+      if (soloInteres && !fechaPrimerPago) throw new Error("Elige la fecha del primer pago");
       if (errorAmortizacion) throw new Error(errorAmortizacion);
 
       const esVenta = tipoCuenta !== "prestamo";
@@ -189,7 +199,9 @@ export default function NuevoPrestamoPage() {
         monto_solicitado: monto,
         monto_total_pagar: montoTotalPagar,
         tasa_interes: tasa,
-        num_cuotas: cuotas,
+        // En solo intereses la base crea los pagos conforme pasan los periodos.
+        num_cuotas: soloInteres ? 2 : cuotas,
+        ...(soloInteres && { interes_por_dias: interesPorDias, dias_ignorados: diasIgnorados }),
         frecuencia,
         modalidad,
         fecha_primer_pago: fechaPrimerPago ? format(fechaPrimerPago, "yyyy-MM-dd") : null,
@@ -203,8 +215,8 @@ export default function NuevoPrestamoPage() {
         // Vacío => el servidor asigna el siguiente PRE-XXXX de la empresa
         codigo_interno: codigoInterno.trim() || null,
         tipo_cuenta: tipoCuenta,
-        cuota_calculada: cuotaCalculada,
-        cuota_redondeada: cuotaFinal,
+        cuota_calculada: soloInteres ? interesDe(monto, tasa) : cuotaCalculada,
+        cuota_redondeada: soloInteres ? null : cuotaFinal,
         gps_lat: geo.lat,
         gps_lng: geo.lng,
       };
@@ -293,8 +305,13 @@ export default function NuevoPrestamoPage() {
               )}
             </div>
 
+            <div className="space-y-1.5">
+              <Label className="text-[13px]">¿Cómo lo va a pagar?</Label>
+              <ElegirTipo valor={modalidad} elegir={setModalidad} />
+            </div>
+
             {/* Plan de cuotas (pre-fill) */}
-            {planesCuotas.length > 0 && (
+            {planesCuotas.length > 0 && !soloInteres && (
               <div className="space-y-1.5">
                 <Label className="text-[13px]">Plan de Cuotas</Label>
                 <SearchableSelect
@@ -377,7 +394,7 @@ export default function NuevoPrestamoPage() {
             </div>
 
             {/* Monto + Tasa + Cuotas */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className={cn("grid grid-cols-1 gap-3", soloInteres ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
               <div className="space-y-1.5">
                 <Label className="text-[13px]">Monto *</Label>
                 <Input type="number" min="0" value={montoSolicitado} onChange={(e) => setMontoSolicitado(e.target.value)} placeholder="0.00" />
@@ -396,17 +413,17 @@ export default function NuevoPrestamoPage() {
                 })()}
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[13px]">Tasa (%)</Label>
+                <Label className="text-[13px]">{soloInteres ? `Interés por ${porPeriodo(frecuencia)} (%) *` : "Tasa (%)"}</Label>
                 <Input type="number" min="0" value={tasaInteres} onChange={(e) => setTasaInteres(e.target.value)} placeholder="0" />
               </div>
-              <div className="space-y-1.5">
+              {!soloInteres && <div className="space-y-1.5">
                 <Label className="text-[13px]">Cuotas *</Label>
                 <Input type="number" min="1" value={numCuotas} onChange={(e) => setNumCuotas(e.target.value)} placeholder="0" />
-              </div>
+              </div>}
             </div>
 
-            {/* Frecuencia + Modalidad */}
-            <div className="grid grid-cols-2 gap-3">
+            {/* Frecuencia */}
+            <div>
               <div className="space-y-1.5">
                 <Label className="text-[13px]">Frecuencia</Label>
                 <SearchableSelect
@@ -422,18 +439,6 @@ export default function NuevoPrestamoPage() {
                   value={frecuencia}
                   onValueChange={setFrecuencia}
                   placeholder="Frecuencia"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[13px]">Modalidad</Label>
-                <SearchableSelect
-                  options={[
-                    { value: "fijo", label: "Cuota Fija" },
-                    { value: "insolutos", label: "Saldos Insolutos" },
-                  ]}
-                  value={modalidad}
-                  onValueChange={setModalidad}
-                  placeholder="Modalidad"
                 />
               </div>
             </div>
@@ -463,7 +468,7 @@ export default function NuevoPrestamoPage() {
 
             {/* Fecha primer pago */}
             <div className="space-y-1.5">
-              <Label className="text-[13px]">Fecha Primer Pago</Label>
+              <Label className="text-[13px]">Fecha Primer Pago{soloInteres && " *"}</Label>
               <div className="flex gap-2">
                 <Input
                   placeholder="dd/mm/aaaa"
@@ -544,6 +549,14 @@ export default function NuevoPrestamoPage() {
             </div>
 
 
+            {soloInteres && (
+              <label className="flex items-start gap-3 rounded-lg border p-3">
+                <Switch checked={interesPorDias} onCheckedChange={setPorDias} className="mt-0.5" />
+                <span><span className="block text-[13px] font-medium">Si liquida antes, cobrar solo los días que pasaron</span>
+                  <span className="block text-[11px] text-muted-foreground">Apagado: al liquidar paga completo el interés del periodo que ya empezó.</span></span>
+              </label>
+            )}
+
             {/* Carga inicial checkbox - only for prestamos */}
             {tipoCuenta === "prestamo" && (
             <>
@@ -555,7 +568,7 @@ export default function NuevoPrestamoPage() {
               />
               <div>
                 <p className="text-[13px] font-medium">Préstamo inicial (carga de cartera)</p>
-                <p className="text-[11px] text-muted-foreground">No descontará el monto de la caja. Útil para cargar préstamos existentes al sistema.</p>
+                <p className="text-[11px] text-muted-foreground">{soloInteres ? "No descontará el monto de la caja. Escribe el capital que debe hoy y la fecha de su siguiente pago." : "No descontará el monto de la caja. Útil para cargar préstamos existentes al sistema."}</p>
               </div>
             </label>
 
@@ -680,14 +693,16 @@ export default function NuevoPrestamoPage() {
         <div className="space-y-4">
         {clienteId && !esInicial && tipoCuenta === "prestamo" && (
           <RiesgoClienteCard key={clienteId} clienteId={clienteId} usarMonto={(n) => setMontoSolicitado(String(n))}
-            propuesta={{ monto, semanas: semanasDe(cuotas, frecuencia), interes: monto > 0 ? interesTotal / monto : 0 }} />
+            propuesta={soloInteres ? { monto, semanas: 26, interes: (tasa / 100) * (26 / semanasDe(1, frecuencia)) } : { monto, semanas: semanasDe(cuotas, frecuencia), interes: monto > 0 ? interesTotal / monto : 0 }} />
         )}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Vista previa de Amortización</CardTitle>
+            <CardTitle className="text-base">{soloInteres ? "Así va a pagar" : "Vista previa de Amortización"}</CardTitle>
           </CardHeader>
           <CardContent>
-            {errorAmortizacion ? (
+            {soloInteres ? (
+              <VistaInteres monto={monto} tasa={tasa} frecuencia={frecuencia} primero={fechaPrimerPago ? format(fechaPrimerPago, "yyyy-MM-dd") : null} ignorados={diasIgnorados} />
+            ) : errorAmortizacion ? (
               <p className="flex items-center justify-center gap-2 text-[13px] text-destructive py-8 text-center">
                 <AlertTriangle className="h-4 w-4 shrink-0" /> {errorAmortizacion}
               </p>

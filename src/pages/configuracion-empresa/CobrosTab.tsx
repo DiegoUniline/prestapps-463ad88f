@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { HandHeart, PiggyBank, Save } from "lucide-react";
+import { CalendarClock, HandHeart, PiggyBank, Save } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,8 +13,9 @@ export function CobrosTab() {
   const { data } = useEmpresaConfig();
   const guardar = useSaveEmpresaConfig();
   const [abono, setAbono] = useState(true);
+  const [dias, setDias] = useState(false);
   const [tope, setTope] = useState("0");
-  useEffect(() => { if (data) { setAbono(data.permite_abono_capital); setTope(String(data.condonacion_tope)); } }, [data]);
+  useEffect(() => { if (data) { setAbono(data.permite_abono_capital); setDias(data.interes_por_dias); setTope(String(data.condonacion_tope)); } }, [data]);
   if (!data) return <Skeleton className="h-64 max-w-2xl rounded-xl" />;
   const n = Number(tope), mal = !(n >= 0 && n <= 1_000_000);
   const permisos = <Link to="/permisos" className="font-semibold text-primary underline-offset-2 hover:underline">Permisos</Link>;
@@ -40,8 +41,16 @@ export function CobrosTab() {
             </div>
           </div>
         </div>
+        <div className="flex items-start gap-4 p-5">
+          <CalendarClock className="mt-0.5 h-6 w-6 shrink-0 text-primary" />
+          <div className="min-w-0 flex-1">
+            <label htmlFor="por-dias" className="text-[15px] font-bold">Solo intereses: cobrar por días al liquidar</label>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">Si el cliente liquida a medio periodo, paga solo los días que pasaron. Apagado, paga el periodo completo. Se aplica a los préstamos nuevos y se puede cambiar en cada uno al crearlo.</p>
+          </div>
+          <Switch id="por-dias" checked={dias} onCheckedChange={setDias} />
+        </div>
         <div className="p-5">
-          <Button disabled={mal || guardar.isPending} onClick={() => guardar.mutate({ ...data, permite_abono_capital: abono, condonacion_tope: Math.round(n * 100) / 100 })}>
+          <Button disabled={mal || guardar.isPending} onClick={() => guardar.mutate({ ...data, permite_abono_capital: abono, interes_por_dias: dias, condonacion_tope: Math.round(n * 100) / 100 })}>
             <Save className="mr-1.5 h-4 w-4" />{guardar.isPending ? "Guardando" : "Guardar"}
           </Button>
         </div>

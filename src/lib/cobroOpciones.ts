@@ -13,6 +13,13 @@ export interface CobroOpciones {
   abono: boolean; condonar: boolean; tope: number; solicitud: SolicitudCondonar | null;
 }
 
+/** Solo en préstamos de solo intereses. */
+export interface DatosInteres extends CobroOpciones {
+  tipo: "interes"; capital: number; ahorro: number; vence: string; tasa: number;
+  sigue: { capital: number; fecha: string; interes: number };
+}
+export const deInteres = (o: CobroOpciones | undefined): DatosInteres | null => (o && "tipo" in o && o.tipo === "interes" ? (o as DatosInteres) : null);
+
 /** Viaja en `p_descuentos` del cobro. */
 export interface OpcionesPago { excedente?: Exclude<Excedente, "adelantar">; mora?: number; interes?: number; motivo?: string }
 
