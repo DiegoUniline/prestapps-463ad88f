@@ -15,7 +15,7 @@ export function ElegirTipo({ valor, elegir }: { valor: string; elegir: (t: Tipo)
         const on = t === valor;
         return (
           <button key={t} type="button" role="radio" aria-checked={on} onClick={() => elegir(t)}
-            className={cn("relative rounded-xl border-2 p-3 text-left transition-colors", on ? "border-primary bg-primary/5" : "border-border bg-card hover:bg-muted/50")}>
+            className={cn("relative flex flex-col rounded-xl border-2 p-3 text-left transition-colors", on ? "border-primary bg-primary/5" : "border-border bg-card hover:bg-muted/50")}>
             <span className="block pr-5 text-[13px] font-bold">{TIPOS[t].nombre}</span>
             <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">{TIPOS[t].detalle}</span>
             {on && <Check className="absolute right-2.5 top-2.5 h-4 w-4 text-primary" />}
@@ -77,6 +77,7 @@ export function CobroInteres({ datos: d, texto, setTexto, condonado }: { datos: 
   const actual = igual(d.liquida) ? "todo" : igual(d.debe) && !libre ? "interes" : libre || monto > d.debe ? "abono" : null;
   const pon = (n: number) => { setLibre(false); setTexto(n.toFixed(2)); };
   const pasa = monto > d.liquida + 0.009, liquida = igual(d.liquida), falta = c2(d.debe - monto), abono = liquida ? d.capital : Math.min(d.sobra, d.capital);
+  const que = d.mora > 0 ? "Interés y recargos" : "Interés";
   const opciones = [
     { k: "interes", titulo: "Solo interés", cifra: d.debe > 0 ? $$(d.debe) : "Ya pagado", nota: d.debe > 0 ? "El capital sigue igual" : `El siguiente empieza el ${fmtDate(d.vence)}`, icono: CircleDollarSign, no: d.debe <= 0, hacer: () => pon(d.debe) },
     { k: "abono", titulo: d.debe > 0 ? "Interés y abono" : "Abono a capital", cifra: "Tú eliges", nota: "Baja el siguiente interés", icono: TrendingDown, no: false, hacer: () => { setLibre(true); setTexto(""); campo.current?.focus(); } },
@@ -86,7 +87,7 @@ export function CobroInteres({ datos: d, texto, setTexto, condonado }: { datos: 
     <div className="space-y-3">
       <div className="flex items-center justify-between rounded-2xl bg-[#161619] px-4 py-3 text-white">
         <div><p className="text-[12px] text-white/70">Debe de capital</p><p className="text-2xl font-bold tabular-nums">{$$(d.capital)}</p></div>
-        <div className="text-right"><p className="text-[12px] text-white/70">{d.debe + condonado > 0 ? "Interés y recargos" : "Interés de este periodo"}</p><p className="text-lg font-bold tabular-nums">{d.debe + condonado > 0 ? $$(d.interes + d.mora) : "Pagado"}</p></div>
+        <div className="text-right"><p className="text-[12px] text-white/70">{d.debe + condonado > 0 ? que : "Interés de este periodo"}</p><p className="text-lg font-bold tabular-nums">{d.debe + condonado > 0 ? $$(d.interes + d.mora) : "Pagado"}</p></div>
       </div>
       <div role="radiogroup" aria-label="Qué va a pagar" className="grid grid-cols-3 gap-2">
         {opciones.map(({ k, titulo, cifra, nota, icono: Icono, no, hacer }) => (
@@ -114,7 +115,7 @@ export function CobroInteres({ datos: d, texto, setTexto, condonado }: { datos: 
           ) : (
             <>
               <dl className="space-y-1.5 text-[14px]">
-                {([["Interés y recargos", liquida ? c2(d.liquida - d.capital) : d.debe], ["Abono a capital", abono]] as const).filter(([, n]) => n > 0.009).map(([k, n]) => (
+                {([[que, liquida ? c2(d.liquida - d.capital) : d.debe], ["Abono a capital", abono]] as const).filter(([, n]) => n > 0.009).map(([k, n]) => (
                   <div key={k} className="flex justify-between"><dt className="text-muted-foreground">{k}</dt><dd className="font-semibold tabular-nums">{$$(n)}</dd></div>
                 ))}
               </dl>

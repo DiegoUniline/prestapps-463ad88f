@@ -244,9 +244,9 @@ export function TabAmortizacion({
                     <button onClick={() => { setSelectedCuota(c); setPagoOpen(true); }} className="flex items-center gap-1 text-[11px] text-primary font-medium">
                       <HandCoins className="h-3 w-3" /> Pagar
                     </button>
-                    <button onClick={() => { setSelectedCuota(c); setPromesaOpen(true); }} className="flex items-center gap-1 text-[11px] text-muted-foreground font-medium">
+                    {!c.es_capital && !luego(c) && <button onClick={() => { setSelectedCuota(c); setPromesaOpen(true); }} className="flex items-center gap-1 text-[11px] text-muted-foreground font-medium">
                       <CalendarCheck className="h-3 w-3" /> Promesa
-                    </button>
+                    </button>}
                   </div>
                 )}
               </div>

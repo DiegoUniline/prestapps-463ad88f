@@ -144,6 +144,13 @@ export function PagoModal({ open, onOpenChange, prestamoId, cuotasPendientes, ca
 
   // Solo intereses: la base reparte y dice cómo queda.
   const interes = deInteres(datos);
+  // Se propone solo el interés que ya se debe: lo demás sería un abono a capital que nadie pidió.
+  const [propuesto, setPropuesto] = useState(false);
+  if (!open && propuesto) setPropuesto(false);
+  if (open && interes && alDia && !propuesto) {
+    setPropuesto(true);
+    if (montoNum === (montoInicial ?? 0)) setMontoRecibido(interes.debe > 0 ? interes.debe.toFixed(2) : "");
+  }
 
   const distribution = useMemo(() => repartirPago(cuotasPendientes, montoNum - abono, condonar), [cuotasPendientes, montoNum, abono, condonar]);
   const totalAplicado = distribution.reduce((s, d) => s + d.total, 0) + abono;
