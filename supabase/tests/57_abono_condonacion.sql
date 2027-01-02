@@ -1,5 +1,6 @@
 -- Cobro de más (adelantar, menos cuotas, cuota más baja) y condonación con permiso, tope o autorización.
 BEGIN;
+SET LOCAL TimeZone = 'America/Mexico_City';  -- de noche la fecha de México y la UTC son distintas
 SELECT tests.as_postgres();
 CREATE FUNCTION pg_temp.p(n text) RETURNS uuid LANGUAGE sql AS $$ SELECT ('00000000-0000-0000-0000-0000000057' || n)::uuid $$;
 INSERT INTO public.prestamos (id, id_prestamo, empresa_id, cliente_id, caja_id, ruta_id, cobrador_id, generado_por, monto_solicitado, monto_total_pagar, frecuencia, modalidad, num_cuotas, tasa_interes, fecha_registro, estado, tipo_mora, valor_mora)
