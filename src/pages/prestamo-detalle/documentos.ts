@@ -75,6 +75,7 @@ export function buildPdfData({ prestamo, cliente, caja, ruta, estado, empresaDat
 
   const pdfCuotas = amort.map(c => ({
     num_cuota: c.num_cuota,
+    es_capital: c.es_capital,
     capital: Number(c.capital || 0),
     interes: Number(c.interes || 0),
     capital_interes: Number(c.capital_interes || 0),

@@ -1,3 +1,4 @@
+import { avance, esInteres, nombreTipo } from "@/lib/soloInteres";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -662,9 +663,9 @@ function ClientePrestamosSection({ clienteId }: { clienteId: string }) {
                   {prestamos.map((p) => (
                     <TableRow key={p.id} className="cursor-pointer border-b border-border/50 transition-colors" onClick={() => navigate(`/prestamos/${p.id}`)}>
                       <TableCell className="text-[12px] px-3">{fmtDate(p.fecha_registro)}</TableCell>
-                      <TableCell className="text-[13px] px-3 capitalize">{p.modalidad === "fijo" ? "Interés Fijo" : "Saldos Insolutos"}</TableCell>
+                      <TableCell className="text-[13px] px-3 capitalize">{nombreTipo(p.modalidad)}</TableCell>
                       <TableCell className="text-right font-semibold text-[13px] px-3">{$$(Number(p.monto_solicitado))}</TableCell>
-                      <TableCell className="text-center text-[12px] px-3">{p.cuotasPagadas}/{p.totalCuotas}</TableCell>
+                      <TableCell className="text-center text-[12px] px-3">{avance(p.cuotasPagadas, esInteres(p.modalidad) ? 0 : p.totalCuotas)}</TableCell>
                       <TableCell className="text-right text-[13px] px-3">{$$(p.saldo)}</TableCell>
                       <TableCell className="text-right px-3">
                         <span className={p.mora > 0 ? "text-destructive font-semibold text-[13px]" : "text-muted-foreground text-[13px]"}>{$$(p.mora)}</span>
@@ -687,7 +688,7 @@ function ClientePrestamosSection({ clienteId }: { clienteId: string }) {
                   </div>
                   <div className="flex justify-between items-baseline">
                     <span className="font-semibold text-sm">{$$(Number(p.monto_solicitado))}</span>
-                    <span className="text-xs text-muted-foreground">{p.cuotasPagadas}/{p.totalCuotas} cuotas</span>
+                    <span className="text-xs text-muted-foreground">{esInteres(p.modalidad) ? "Solo intereses" : `${p.cuotasPagadas}/${p.totalCuotas} cuotas`}</span>
                   </div>
                   <div className="flex justify-between text-xs">
                     <span>Saldo: {$$(p.saldo)}</span>

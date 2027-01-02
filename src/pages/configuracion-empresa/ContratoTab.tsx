@@ -164,6 +164,19 @@ export function ContratoTab() {
         </Card>
       </div>
 
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Préstamos de solo intereses</CardTitle>
+          <CardDescription>Estos préstamos no tienen cuotas ni fecha final, por eso llevan su propio texto. Pide a tu abogado que lo revise. Además de los campos de arriba puedes usar {"{{por_periodo}}"}.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 lg:grid-cols-2">
+          <div><Label htmlFor="contrato-interes" className="mb-2 block text-sm">Contrato</Label>
+            <Textarea id="contrato-interes" value={local.contrato_interes} onChange={(e) => setLocal({ ...local, contrato_interes: e.target.value })} rows={14} className="font-mono text-sm" /></div>
+          {local.pagare_activo && <div><Label htmlFor="pagare-interes" className="mb-2 block text-sm">Pagaré</Label>
+            <Textarea id="pagare-interes" value={local.pagare_interes} onChange={(e) => setLocal({ ...local, pagare_interes: e.target.value })} rows={14} className="font-mono text-sm" /></div>}
+        </CardContent>
+      </Card>
+
       <Button onClick={() => saveConfig.mutate(local)} disabled={saveConfig.isPending} className="w-full">
         <Save className="h-4 w-4 mr-1" />
         {saveConfig.isPending ? "Guardando..." : "Guardar Configuración de Contrato"}

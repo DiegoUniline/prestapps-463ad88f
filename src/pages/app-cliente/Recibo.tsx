@@ -42,7 +42,7 @@ export function Recibo() {
       <div className="px-6 pb-6 text-white"><span className="flex h-[60px] w-[60px] items-center justify-center rounded-[20px] bg-white text-[#15803D]"><Check className="h-9 w-9" strokeWidth={2.5} /></span>
         <h1 className="mt-4 text-[38px] font-bold leading-[1.05] tracking-[-0.03em]">{listo ? "Quedó tu pago" : "Pagaste"} {listo && "de "}{$(g.monto)}</h1></div>
       <section className="mx-4 space-y-2.5 rounded-[28px] bg-white px-5 pb-3.5 pt-5">
-        {listo && g.partes.map((x) => <div key={x.prestamo} className="space-y-2.5 pb-1.5"><p className="text-[15px] font-bold">Préstamo de {$(x.prestado)}, {x.pagadas} de {x.cuotas}</p><Barras total={x.cuotas} listos={x.pagadas} alto="h-8" /></div>)}
+        {listo && g.partes.map((x) => <div key={x.prestamo} className="space-y-2.5 pb-1.5"><p className="text-[15px] font-bold">Préstamo de {$(x.prestado)}{x.cuotas > 0 && `, ${x.pagadas} de ${x.cuotas}`}</p>{x.cuotas > 0 && <Barras total={x.cuotas} listos={x.pagadas} alto="h-8" />}</div>)}
         <dl>
           {!listo && g.partes.map((x) => <Dato key={x.prestamo} k={`Préstamo de ${$(x.prestado)}`} v={$(x.monto)} />)}
           <Dato k="Fecha" v={fmtDate(listo ? g.creado : g.fecha, listo ? "d 'de' MMMM, h:mm aaa" : "d 'de' MMMM 'de' yyyy")} />

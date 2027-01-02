@@ -1,3 +1,4 @@
+import { nombreCuota } from "@/lib/soloInteres";
 import type { ComponentType } from "react";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
@@ -81,7 +82,7 @@ export function CuotaCard({
             </button>
             <div className="flex items-center gap-1 mt-0.5 flex-wrap">
               <span className="text-[11px] text-muted-foreground">
-                Cuota <span className="font-medium">#{item.numCuota}</span>/{item.totalCuotas}
+                {nombreCuota(item.numCuota, item.totalCuotas)}
               </span>
               <span className="text-[11px] text-muted-foreground">• {item.ruta}</span>
               {showDate && (
@@ -359,7 +360,7 @@ export function PrestamoGroupCard({
             <p className="kpi-num mt-0.5 text-xl font-bold tracking-tight">{$$(grupo.saldoTotal)}</p>
           </div>
           <div className="text-right">
-            <p className="text-[10px] text-muted-foreground">Cuota próxima #{grupo.proximaCuota}/{grupo.totalCuotas}</p>
+            <p className="text-[10px] text-muted-foreground">Sigue: {nombreCuota(grupo.proximaCuota, grupo.totalCuotas).toLowerCase()}</p>
             {grupo.saldoMora > 0 && <p className="mt-0.5 text-[11px] font-semibold text-destructive">Mora {$$(grupo.saldoMora)}</p>}
           </div>
         </div>
@@ -418,7 +419,7 @@ export function PrestamoGroupCard({
                   c.diasAtraso > 0 ? "bg-destructive/[0.06]" : "bg-muted/45",
                 )}>
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-medium shrink-0">#{c.numCuota}/{c.totalCuotas}</span>
+                    <span className="font-medium shrink-0">{nombreCuota(c.numCuota, c.totalCuotas)}</span>
                     <span className="text-muted-foreground text-[11px] shrink-0">
                       {format(parseISO(c.fechaVencimiento), "dd/MM")}
                     </span>

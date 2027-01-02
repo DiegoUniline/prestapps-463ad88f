@@ -1,3 +1,4 @@
+import { avance } from "@/lib/soloInteres";
 import { $$ } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -70,7 +71,7 @@ export function TabCartera({
                   </div>
                   <div>
                     <p className="text-[9px] uppercase text-muted-foreground">Cuotas</p>
-                    <p className="text-xs font-semibold">{p.pagadas}/{p.cuotas}</p>
+                    <p className="text-xs font-semibold">{avance(p.pagadas, p.cuotas)}</p>
                   </div>
                 </div>
                 {p.mora > 0 && (

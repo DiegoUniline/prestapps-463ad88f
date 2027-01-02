@@ -1,3 +1,4 @@
+import { esInteres, nombreTipo, porPeriodo } from "@/lib/soloInteres";
 import { Link } from "react-router-dom";
 import { Route } from "lucide-react";
 import { cn, $$, fmtDate, fmtDateTime } from "@/lib/utils";
@@ -23,6 +24,7 @@ export function PrestamoSidebar({
   prestamo, cliente, caja, ruta, cobradoresAll, cuotasVencidas, diasMora, estado,
   isCancelado, proximaCuota, setReasignarOpen, ultimoPago,
 }: PrestamoSidebarProps) {
+  const interes = esInteres(prestamo.modalidad);
   return (
     <div className="space-y-4 md:space-y-5">
       {/* Datos del Préstamo */}
@@ -57,12 +59,13 @@ export function PrestamoSidebar({
       <div>
         <h3 className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">Configuración del Crédito</h3>
         <div className="grid grid-cols-2 gap-x-4 gap-y-2 lg:grid-cols-1 2xl:grid-cols-2">
-          <SidebarField label="MODALIDAD" value={prestamo.modalidad === "fijo" ? "Interés Fijo" : "Saldos Insolutos"} />
+          <SidebarField label="MODALIDAD" value={nombreTipo(prestamo.modalidad)} />
           <SidebarField label="MONTO" value={$$(prestamo.monto_solicitado)} />
-          <SidebarField label="CUOTAS" value={`${prestamo.num_cuotas} — ${prestamo.frecuencia}`} />
+          <SidebarField label={interes ? "PAGA" : "CUOTAS"} value={interes ? `Cada ${porPeriodo(prestamo.frecuencia)}, sin fecha final` : `${prestamo.num_cuotas} — ${prestamo.frecuencia}`} />
           <SidebarField label="TASA INTERÉS" value={prestamo.tasa_interes ? `${prestamo.tasa_interes}%` : "—"} />
-          <SidebarField label="CUOTA" value={$$(prestamo.cuota_calculada)} />
-          <SidebarField label="REDONDEADA" value={prestamo.cuota_redondeada ? $$(prestamo.cuota_redondeada) : "—"} />
+          <SidebarField label={interes ? "INTERÉS ACTUAL" : "CUOTA"} value={$$(prestamo.cuota_calculada)} />
+          {interes ? <SidebarField label="AL LIQUIDAR" value={prestamo.interes_por_dias ? "Solo días pasados" : "Periodo completo"} />
+            : <SidebarField label="REDONDEADA" value={prestamo.cuota_redondeada ? $$(prestamo.cuota_redondeada) : "—"} />}
           <SidebarField label="MORA" value={prestamo.tipo_mora ? `${prestamo.tipo_mora} — ${prestamo.valor_mora}${prestamo.tipo_mora === "porcentaje" ? "%" : ""}` : "—"} />
           <SidebarField label="GASTOS LEG." value={$$(prestamo.gastos_legales)} />
         </div>
@@ -81,7 +84,7 @@ export function PrestamoSidebar({
             <SidebarField label="DÍAS MORA" value={<span className="text-destructive font-bold text-[14px]">{diasMora}</span>} />
           )}
           {proximaCuota && (
-            <SidebarField full label="PRÓXIMA CUOTA" value={`#${proximaCuota.num_cuota} — ${fmtDate(proximaCuota.fecha_vencimiento)} — ${$$(proximaCuota.capital_interes)}`} />
+            <SidebarField full label={interes ? "PRÓXIMO INTERÉS" : "PRÓXIMA CUOTA"} value={`${interes ? "" : `#${proximaCuota.num_cuota} — `}${fmtDate(proximaCuota.fecha_vencimiento)} — ${$$(proximaCuota.capital_interes)}`} />
           )}
           {ultimoPago && (
             <SidebarField full label="ÚLTIMO PAGO" value={`${fmtDate(ultimoPago.created_at)} — ${$$(Number(ultimoPago.monto_recibido))}`} />

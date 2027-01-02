@@ -1,3 +1,4 @@
+import { nombreCuota } from "@/lib/soloInteres";
 import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -108,7 +109,7 @@ export function HojaCobroVarios({ creditos: todos, cajas, cerrar, masOpciones, c
           <ul className="mt-3 divide-y divide-border/60 border-y border-border/60">
             {filas.map((f) => (
               <li key={f.folio} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                <span><span className="block font-semibold">{f.folio}</span>{f.cuota ? <span className="text-xs text-muted-foreground">Cuota {f.cuota} de {f.cuotas}</span> : null}</span>
+                <span><span className="block font-semibold">{f.folio}</span>{f.cuota ? <span className="text-xs text-muted-foreground">{nombreCuota(f.cuota, f.cuotas)}</span> : null}</span>
                 <span className="flex flex-col items-end"><span className="kpi-num font-bold tabular-nums">{$$(f.monto)}</span><span className="text-xs text-muted-foreground">Saldo {$$(f.saldo ?? 0)}</span></span>
               </li>
             ))}
@@ -149,7 +150,7 @@ export function HojaCobroVarios({ creditos: todos, cajas, cerrar, masOpciones, c
           const efecto = a <= 0 ? "Sin abono" : queda <= 0 ? "Queda liquidado" : faltan > 0 ? `Quedan ${$$(faltan)} vencidos` : `Al día, saldo ${$$(queda)}`;
           const datos = (
             <span className="min-w-0 flex-1 text-left">
-              <span className="block truncate text-sm font-semibold">{c.folio}{c.cuota ? ` · Cuota ${c.cuota} de ${c.cuotas}` : ""}</span>
+              <span className="block truncate text-sm font-semibold">{c.folio}{c.cuota ? ` · ${nombreCuota(c.cuota, c.cuotas)}` : ""}</span>
               <span className={cn("block truncate text-xs", c.atraso > 0 ? "text-destructive" : "text-muted-foreground")}>{c.debe > 0 ? `Debe ${$$(c.debe)}${c.atraso > 0 ? `, ${c.atraso} ${c.atraso === 1 ? "día" : "días"}` : ""}` : `Al corriente, saldo ${$$(c.saldo)}`}</span>
               <span className={cn("block truncate text-xs", a > 0 && faltan <= 0 ? "font-medium text-success" : "text-muted-foreground")}>{efecto}</span>
             </span>

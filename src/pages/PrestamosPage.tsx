@@ -1,3 +1,4 @@
+import { avance } from "@/lib/soloInteres";
 import { tarjetaFiltro } from "@/lib/tarjetaFiltro";
 import type { QueryClient } from "@tanstack/react-query";
 import type { ContextoPrecarga } from "@/lib/precargar";
@@ -133,7 +134,7 @@ const ALL_COLUMNS: ColumnDef[] = [
   },
   {
     key: "cuotasPagadas", label: "Cuotas", sortKey: "cuotasPagadas", defaultVisible: true,
-    render: (p) => <span className="text-[13px]">{p.cuotasPagadas ?? 0}/{p.totalCuotas ?? 0}</span>,
+    render: (p) => <span className="text-[13px]">{avance(p.cuotasPagadas ?? 0, p.totalCuotas)}</span>,
   },
   {
     key: "cobrador", label: "Cobrador", sortKey: "cobrador", defaultVisible: false,
@@ -845,7 +846,7 @@ export default function PrestamosPage() {
                 </div>
                 <div>
                   <span className="text-muted-foreground">Cuotas</span>
-                  <p className="font-semibold text-[12px]">{p.cuotasPagadas ?? 0}/{p.totalCuotas ?? 0}</p>
+                  <p className="font-semibold text-[12px]">{avance(p.cuotasPagadas ?? 0, p.totalCuotas)}</p>
                 </div>
                 <div>
                   <span className="text-muted-foreground">Mora</span>

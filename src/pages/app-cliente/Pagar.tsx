@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Banknote, Camera, Check, Clock, Copy, CreditCard, ExternalLink, Landmark } from "lucide-react";
 import { toast } from "sonner";
-import { cuando, franja, loQueToca, pagables, primerNombre, repartoDe, tocan, totalDe, unidad, type Modo } from "@/lib/appCliente";
+import { cuando, deInteres, franja, loQueToca, pagables, primerNombre, repartoDe, tocan, totalDe, unidad, type Modo } from "@/lib/appCliente";
 import { llamarFuncion } from "@/lib/funciones";
 import { aBase64, comprimirImagen } from "@/lib/imagen";
 import { cn } from "@/lib/utils";
@@ -68,7 +68,7 @@ export function Pagar() {
   const navigate = useNavigate();
   const lista = pagables(d), toca = loQueToca(d), uno = q.get("p");
   const [no, setNo] = useState<Set<string>>(() => new Set(lista.filter((p) => (uno ? p.id !== uno : !toca?.prestamos.includes(p.id))).map((p) => p.id)));
-  const [modo, setModo] = useState<Modo>("toca");
+  const [modo, setModo] = useState<Modo>(() => (q.get("otra") || !totalDe(repartoDe(lista.filter((p) => !no.has(p.id)), d.hoy, "toca")) ? "otro" : "toca"));
   const [otro, setOtro] = useState("");
   const formas: Forma[] = [...(d.tarjeta ? ["tarjeta" as const] : []), ...(d.transferencia ? ["transferencia" as const] : []), "efectivo"];
   const [forma, setForma] = useState<Forma>(() => { const f = q.get("forma") as Forma; return formas.includes(f) ? f : formas[0]; });
@@ -88,7 +88,8 @@ export function Pagar() {
     ["toca", total("toca"), atrasado ? "Atrasado" : u === "diario" ? "Hoy" : u ? `1 ${unidad(u, 1)}` : "1 pago"],
     ["mas", total("mas"), atrasado ? "Y el que sigue" : u ? `2 ${unidad(u, 2)}` : "2 pagos"],
     ["todo", tope, "Todo"],
-  ] as [Modo, number, string][]).filter(([, m], i, a) => i === 0 || m > a[i - 1][1]);
+  ] as [Modo, number, string][]).filter(([, m], i, a) => m > (i ? a[i - 1][1] : 0));
+  const conInteres = elegidos.some(deInteres);
   const pasa = modo === "otro" && Number(otro) > tope + 0.009;
   const v = d.visita, oficina = enlaceOficina(d);
 
@@ -130,7 +131,8 @@ export function Pagar() {
               <button key={m} type="button" aria-pressed={modo === m} onClick={() => setModo(m)} className={cn("flex min-h-[60px] flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1", modo === m ? "bg-white text-[#161619]" : "bg-[#26262B]")}><span className="text-base font-bold tabular-nums">{$(n)}</span><span className="text-[13px]">{t}</span></button>
             ))}
           </div>
-          <button type="button" aria-pressed={modo === "otro"} onClick={() => setModo(modo === "otro" ? "toca" : "otro")} className="-my-2 h-11 text-[15px] font-semibold underline underline-offset-4">{modo === "otro" ? "Elegir una de estas" : "Otra cantidad"}</button>
+          <button type="button" aria-pressed={modo === "otro"} onClick={() => setModo(modo === "otro" ? opciones[0][0] : "otro")} className="-my-2 h-11 text-[15px] font-semibold underline underline-offset-4">{modo === "otro" ? "Elegir una de estas" : "Otra cantidad"}</button>
+          {conInteres && !pasa && <p className="text-[15px] leading-snug text-[#B4B5BD]">{opciones[0]?.[0] === "toca" ? "Primero se cubre el interés; lo demás baja tu capital." : "Ya pagaste el interés de este periodo. Lo que des baja tu capital."}</p>}
           {pasa && <p role="alert" className="text-[15px] font-semibold text-[#FFC53D]">Solo debes {$(tope)}</p>}
         </div>
       </Cabeza>

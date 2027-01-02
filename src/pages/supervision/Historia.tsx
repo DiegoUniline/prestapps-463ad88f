@@ -34,7 +34,7 @@ function detalle(e: Evento): { titulo: string; chip?: { texto: string; clase: st
       : { titulo: `${d.letra === "p" ? "Pagó incompleta" : "No pagó"} la cuota ${d.cuota}`, chip: { texto: `${dias(d.dias ?? 0)} de atraso`, clase: RESULTADO.nada.clase }, nota: $$(d.monto) };
     case "promesa": return { titulo: `Prometió ${$$(d.monto)} para el ${fmtDate(d.fecha)}`, chip: { texto: d.situacion!, clase: COLOR_SITUACION[d.situacion!] }, nota: d.notas ?? "" };
     case "gestion": return { titulo: `${gestionDe(d.gestion)}: ${motivoDe(d.resultado).toLowerCase() || "sin resultado"}`, nota: d.notas ?? "" };
-    default: return { titulo: `Se le prestaron ${$$(d.monto)}`, nota: `${d.cuotas} cuotas · ${d.frecuencia}` };
+    default: return { titulo: `Se le prestaron ${$$(d.monto)}`, nota: `${d.cuotas ? `${d.cuotas} cuotas` : "Solo intereses"} · ${d.frecuencia}` };
   }
 }
 

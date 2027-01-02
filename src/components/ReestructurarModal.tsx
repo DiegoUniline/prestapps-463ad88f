@@ -1,3 +1,4 @@
+import { esInteres } from "@/lib/soloInteres";
 import { useState } from "react";
 import { calcularAmortizacion, calcularInteresTotal, type Frecuencia } from "@/lib/financial";
 import { useNavigate } from "react-router-dom";
@@ -60,7 +61,7 @@ export function ReestructurarModal({
   const [numCuotas, setNumCuotas] = useState("12");
   const [frecuencia, setFrecuencia] = useState(prestamo.frecuencia);
   const [tasaInteres, setTasaInteres] = useState(String(prestamo.tasa_interes || 0));
-  const [modalidad, setModalidad] = useState(prestamo.modalidad);
+  const [modalidad, setModalidad] = useState(esInteres(prestamo.modalidad) ? "fijo" : prestamo.modalidad);
   const [saving, setSaving] = useState(false);
 
   const montoBase = base === "capital" ? saldoCapital : saldoTotal;

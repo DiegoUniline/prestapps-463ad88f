@@ -1,3 +1,4 @@
+import { esInteres, interesDe, nombreTipo, porPeriodo } from "@/lib/soloInteres";
 import type { jsPDF } from "jspdf";
 import { format } from "date-fns";
 import { $$, fmtDate, fmtDateTime } from "@/lib/utils";
@@ -123,6 +124,7 @@ interface PrestamoData {
 
 interface CuotaData {
   num_cuota: number;
+  es_capital?: boolean;
   capital: number;
   interes: number;
   capital_interes: number;
@@ -197,8 +199,8 @@ export async function generarEstadoCuenta(prestamo: PrestamoData, cuotas: CuotaD
   y += 6;
 
   const detailRows: [string, string][][] = [
-    [["Estado", prestamo.estado], ["Modalidad", prestamo.modalidad === "fijo" ? "Interés Fijo" : "Saldos Insolutos"], ["Tasa de Interés", `${prestamo.tasaInteres}%`]],
-    [["Cuotas", `${prestamo.numCuotas} — ${prestamo.frecuencia}`], ["Cuota", $$(prestamo.cuotaRedondeada || prestamo.cuotaCalculada)], ["F. Registro", prestamo.fechaRegistro]],
+    [["Estado", prestamo.estado], ["Modalidad", nombreTipo(prestamo.modalidad)], ["Tasa de Interés", `${prestamo.tasaInteres}%`]],
+    [esInteres(prestamo.modalidad) ? ["Paga", `Cada ${porPeriodo(prestamo.frecuencia)}`] : ["Cuotas", `${prestamo.numCuotas} — ${prestamo.frecuencia}`], [esInteres(prestamo.modalidad) ? "Interés actual" : "Cuota", $$(prestamo.cuotaRedondeada || prestamo.cuotaCalculada)], ["F. Registro", prestamo.fechaRegistro]],
     [["F. Primer Pago", prestamo.fechaPrimerPago], ["", ""], ["", ""]],
   ];
 
@@ -232,11 +234,11 @@ export async function generarEstadoCuenta(prestamo: PrestamoData, cuotas: CuotaD
     startY: y,
     head: [["#", "Capital", "Interés", "Cuota", "F. Venc.", "Días", "Mora", "Saldo", "Status"]],
     body: cuotas.map((c) => [
-      c.num_cuota,
+      c.es_capital ? "Capital" : c.num_cuota,
       $$(c.capital),
       $$(c.interes),
       $$(c.capital_interes),
-      fmtDate(c.fecha_vencimiento, "dd/MM/yy"),
+      c.es_capital ? "—" : fmtDate(c.fecha_vencimiento, "dd/MM/yy"),
       c.dias_atraso > 0 ? c.dias_atraso : "—",
       c.mora > 0 ? $$(c.mora) : "—",
       $$(c.saldo_total),
@@ -299,7 +301,8 @@ export async function generarContrato(prestamo: PrestamoData, cuotas: CuotaData[
   const logoBase64 = prestamo.logoUrl ? await loadImageAsBase64(prestamo.logoUrl) : null;
   let y = addHeader(doc, "CONTRATO DE PRÉSTAMO", prestamo.id, prestamo.clienteNombre, logoBase64, prestamo.empresaNombre);
 
-  const modalidadText = prestamo.modalidad === "fijo" ? "Interés Fijo" : "Saldos Insolutos";
+  const modalidadText = nombreTipo(prestamo.modalidad);
+  const interes = esInteres(prestamo.modalidad);
   const cuotaVal = $$(prestamo.cuotaRedondeada || prestamo.cuotaCalculada);
 
   if (va("datos_cliente")) {
@@ -341,11 +344,18 @@ export async function generarContrato(prestamo: PrestamoData, cuotas: CuotaData[
     doc.text("Condiciones del Crédito", 14, y);
     y += 6;
 
-    const terms: [string, string][][] = [
+    const mora: [string, string][] = va("clausula_mora") ? [["Tipo de Mora", `${prestamo.tipoMora} — ${prestamo.valorMora}${prestamo.tipoMora === "porcentaje" ? "%" : ""}`]] : [];
+    const terms: [string, string][][] = interes ? [
+      [["Monto Prestado", $$(prestamo.montoSolicitado)], ["Modalidad", modalidadText]],
+      [["Interés", `${prestamo.tasaInteres}% cada ${porPeriodo(prestamo.frecuencia)}`], ["Primer interés", $$(interesDe(prestamo.montoSolicitado, prestamo.tasaInteres))]],
+      [["Capital", "Cuando el cliente pueda"], ["Gastos Legales", $$(prestamo.gastosLegales)], ...mora],
+      [["Fecha Registro", prestamo.fechaRegistro], ["Primer Pago", prestamo.fechaPrimerPago]],
+      [["Ruta", prestamo.ruta || "—"], ["Caja", prestamo.caja || "—"]],
+    ] : [
       [["Monto Solicitado", $$(prestamo.montoSolicitado)], ["Total a Pagar", $$(prestamo.montoTotalPagar)]],
       [["Modalidad", modalidadText], ["Tasa de Interés", `${prestamo.tasaInteres}%`]],
       [["Número de Cuotas", `${prestamo.numCuotas}`], ["Frecuencia", prestamo.frecuencia], ["Valor de Cuota", cuotaVal]],
-      [["Gastos Legales", $$(prestamo.gastosLegales)], ...(va("clausula_mora") ? [["Tipo de Mora", `${prestamo.tipoMora} — ${prestamo.valorMora}${prestamo.tipoMora === "porcentaje" ? "%" : ""}`] as [string, string]] : [])],
+      [["Gastos Legales", $$(prestamo.gastosLegales)], ...mora],
       [["Fecha Registro", prestamo.fechaRegistro], ["Primer Pago", prestamo.fechaPrimerPago]],
       [["Ruta", prestamo.ruta || "—"], ["Caja", prestamo.caja || "—"]],
     ];
@@ -386,7 +396,7 @@ ${prestamo.notas ? `Notas: ${prestamo.notas}` : ""}`;
   }
   y += 10;
 
-  if (va("tabla_amortizacion")) {
+  if (va("tabla_amortizacion") && !interes) {
     // Amortization schedule
     if (y > 200) { doc.addPage(); y = 20; }
 
